@@ -424,31 +424,31 @@ body.section-modal-open{overflow:hidden}
 @media(max-width:700px){
  .inventory-product-form .row,.inventory-movement-form .row{grid-template-columns:repeat(2,minmax(0,1fr))}
  .inventory-product-form .row>*:last-child,.inventory-movement-form .row>*:last-child{min-width:0}
- .table-wrap:has(.inventory-actions){overflow:visible}
- .table-wrap:has(.inventory-actions) table,.table-wrap:has(.inventory-actions) tbody{display:block;width:100%;min-width:0}
- .table-wrap:has(.inventory-actions) thead{display:none}
- .table-wrap:has(.inventory-actions) tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem;padding:.85rem;border-bottom:1px solid var(--b);min-width:0}
- .table-wrap:has(.inventory-actions) tbody td{display:grid;grid-template-columns:minmax(5.5rem,.38fr) minmax(0,1fr);gap:.55rem;align-items:start;padding:.3rem .15rem;min-width:0;white-space:normal;overflow-wrap:anywhere}
- .table-wrap:has(.inventory-actions) tbody td:nth-child(1)::before{content:"SKU / "+ "Barcode"}
- .table-wrap:has(.inventory-actions) tbody td:nth-child(2)::before{content:"Product"}
- .table-wrap:has(.inventory-actions) tbody td:nth-child(3)::before{content:"Stock"}
- .table-wrap:has(.inventory-actions) tbody td:nth-child(4)::before{content:"Cost"}
- .table-wrap:has(.inventory-actions) tbody td:nth-child(5)::before{content:"Price"}
- .table-wrap:has(.inventory-actions) tbody td:nth-child(6)::before{content:"Actions"}
- .table-wrap:has(.inventory-actions) tbody td.inventory-actions{display:flex;flex-wrap:wrap;gap:.35rem}
- .table-wrap:has(.inventory-actions) tbody td.inventory-actions::before{content:"Actions";flex:0 0 100%}
+ .inventory-table-wrap{overflow:visible}
+ .inventory-table-wrap table,.inventory-table-wrap tbody{display:block;width:100%;min-width:0}
+ .inventory-table-wrap thead{display:none}
+ .inventory-table-wrap tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem;padding:.85rem;border-bottom:1px solid var(--b);min-width:0}
+ .inventory-table-wrap tbody td{display:grid;grid-template-columns:minmax(5.5rem,.38fr) minmax(0,1fr);gap:.55rem;align-items:start;padding:.3rem .15rem;min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .inventory-table-wrap tbody td:nth-child(1)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(2)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(3)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(4)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(5)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(6)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td.inventory-actions{display:flex;flex-wrap:wrap;gap:.35rem}
+ .inventory-table-wrap tbody td.inventory-actions::before{content:attr(data-label);flex:0 0 100%}
 }
 @media(max-width:380px){
  .inventory-product-form .row,.inventory-movement-form .row{grid-template-columns:minmax(0,1fr)}
  .inventory-upgrade{padding:.9rem}
  .inventory-upgrade .btn{width:100%;max-width:100%}
- .table-wrap:has(.inventory-actions) tbody td{grid-template-columns:minmax(4.5rem,.34fr) minmax(0,1fr);font-size:.88rem}
+ .inventory-table-wrap tbody td{grid-template-columns:minmax(4.5rem,.34fr) minmax(0,1fr);font-size:.88rem}
 }
 @media(max-width:240px){
  .inventory-upgrade{gap:.65rem;padding:.7rem}
  .inventory-upgrade p{font-size:.82rem}
- .table-wrap:has(.inventory-actions) tbody td{grid-template-columns:minmax(0,1fr);gap:.15rem}
- .table-wrap:has(.inventory-actions) tbody td::before{font-weight:800;color:var(--mu)}
+ .inventory-table-wrap tbody td{grid-template-columns:minmax(0,1fr);gap:.15rem}
+ .inventory-table-wrap tbody td::before{font-weight:800;color:var(--mu)}
  .inventory-actions .chip{flex:1 1 100%}
 }
 @media(min-width:1200px){
@@ -456,5 +456,5 @@ body.section-modal-open{overflow:hidden}
  .inventory-product-form input,.inventory-movement-form input,.inventory-movement-form select{min-width:0}
 }
 @media(min-width:1800px){
- .inventory-product-form,.inventory-movement-form,.inventory-upgrade,.table-wrap:has(.inventory-actions){max-width:100%}
+ .inventory-product-form,.inventory-movement-form,.inventory-upgrade,.inventory-table-wrap{max-width:100%}
 }
