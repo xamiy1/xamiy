@@ -458,3 +458,23 @@ body.section-modal-open{overflow:hidden}
 @media(min-width:1800px){
  .inventory-product-form,.inventory-movement-form,.inventory-upgrade,.inventory-table-wrap{max-width:100%}
 }
+
+
+/* XAMİY POS — responsive checkout surface */
+.pos-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:1rem;align-items:start}
+.pos-layout>.card,.pos-history{min-width:0}
+.pos-products .row{display:grid;grid-template-columns:minmax(0,1fr) 6rem auto;gap:.55rem}
+.pos-products select,.pos-products input,.pos-checkout input,.pos-checkout select{width:100%;min-width:0;max-width:100%;padding:.7rem;border:1px solid var(--b);border-radius:10px;background:var(--bg)}
+.pos-checkout{display:flex;flex-direction:column;gap:.75rem}
+.pos-checkout>input{margin-bottom:.15rem}
+.pos-checkout label{display:flex;flex-direction:column;gap:.35rem;color:var(--mu);font-size:.9rem}
+.pos-cart-row{gap:.55rem;align-items:center;flex-wrap:wrap}
+.pos-cart-controls{gap:.3rem;align-items:center}
+.pos-totals{display:grid;gap:.55rem;border-top:1px solid var(--b);border-bottom:1px solid var(--b);padding:.8rem 0}
+.pos-totals>div{display:flex;justify-content:space-between;gap:.7rem}
+.pos-totals label{display:grid;grid-template-columns:minmax(0,1fr) minmax(5rem,.6fr);align-items:center}
+.pos-totals input{width:100%}
+.pos-history{margin-top:1rem}
+@media(max-width:760px){.pos-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.pos-products .row{grid-template-columns:minmax(0,1fr) 5rem}.pos-products .row .btn{grid-column:1/-1;width:100%}.pos-cart-row{align-items:flex-start}.pos-cart-controls{width:100%;flex-wrap:wrap}.pos-totals label{grid-template-columns:minmax(0,1fr) minmax(4rem,.7fr)}}
+@media(max-width:260px){.pos-products .row{grid-template-columns:minmax(0,1fr)}.pos-products .row .btn{grid-column:auto}.pos-totals label{grid-template-columns:minmax(0,1fr)}}
