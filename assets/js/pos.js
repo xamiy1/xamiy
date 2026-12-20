@@ -7,12 +7,13 @@
   pos:'Point of sale',posDesc:'Create a sale from inventory products and record payment and stock movement.',posProducts:'Products',posCart:'Sale cart',posCustomer:'Customer name (optional)',posAdd:'Add to cart',posQty:'Quantity',posPrice:'Price',posSubtotal:'Subtotal',posDiscount:'Discount %',posTax:'Tax %',posTotal:'Total',posPayment:'Payment method',posCash:'Cash',posCard:'Card',posTransfer:'Transfer',posReceived:'Amount received',posChange:'Change',posComplete:'Complete sale',posHistory:'Sales history',posEmpty:'Cart is empty. Add a product to begin.',posNoProducts:'There are no active inventory products.',posInsufficient:'Requested quantity is not available in stock.',posInvalid:'Check quantity, price, discount, tax and amount received.',posDone:'Sale recorded and inventory updated.',posReceipt:'Receipt',posDate:'Date',posMethod:'Payment',posItems:'Items',posPaid:'Paid',posNoSales:'No sales yet.',posNew:'NEW'
  };
  Object.assign(D.ar,ar);Object.assign(D.en,en);
- SEC.business.push('pos');SEC.advanced.push('pos');
+ for(const k of ['business','advanced']){const a=SEC[k],i=a.indexOf('inventory');if(!a.includes('pos'))a.splice(i>=0?i+1:a.length,0,'pos')}
  const tr=k=>t(k), esc=v=>escX(String(v??''));
  const d=()=>{const x=Dt();x.inventory=x.inventory||[];x.inventoryMovements=x.inventoryMovements||[];x.posSales=x.posSales||[];x.posCart=x.posCart||[];return x};
  const money=n=>$m(Number(n)||0),roundMoney=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
  const active=()=>d().inventory.filter(p=>!p.archived);
  const cart=()=>d().posCart;
+ const rerender=()=>window.posQuickMode&&window.refreshQuickSale?window.refreshQuickSale():nav('pos');
  function totals(){
   const x=d(),sub=roundMoney(cart().reduce((s,l)=>{const p=x.inventory.find(q=>String(q.id)===String(l.productId));return s+(p?Number(p.price||0)*Number(l.qty||0):0)},0));
   const discount=Number(document.getElementById('posDiscount')?.value??0);
@@ -34,14 +35,14 @@
   const line=cart().find(q=>String(q.productId)===String(id)),next=(line?.qty||0)+qty;
   if(next>Number(p.qty||0))return toast(tr('posInsufficient'));
   if(line)line.qty=next;else cart().push({productId:p.id,qty});
-  save();nav('pos');
+  save();rerender();
  };
  window.posChangeQty=(id,delta)=>{
   const x=d(),line=cart().find(q=>String(q.productId)===String(id)),p=x.inventory.find(q=>String(q.id)===String(id));
   if(!line||!p)return;const next=Number(line.qty)+delta;
   if(next<=0){x.posCart=x.posCart.filter(q=>String(q.productId)!==String(id))}
   else if(next>Number(p.qty||0))return toast(tr('posInsufficient'));else line.qty=next;
-  save();nav('pos');
+  save();rerender();
  };
  window.posRemoveItem=id=>{const x=d();x.posCart=x.posCart.filter(q=>String(q.productId)!==String(id));save();nav('pos')};
  window.posRefreshTotals=()=>{const c=totals(),v=document.getElementById('posTotalValue'),r=document.getElementById('posReceived'),ch=document.getElementById('posChangeValue');if(v)v.textContent=money(c.total);if(r&&document.getElementById('posMethod')?.value!=='cash')r.value=c.total;if(ch)ch.textContent=money(Math.max(0,(Number(r?.value)||0)-c.total))};
@@ -57,7 +58,7 @@
   const sale={id,number,createdAt,customer,lines,subtotal,discountPercent:c.discount,discountAmount,taxPercent:c.tax,taxAmount,total:c.total,paymentMethod:method,amountReceived:roundMoney(received),change:roundMoney(Math.max(0,received-c.total))};
   x.posSales.push(sale);x.nextPosSaleNo=number+1;x.posCart=[];
   x.tx=x.tx||[];x.tx.push({id:Date.now()+1,t:'i',c:'sales',a:sale.total,n:'POS #'+number+(customer?' · '+customer:''),d:new Date().toLocaleDateString(S.p.lang==='ar'?'ar':'en'),extraNote:'POS sale'});
-  save();toast(tr('posDone'));nav('pos');
+  save();toast(tr('posDone'));if(window.posQuickMode&&window.closeQuickSale)closeQuickSale();else nav('pos');
  };
  window.posPrintReceipt=id=>{
   const s=d().posSales.find(q=>String(q.id)===String(id));if(!s)return;
