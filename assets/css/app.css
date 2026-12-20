@@ -411,3 +411,50 @@ body.section-modal-open{overflow:hidden}
 .inventory-actions{white-space:nowrap}
 .inventory-actions .chip{margin:.12rem}
 @media(max-width:700px){.inventory-upgrade{align-items:stretch;flex-direction:column}.inventory-upgrade .btn{width:100%}.inventory-product-form .row,.inventory-movement-form .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-product-form .row input,.inventory-movement-form .row input,.inventory-movement-form .row select{width:100%}}
+
+/* Inventory foundation: fluid layouts from watch-sized screens to TV displays. */
+.inventory-upgrade,.inventory-product-form,.inventory-movement-form,.inventory-foundation{min-width:0;max-width:100%;box-sizing:border-box}
+.inventory-upgrade>div{min-width:0;flex:1}
+.inventory-upgrade p,.inventory-product-form h3,.inventory-movement-form h3{overflow-wrap:anywhere}
+.xamiy-new-badge{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-inline-start:.4rem;padding:.18rem .55rem;border-radius:999px;background:color-mix(in srgb,var(--a) 14%,var(--c));border:1px solid color-mix(in srgb,var(--a) 38%,var(--b));color:var(--a);font-size:.72rem;font-weight:800;line-height:1.5;white-space:nowrap}
+.inventory-product-form .row,.inventory-movement-form .row{min-width:0}
+.inventory-product-form input,.inventory-movement-form input,.inventory-movement-form select{max-width:100%;box-sizing:border-box}
+.inventory-actions{white-space:normal;min-width:0}
+.inventory-actions .chip{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:700px){
+ .inventory-product-form .row,.inventory-movement-form .row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .inventory-product-form .row>*:last-child,.inventory-movement-form .row>*:last-child{min-width:0}
+ .inventory-table-wrap{overflow:visible}
+ .inventory-table-wrap table,.inventory-table-wrap tbody{display:block;width:100%;min-width:0}
+ .inventory-table-wrap thead{display:none}
+ .inventory-table-wrap tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem;padding:.85rem;border-bottom:1px solid var(--b);min-width:0}
+ .inventory-table-wrap tbody td{display:grid;grid-template-columns:minmax(5.5rem,.38fr) minmax(0,1fr);gap:.55rem;align-items:start;padding:.3rem .15rem;min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .inventory-table-wrap tbody td:nth-child(1)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(2)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(3)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(4)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(5)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td:nth-child(6)::before{content:attr(data-label)}
+ .inventory-table-wrap tbody td.inventory-actions{display:flex;flex-wrap:wrap;gap:.35rem}
+ .inventory-table-wrap tbody td.inventory-actions::before{content:attr(data-label);flex:0 0 100%}
+}
+@media(max-width:380px){
+ .inventory-product-form .row,.inventory-movement-form .row{grid-template-columns:minmax(0,1fr)}
+ .inventory-upgrade{padding:.9rem}
+ .inventory-upgrade .btn{width:100%;max-width:100%}
+ .inventory-table-wrap tbody td{grid-template-columns:minmax(4.5rem,.34fr) minmax(0,1fr);font-size:.88rem}
+}
+@media(max-width:240px){
+ .inventory-upgrade{gap:.65rem;padding:.7rem}
+ .inventory-upgrade p{font-size:.82rem}
+ .inventory-table-wrap tbody td{grid-template-columns:minmax(0,1fr);gap:.15rem}
+ .inventory-table-wrap tbody td::before{font-weight:800;color:var(--mu)}
+ .inventory-actions .chip{flex:1 1 100%}
+}
+@media(min-width:1200px){
+ .inventory-product-form .row,.inventory-movement-form .row{flex-wrap:nowrap}
+ .inventory-product-form input,.inventory-movement-form input,.inventory-movement-form select{min-width:0}
+}
+@media(min-width:1800px){
+ .inventory-product-form,.inventory-movement-form,.inventory-upgrade,.inventory-table-wrap{max-width:100%}
+}
