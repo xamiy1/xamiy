@@ -478,3 +478,33 @@ body.section-modal-open{overflow:hidden}
 @media(max-width:760px){.pos-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.pos-products .row{grid-template-columns:minmax(0,1fr) 5rem}.pos-products .row .btn{grid-column:1/-1;width:100%}.pos-cart-row{align-items:flex-start}.pos-cart-controls{width:100%;flex-wrap:wrap}.pos-totals label{grid-template-columns:minmax(0,1fr) minmax(4rem,.7fr)}}
 @media(max-width:260px){.pos-products .row{grid-template-columns:minmax(0,1fr)}.pos-products .row .btn{grid-column:auto}.pos-totals label{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Inventory barcode intake and quick POS modal — inherits XAMİY theme tokens. */
+.inventory-primary-actions,.pos-page-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin:.8rem 0 1rem}
+.inventory-primary-actions .btn,.pos-page-actions .btn{min-height:46px}
+.inventory-barcode-card{margin:0 0 1rem;min-width:0}
+.inventory-barcode-card h3{margin:0 0 .8rem}
+.inventory-barcode-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem}
+.inventory-barcode-entry input,.inventory-barcode-qty input{width:100%;min-width:0;min-height:46px;padding:.7rem .85rem;border:1px solid var(--b);border-radius:12px;background:var(--bg);color:var(--tx)}
+.inventory-barcode-entry .btn{white-space:normal}
+.inventory-barcode-card small{display:block;color:var(--mu);margin-top:.7rem;line-height:1.6}
+.inventory-barcode-found,.inventory-barcode-new{margin-top:.8rem;padding:.85rem;border:1px solid var(--b);border-radius:14px;background:color-mix(in srgb,var(--a) 6%,var(--c))}
+.inventory-barcode-found p,.inventory-barcode-new p{margin:.4rem 0;color:var(--mu);line-height:1.5}
+.inventory-barcode-qty{display:flex;align-items:end;gap:.6rem;flex-wrap:wrap}
+.inventory-barcode-qty label{display:grid;gap:.35rem;flex:1 1 150px}
+.inventory-barcode-qty .btn{min-height:44px}
+.inventory-product-form[hidden]{display:none!important}
+.inventory-scan-modal,.pos-quick-modal{position:fixed;inset:0;z-index:11000;display:grid;place-items:center;padding:clamp(.5rem,2.5vw,1.5rem);background:rgba(3,7,18,.76);backdrop-filter:blur(8px);overscroll-behavior:contain}
+.inventory-scan-modal[hidden],.pos-quick-modal[hidden]{display:none!important}
+.inventory-scan-dialog,.pos-quick-dialog{width:min(760px,100%);max-height:min(92dvh,960px);overflow:auto;padding:clamp(.85rem,2.5vw,1.35rem);border:1px solid var(--b);border-radius:22px;background:var(--c);color:var(--tx);box-shadow:0 24px 90px rgba(0,0,0,.4)}
+.inventory-scan-head,.pos-quick-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.8rem}
+.inventory-scan-dialog video{display:block;width:100%;max-height:65dvh;object-fit:contain;border-radius:14px;background:#050505}
+.inventory-scan-dialog p{color:var(--mu);text-align:center}
+.pos-quick-dialog{width:min(980px,100%)}
+.pos-quick-dialog .pos-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.pos-quick-dialog .pos-history{display:none}
+body.pos-quick-open,body.inventory-scan-open{overflow:hidden}
+@media(max-width:760px){.inventory-primary-actions{display:grid;grid-template-columns:1fr}.inventory-primary-actions .btn{width:100%}.inventory-barcode-entry{grid-template-columns:minmax(0,1fr)}.inventory-barcode-entry .btn{width:100%}.pos-quick-dialog .pos-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:360px){.inventory-barcode-qty{display:grid;grid-template-columns:minmax(0,1fr)}.inventory-barcode-qty .btn{width:100%}.inventory-scan-dialog,.pos-quick-dialog{padding:.7rem;border-radius:16px}}
+@media(min-width:1400px){.inventory-barcode-card,.inventory-primary-actions{max-width:100%}}
