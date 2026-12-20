@@ -44,7 +44,7 @@
   else if(next>Number(p.qty||0))return toast(tr('posInsufficient'));else line.qty=next;
   save();rerender();
  };
- window.posRemoveItem=id=>{const x=d();x.posCart=x.posCart.filter(q=>String(q.productId)!==String(id));save();nav('pos')};
+ window.posRemoveItem=id=>{const x=d();x.posCart=x.posCart.filter(q=>String(q.productId)!==String(id));save();rerender()};
  window.posRefreshTotals=()=>{const c=totals(),v=document.getElementById('posTotalValue'),r=document.getElementById('posReceived'),ch=document.getElementById('posChangeValue');if(v)v.textContent=money(c.total);if(r&&document.getElementById('posMethod')?.value!=='cash')r.value=c.total;if(ch)ch.textContent=money(Math.max(0,(Number(r?.value)||0)-c.total))};
  window.posRefreshPayment=()=>{const r=document.getElementById('posReceived');if(r&&document.getElementById('posMethod')?.value!=='cash')r.value=totals().total;posRefreshTotals()};
  window.posCompleteSale=()=>{
