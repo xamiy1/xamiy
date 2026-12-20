@@ -10,15 +10,15 @@
  SEC.business.push('pos');SEC.advanced.push('pos');
  const tr=k=>t(k), esc=v=>escX(String(v??''));
  const d=()=>{const x=Dt();x.inventory=x.inventory||[];x.inventoryMovements=x.inventoryMovements||[];x.posSales=x.posSales||[];x.posCart=x.posCart||[];return x};
- const money=n=>$m(Number(n)||0);
+ const money=n=>$m(Number(n)||0),roundMoney=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
  const active=()=>d().inventory.filter(p=>!p.archived);
  const cart=()=>d().posCart;
  function totals(){
-  const x=d(),sub=cart().reduce((s,l)=>{const p=x.inventory.find(q=>String(q.id)===String(l.productId));return s+(p?Number(p.price||0)*Number(l.qty||0):0)},0);
+  const x=d(),sub=roundMoney(cart().reduce((s,l)=>{const p=x.inventory.find(q=>String(q.id)===String(l.productId));return s+(p?Number(p.price||0)*Number(l.qty||0):0)},0));
   const discount=Number(document.getElementById('posDiscount')?.value??0);
   const tax=Number(document.getElementById('posTax')?.value??0);
-  const discounted=sub*(1-discount/100),taxValue=discounted*tax/100;
-  return {sub,discount,tax,taxValue,total:discounted+taxValue};
+  const discountAmount=roundMoney(sub*discount/100),taxValue=roundMoney((sub-discountAmount)*tax/100);
+  return {sub,discount,tax,discountAmount,taxValue,total:roundMoney(sub-discountAmount+taxValue)};
  }
  function render(){
   const x=d(),products=active(),items=cart(),calc=totals(),method=document.getElementById('posMethod')?.value||'cash';
@@ -52,11 +52,11 @@
   if(!lines.length||lines.length!==cart().length||!Number.isFinite(c.sub)||c.sub<=0||!Number.isFinite(c.total)||c.total<=0||!Number.isFinite(c.discount)||c.discount<0||c.discount>100||!Number.isFinite(c.tax)||c.tax<0||c.tax>100||!Number.isFinite(received)||received<c.total||!['cash','card','transfer'].includes(method))return toast(tr('posInvalid'));
   for(const l of lines){const p=x.inventory.find(q=>String(q.id)===String(l.productId));if(!p||p.archived||!Number.isFinite(l.qty)||l.qty<=0||l.qty>Number(p.qty||0))return toast(tr('posInsufficient'))}
   const before=lines.map(l=>({line:l,p:x.inventory.find(q=>String(q.id)===String(l.productId))}));
-  const id='pos-sale-'+Date.now(),number=(Number(x.nextPosSaleNo)||1),createdAt=new Date().toISOString(),subtotal=c.sub,discountAmount=subtotal*c.discount/100,taxAmount=(subtotal-discountAmount)*c.tax/100;
+  const id='pos-sale-'+Date.now(),number=(Number(x.nextPosSaleNo)||1),createdAt=new Date().toISOString(),subtotal=c.sub,discountAmount=c.discountAmount,taxAmount=c.taxValue;
   for(const z of before){const p=z.p,old=Number(p.qty)||0;p.qty=old-z.line.qty;x.inventoryMovements.push({id:'pos-move-'+id+'-'+p.id,productId:p.id,type:'sale',delta:-z.line.qty,before:old,after:p.qty,note:'POS #'+number,reference:id,at:createdAt})}
-  const sale={id,number,createdAt,customer,lines,subtotal,discountPercent:c.discount,discountAmount,taxPercent:c.tax,taxAmount,total:Number(c.total.toFixed(2)),paymentMethod:method,amountReceived:Number(received.toFixed(2)),change:Number(Math.max(0,received-c.total).toFixed(2))};
+  const sale={id,number,createdAt,customer,lines,subtotal,discountPercent:c.discount,discountAmount,taxPercent:c.tax,taxAmount,total:c.total,paymentMethod:method,amountReceived:roundMoney(received),change:roundMoney(Math.max(0,received-c.total))};
   x.posSales.push(sale);x.nextPosSaleNo=number+1;x.posCart=[];
-  x.tx=x.tx||[];x.tx.push({id:Date.now()+1,t:'i',c:'sales',a:c.total,n:'POS #'+number+(customer?' · '+customer:''),d:new Date().toLocaleDateString(S.p.lang==='ar'?'ar':'en'),extraNote:'POS sale'});
+  x.tx=x.tx||[];x.tx.push({id:Date.now()+1,t:'i',c:'sales',a:sale.total,n:'POS #'+number+(customer?' · '+customer:''),d:new Date().toLocaleDateString(S.p.lang==='ar'?'ar':'en'),extraNote:'POS sale'});
   save();toast(tr('posDone'));nav('pos');
  };
  window.posPrintReceipt=id=>{
