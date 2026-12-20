@@ -400,3 +400,14 @@ body.section-modal-open{overflow:hidden}
 .work-toggle .switch.yes{background:var(--a);box-shadow:inset 0 1px 3px #0002,0 0 0 3px color-mix(in srgb,var(--a) 13%,transparent)}
 .work-toggle .switch.yes::after{left:4px;transform:translateX(24px)}
 .work-toggle:focus-visible{outline:3px solid color-mix(in srgb,var(--a) 45%,transparent);outline-offset:3px}
+
+/* Inventory foundation responsive additions */
+.inventory-upgrade{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:1rem 0;border:1px solid color-mix(in srgb,var(--a) 30%,var(--b));background:color-mix(in srgb,var(--a) 5%,var(--c))}
+.inventory-upgrade p{margin:.35rem 0 0;color:var(--mu);line-height:1.6}
+.inventory-product-form,.inventory-movement-form{margin:1rem 0}
+.inventory-product-form h3,.inventory-movement-form h3{margin:0 0 .9rem}
+.inventory-product-form .row,.inventory-movement-form .row{display:flex;flex-wrap:wrap;gap:.65rem;margin:.55rem 0}
+.inventory-product-form input,.inventory-movement-form input,.inventory-movement-form select{flex:1 1 145px;min-width:0;min-height:44px;padding:.7rem .8rem;border:1px solid var(--b);border-radius:12px;background:var(--bg);color:var(--tx)}
+.inventory-actions{white-space:nowrap}
+.inventory-actions .chip{margin:.12rem}
+@media(max-width:700px){.inventory-upgrade{align-items:stretch;flex-direction:column}.inventory-upgrade .btn{width:100%}.inventory-product-form .row,.inventory-movement-form .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-product-form .row input,.inventory-movement-form .row input,.inventory-movement-form .row select{width:100%}}
