@@ -31,12 +31,15 @@ Arabic uses right-to-left (RTL) layout; English uses left-to-right (LTR). Existi
     ├── css/
     │   ├── app.css            # Core theme, landing page, sections, settings, POS
     │   └── dashboard-v2.css   # Dashboard and chart presentation
-    └── js/
-        ├── app.js                  # Core app: state, auth, sections, settings, game, recurring, backup
-        ├── inventory-foundation.js # Enhanced inventory: products, movements, archive
-        ├── pos.js                  # Point of sale: cart, checkout, receipts
-        ├── inventory-pos-workflow.js # Barcode intake (camera/USB) + quick-sale modal
-        └── dashboard-v2.js         # Dashboard charts, chart settings, account backup embed
+    ├── js/
+    │   ├── app.js                  # Core app: state, auth, sections, settings, game, recurring, backup
+    │   ├── inventory-foundation.js # Enhanced inventory: products, movements, archive
+    │   ├── pos.js                  # Point of sale: cart, checkout, receipts
+    │   ├── inventory-pos-workflow.js # Barcode intake (camera/USB) + quick-sale modal
+    │   └── dashboard-v2.js         # Dashboard charts, chart settings, account backup embed
+    └── vendor/
+        ├── zxing.min.js            # ZXing barcode decoder (lazy-loaded camera fallback)
+        └── zxing-LICENSE.txt       # Apache-2.0 license for the vendored ZXing library
 ```
 
 Script order matters: `app.js` defines the shared globals (`S`, `P`, `t`, `Dt`, …) and the later files extend it.
@@ -57,6 +60,14 @@ node tests/smoke-test.js
 ## Progressive web app
 
 The app is installable: `manifest.webmanifest` plus the icons in `icons/` enable the in-app **Install XAMİY** action, and `sw.js` provides an offline shell with stale-while-revalidate caching for first-party assets. Bump the cache `VERSION` inside `sw.js` when shipping asset changes that must invalidate cached copies immediately.
+
+## Camera barcode scanning
+
+The inventory barcode camera uses the browser-native `BarcodeDetector` when available (Chrome/Edge) and lazily loads the vendored ZXing decoder (`assets/vendor/zxing.min.js`) on other browsers (Safari, Firefox) or when the native API fails. The vendor file is loaded only on first camera use, so it does not affect initial page load.
+
+## Third-party components
+
+- **ZXing** (`assets/vendor/zxing.min.js`) — barcode decoding library, © the ZXing authors, licensed under the Apache License 2.0. See `assets/vendor/zxing-LICENSE.txt`.
 
 ## Data and privacy
 
