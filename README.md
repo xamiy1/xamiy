@@ -57,6 +57,16 @@ npm install --prefix .devtools jsdom
 node tests/smoke-test.js
 ```
 
+To run the workflow scenario fuzzer — 1000 seeded simulated user journeys per account type (personal, business, advanced) driven by fake data pools (names, amounts, dates, barcodes) to discover crashes, state corruption and silent validation failures:
+
+```bash
+node tests/workflow-scenarios.js                      # 1000 × 3 groups
+node tests/workflow-scenarios.js --personal 50        # smaller pilot
+node tests/workflow-scenarios.js --only business:42   # replay one scenario
+```
+
+Each scenario derives its seed from `--seed`, the group, and its index, so failures replay deterministically. The run writes a markdown report to `tests/reports/` listing every discovered issue with a repro command.
+
 ## Progressive web app
 
 The app is installable: `manifest.webmanifest` plus the icons in `icons/` enable the in-app **Install XAMİY** action, and `sw.js` provides an offline shell with stale-while-revalidate caching for first-party assets. Bump the cache `VERSION` inside `sw.js` when shipping asset changes that must invalidate cached copies immediately.
