@@ -67,6 +67,12 @@ node tests/workflow-scenarios.js --only business:42   # replay one scenario
 
 Each scenario derives its seed from `--seed`, the group, and its index, so failures replay deterministically. The run writes a markdown report to `tests/reports/` listing every discovered issue with a repro command.
 
+To verify the toast layer (success/failure variants stacked above every modal, enter/exit animation, auto-hide):
+
+```bash
+node tests/toast-test.js
+```
+
 ## Progressive web app
 
 The app is installable: `manifest.webmanifest` plus the icons in `icons/` enable the in-app **Install XAMİY** action, and `sw.js` provides an offline shell with stale-while-revalidate caching for first-party assets. Bump the cache `VERSION` inside `sw.js` when shipping asset changes that must invalidate cached copies immediately.
