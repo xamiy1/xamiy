@@ -1,0 +1,324 @@
+/* XAMİY smoke test — exercises the real page scripts inside jsdom.
+ *
+ * Run:
+ *   npm install --prefix .devtools jsdom
+ *   node tests/smoke-test.js
+ *
+ * Covers: boot, auth, every navigation section, transactions, budgets,
+ * reports, recurring schedules, enhanced inventory (add product incl. tax
+ * rate / weight), POS checkout (incl. month key on the sale transaction),
+ * section search/filter, settings pages, language and theme toggles.
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole } = require(path.join(__dirname, '..', '.devtools', 'node_modules', 'jsdom'));
+
+const root = path.join(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+
+const failures = [];
+const pass = (name) => console.log('  ok  ' + name);
+const fail = (name, err) => {
+  failures.push(name + ' :: ' + ((err && err.message) || err));
+  console.log('  FAIL ' + name + ' :: ' + ((err && err.stack) || err));
+};
+const step = async (name, fn) => {
+  try {
+    await fn();
+    pass(name);
+  } catch (err) {
+    fail(name, err);
+  }
+};
+const assert = (cond, msg) => {
+  if (!cond) throw new Error(msg || 'assertion failed');
+};
+
+(async () => {
+  const pageErrors = [];
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', (e) => {
+    const m = String((e && e.message) || e);
+    if (/Could not load|resource|not implemented/i.test(m)) return;
+    pageErrors.push(m + ' :: ' + ((e && e.stack) || ''));
+  });
+
+  const html = read('index.html')
+    .replace(/<link href="https:\/\/fonts[^>]*>/g, '')
+    .replace(/<script src="assets\/js\/[^"]*"><\/script>/g, '');
+
+  const dom = new JSDOM(html, {
+    url: 'https://xamiy.com/',
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+    virtualConsole: vc
+  });
+  const { window } = dom;
+  const { document } = window;
+
+  // --- polyfills for APIs jsdom lacks (the app guards most of these) ---
+  window.IntersectionObserver = class {
+    constructor() {}
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  window.scrollTo = () => {};
+  window.confirm = () => true;
+  window.alert = () => {};
+  window.open = () => null;
+  window.URL.createObjectURL = () => 'blob:xamiy';
+  window.URL.revokeObjectURL = () => {};
+  if (!window.matchMedia) window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  window.Element.prototype.scrollIntoView = () => {};
+  window.HTMLCanvasElement.prototype.getContext = function () {
+    const noop = () => {};
+    return new Proxy({}, { get: (t, k) => (k in t ? t[k] : noop), set: (t, k, v) => ((t[k] = v), true) });
+  };
+
+  const uncaught = [];
+  window.addEventListener('error', (e) => uncaught.push(String(e.message || e.error)));
+
+  // --- load the application scripts in the same order as index.html ---
+  for (const src of ['assets/js/app.js', 'assets/js/inventory-foundation.js', 'assets/js/pos.js', 'assets/js/inventory-pos-workflow.js', 'assets/js/dashboard-v2.js']) {
+    const el = document.createElement('script');
+    el.textContent = read(src);
+    document.body.appendChild(el);
+  }
+  // Bridge: top-level const/let bindings live in the script scope, not on window.
+  const bridge = document.createElement('script');
+  bridge.textContent =
+    'window.__T={get D(){return D},get S(){return S},get SEC(){return SEC},Dt,ym,localDateISO,tl,tth,' +
+    'get cur(){return cur},get settingsPage(){return settingsPage},set settingsPage(v){settingsPage=v}};';
+  document.body.appendChild(bridge);
+
+  const w = window;
+  const T = w.__T;
+  const $ = (s) => document.querySelector(s);
+  const setVal = (sel, v) => {
+    const el = $(sel);
+    if (!el) throw new Error('missing element ' + sel);
+    el.value = v;
+    return el;
+  };
+  // Section add-forms are parked (detached) until the section-tools "Add" button opens the modal.
+  const openAddModal = () => {
+    w.openSectionAdd();
+    if ($('#sectionAddModal') && $('#sectionAddModal').hidden) throw new Error('add modal did not open');
+  };
+
+  console.log('\nXAMİY smoke test');
+
+  await step('boots on the landing page', () => {
+    assert($('#land') && !$('#land').hidden, 'landing hidden');
+    assert($('#app').hidden, 'app should start hidden');
+    assert($('#secs').children.length >= 3, 'feature cards rendered');
+    assert($('#more').querySelectorAll('details').length >= 3, 'FAQ sections rendered');
+    assert(T.D && T.D.ar && T.D.en, 'translation dictionaries present');
+    assert(w.jid && w.jq, 'onclick id helpers present');
+  });
+
+  await step('no duplicate translation keys / correct back label', () => {
+    assert(T.D.ar.back === 'رجوع', 'ar back should be رجوع, got ' + T.D.ar.back);
+    assert(T.D.en.back === 'Back', 'en back should be Back, got ' + T.D.en.back);
+    assert(T.D.ar.backHint === 'اضغط للعودة' && T.D.en.backHint === 'Tap to go back', 'backHint missing');
+  });
+
+  await step('signup -> plan -> app', async () => {
+    w.auth('signup');
+    assert(!$('#ov').hidden, 'auth overlay open');
+    setVal('#em', 'smoke@test.dev');
+    setVal('#pw', 'secret123');
+    await w.sub();
+    assert(!$('#plan').hidden, 'plan overlay should open');
+    setVal('#pn', 'Smoke Tester');
+    setVal('#pc', 'USD');
+    w.fin();
+    assert(!$('#app').hidden, 'app should be open');
+    assert($('#land').hidden, 'landing hidden after login');
+    assert($('#side').children.length > 3, 'sidebar rendered');
+  });
+
+  await step('collect section keys', () => {
+    const sections = [];
+    for (const k of ['personal', 'business', 'advanced']) sections.push(...T.SEC[k]);
+    assert(new Set(sections).size >= 9, 'sections collected: ' + new Set(sections).size);
+    T.sections = [...new Set(sections)];
+  });
+
+  for (const key of T.sections || []) {
+    await step('nav(' + key + ') renders', () => {
+      w.nav(key);
+      assert($('#main').innerHTML.length > 40, 'main content for ' + key);
+      assert(!$('#main').textContent.includes('undefined'), 'no literal undefined for ' + key);
+    });
+  }
+
+  await step('language + theme toggles', () => {
+    T.tl();
+    assert(document.documentElement.lang === 'en', 'lang switched to en');
+    assert(document.documentElement.dir === 'ltr', 'dir switched to ltr');
+    T.tl();
+    assert(document.documentElement.lang === 'ar', 'lang back to ar');
+    T.tth();
+    assert(document.documentElement.dataset.theme === 'light', 'theme light');
+    T.tth();
+    assert(document.documentElement.dataset.theme === 'dark', 'theme dark');
+  });
+
+  await step('transactions: add + search filter works', () => {
+    w.nav('tx');
+    openAddModal(); // form lives in the section-add modal until opened
+    setVal('#ta', '150');
+    setVal('#tn', 'smoke income');
+    w.addTx();
+    const before = T.Dt().tx.length;
+    assert(before >= 1, 'transaction stored');
+    w.nav('tx');
+    const search = $('#sectionSearch');
+    assert(search, 'section search bar rendered');
+    search.value = 'smoke';
+    w.filterSectionItems(); // used to throw: $ returned one element without forEach
+    search.value = '';
+    w.filterSectionItems();
+    openAddModal();
+    setVal('#ta', '50');
+    setVal('#tt', 'e');
+    const tc = $('#tc');
+    if (tc) tc.value = tc.options[0].value;
+    w.addTx();
+    assert(T.Dt().tx.length === before + 1, 'second transaction stored');
+  });
+
+  await step('budget + reports render with data', () => {
+    w.nav('bud');
+    assert($('#main').querySelectorAll('.card').length >= 3, 'budget cards');
+    w.nav('rep');
+    assert($('#main').querySelectorAll('.mb u').length >= 6, 'six-month bars');
+    assert($('#main').querySelector('.dn'), 'category chart rendered for recorded expenses');
+  });
+
+  await step('recurring: add schedule generates transaction, list stays visible', () => {
+    w.nav('recurring');
+    // The list must live outside the add-form card so section tools cannot hide it.
+    assert($('#main .recurring-list'), 'recurring list rendered in main');
+    assert($('#main .recurring-panel') === null, 'form card must be parked outside main by section tools');
+    openAddModal();
+    assert($('#sectionAddBody .recurring-panel'), 'form card opens in the add modal');
+    const txBefore = T.Dt().tx.length;
+    setVal('#ra', '25');
+    setVal('#rn', 'smoke recurring');
+    setVal('#rs', T.localDateISO(new Date()));
+    w.addRecurring();
+    assert(T.Dt().recurring.length === 1, 'schedule stored');
+    assert(T.Dt().tx.length > txBefore, 'due transaction generated immediately');
+  });
+
+  await step('enhanced inventory: enable + add product with tax/weight', () => {
+    w.nav('inventory');
+    w.toggleInventoryFoundation();
+    assert(T.Dt().inventoryFoundationEnabled === true, 'foundation enabled');
+    setVal('#ifName', 'Smoke Product');
+    setVal('#ifSku', 'SKU-1');
+    setVal('#ifBarcode', '111222333');
+    setVal('#ifQty', '10');
+    setVal('#ifReorder', '3');
+    setVal('#ifCost', '4');
+    setVal('#ifPrice', '9');
+    setVal('#ifTaxRate', '15');
+    setVal('#ifWeight', '0.5');
+    w.addInventoryProduct(); // previously threw ReferenceError: taxRate is not defined
+    const inv = T.Dt().inventory;
+    assert(inv.length === 1, 'product stored');
+    assert(inv[0].taxRate === 15 && inv[0].weight === 0.5, 'taxRate/weight saved: ' + JSON.stringify([inv[0].taxRate, inv[0].weight]));
+    assert(!$('#main').textContent.includes('jid('), 'helper never leaks into markup');
+    assert(!$('#main').textContent.includes('jq('), 'helper never leaks into markup');
+  });
+
+  await step('inventory row buttons produce callable onclick attributes', () => {
+    const html = $('#main').innerHTML;
+    const m = html.match(/onclick="(editInventoryProduct|recordInventoryMovement|archiveInventoryProduct)\('([^']+)'\)"/);
+    assert(m, "expected fn('id') onclick, got: " + (html.match(/onclick="[^"]{0,60}/g) || []).slice(0, 8).join(' | '));
+    assert(m[2].length > 0, 'id extracted');
+  });
+
+  await step('POS: cart, checkout, sale lands in reports (month key)', () => {
+    w.nav('pos');
+    setVal('#posAddQty', '2');
+    w.posAddItem();
+    assert(T.Dt().posCart.length === 1, 'cart line added');
+    assert($('#main').innerHTML.includes("posChangeQty('"), 'cart qty buttons quoted correctly');
+    const total = Number(String($('#posTotalValue').textContent).replace(/[^\d.]/g, '')) || 0;
+    setVal('#posReceived', String(total || 18));
+    const txBefore = T.Dt().tx.length;
+    w.posCompleteSale();
+    assert(T.Dt().posSales.length === 1, 'sale recorded');
+    assert(T.Dt().posCart.length === 0, 'cart cleared');
+    const saleTx = T.Dt().tx[T.Dt().tx.length - 1];
+    assert(T.Dt().tx.length === txBefore + 1, 'income transaction pushed');
+    assert(saleTx.m === T.ym(new Date()), 'sale transaction has month key (reports fix), got ' + JSON.stringify(saleTx.m));
+    w.nav('rep');
+    assert($('#main').innerHTML.length > 400, 'reports render after sale');
+    w.nav('dash');
+    assert($('#main').innerHTML.length > 400, 'dashboard renders after sale');
+  });
+
+  await step('settings: all sub-pages render (incl. work + notifications)', () => {
+    w.nav('set');
+    for (const page of ['gen', 'app', 'mot', 'notifications', 'work', 'charts']) {
+      T.settingsPage = page;
+      w.nav('set');
+      assert($('#main').innerHTML.length > 120, 'settings page ' + page);
+    }
+    T.settingsPage = 'home';
+    w.nav('set');
+  });
+
+  await step('payroll settings save (single definition path)', () => {
+    T.settingsPage = 'work';
+    w.nav('set');
+    setVal('#payDailyHours', '8');
+    setVal('#payOvertimeRate', '1.5');
+    setVal('#payWorkDays', '22');
+    w.savePayrollSettings();
+    const cfg = w.payrollConfig();
+    assert(cfg.dailyHours === 8 && cfg.overtimeRate === 1.5 && cfg.workDays === 22, 'payroll cfg saved');
+  });
+
+  await step('account page embeds backup export/restore', () => {
+    w.nav('acc');
+    assert($('#backupFile'), 'backup file input present');
+    assert($('#main').innerHTML.includes('downloadBackup'), 'export button present');
+  });
+
+  await step('logout returns to landing', () => {
+    w.logout();
+    assert(!$('#land').hidden, 'landing visible');
+    assert($('#app').hidden, 'app hidden');
+  });
+
+  await step('PWA files wired up', () => {
+    assert(read('assets/js/app.js').includes("register('./sw.js')"), 'register call present');
+    assert(fs.existsSync(path.join(root, 'sw.js')), 'sw.js exists');
+    assert(fs.existsSync(path.join(root, 'manifest.webmanifest')), 'manifest exists');
+    assert(fs.existsSync(path.join(root, 'icons', 'icon-192.png')), 'icons exist');
+    const page = read('index.html');
+    assert(page.includes('rel="manifest"'), 'manifest link present');
+  });
+
+  await step('no uncaught page errors', () => {
+    const all = [...uncaught, ...pageErrors];
+    assert(all.length === 0, 'errors: ' + all.join(' || '));
+  });
+
+  window.close();
+
+  console.log('\n' + (failures.length ? failures.length + ' FAILED' : 'ALL PASSED'));
+  if (failures.length) failures.forEach((f) => console.log(' - ' + f));
+  process.exit(failures.length ? 1 : 0);
+})().catch((e) => {
+  console.error('smoke test crashed:', e);
+  process.exit(1);
+});

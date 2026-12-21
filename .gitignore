@@ -1,0 +1,10 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+
+# Local dev & test tooling (never published)
+node_modules/
+.devtools/
+.tmp/

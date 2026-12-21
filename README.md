@@ -8,7 +8,7 @@ XAMİY is a bilingual Arabic/English platform for personal and business finance 
 
 ## Overview
 
-The application combines personal, shop, and business finance tools in a responsive interface. Features include transaction tracking, budgets, goals, reports, calculators, account preferences, recurring transactions, and data backup/restore.
+The application combines personal, shop, and business finance tools in a responsive interface. Features include transaction tracking, budgets, goals, reports, calculators, account preferences, recurring transactions, inventory with barcode intake, a point-of-sale flow, staff/attendance/payroll tools, data backup/restore, and an installable offline-capable PWA shell.
 
 Arabic uses right-to-left (RTL) layout; English uses left-to-right (LTR). Existing visual identity, navigation, and application behavior are maintained as project requirements.
 
@@ -16,22 +16,47 @@ Arabic uses right-to-left (RTL) layout; English uses left-to-right (LTR). Existi
 
 ```text
 .
-├── index.html
+├── index.html              # Single-page application shell + SEO/PWA metadata
+├── manifest.webmanifest    # PWA manifest (installable app)
+├── sw.js                   # Service worker (offline shell + asset caching)
+├── 404.html                # Not-found page that redirects to the root
+├── favicon.svg
+├── icons/                  # PNG app icons (192, 512, maskable)
 ├── README.md
 ├── robots.txt
 ├── sitemap.xml
+├── CNAME                   # Custom domain for GitHub Pages
+├── .github/workflows/deploy.yml
 └── assets/
     ├── css/
-    │   └── app.css
+    │   ├── app.css            # Core theme, landing page, sections, settings, POS
+    │   └── dashboard-v2.css   # Dashboard and chart presentation
     └── js/
-        └── app.js
+        ├── app.js                  # Core app: state, auth, sections, settings, game, recurring, backup
+        ├── inventory-foundation.js # Enhanced inventory: products, movements, archive
+        ├── pos.js                  # Point of sale: cart, checkout, receipts
+        ├── inventory-pos-workflow.js # Barcode intake (camera/USB) + quick-sale modal
+        └── dashboard-v2.js         # Dashboard charts, chart settings, account backup embed
 ```
+
+Script order matters: `app.js` defines the shared globals (`S`, `P`, `t`, `Dt`, …) and the later files extend it.
 
 ## Development
 
-This is a static web application and currently has no build step. Open `index.html` for a basic preview. For browser storage and secure-context APIs, serve the repository with a local HTTP server or use GitHub Pages.
+This is a static web application and currently has no build step. Open `index.html` for a basic preview. For browser storage, service workers, and secure-context APIs, serve the repository with a local HTTP server or use GitHub Pages.
 
 Asset paths are relative to the site root. The custom domain serves the application from `/`.
+
+To run the automated smoke test (requires Node.js):
+
+```bash
+npm install --prefix .devtools jsdom
+node tests/smoke-test.js
+```
+
+## Progressive web app
+
+The app is installable: `manifest.webmanifest` plus the icons in `icons/` enable the in-app **Install XAMİY** action, and `sw.js` provides an offline shell with stale-while-revalidate caching for first-party assets. Bump the cache `VERSION` inside `sw.js` when shipping asset changes that must invalidate cached copies immediately.
 
 ## Data and privacy
 

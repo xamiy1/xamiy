@@ -1,0 +1,20 @@
+{
+  "name": "XAMİY — إدارة المال والأعمال بذكاء",
+  "short_name": "XAMİY",
+  "description": "منصة متكاملة لإدارة المال والأعمال للأفراد والمتاجر والشركات: ميزانيات، معاملات، مخزون، نقطة بيع، تقارير وأهداف.",
+  "id": "/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0b10",
+  "theme_color": "#0a0b10",
+  "lang": "ar",
+  "dir": "rtl",
+  "categories": ["finance", "business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

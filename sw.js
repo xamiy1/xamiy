@@ -1,0 +1,70 @@
+/* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
+const VERSION = 'xamiy-v1';
+const CORE = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './favicon.svg',
+  './assets/css/app.css',
+  './assets/css/dashboard-v2.css',
+  './assets/js/app.js',
+  './assets/js/inventory-foundation.js',
+  './assets/js/pos.js',
+  './assets/js/inventory-pos-workflow.js',
+  './assets/js/dashboard-v2.js',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(VERSION)
+      .then((cache) => Promise.allSettled(CORE.map((url) => cache.add(url))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // cross-origin (fonts, photos) handled by the network
+
+  // Navigations: network first, fall back to the cached shell for offline use.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(VERSION).then((c) => c.put('./index.html', copy)).catch(() => {});
+          return res;
+        })
+        .catch(() => caches.match('./index.html').then((page) => page || caches.match('./')))
+    );
+    return;
+  }
+
+  // Static assets: cache first, refresh in the background.
+  event.respondWith(
+    caches.match(req).then((hit) => {
+      const network = fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => hit);
+      return hit || network;
+    })
+  );
+});
