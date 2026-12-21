@@ -74,8 +74,37 @@ const assert = (cond, msg) => {
   if (!window.matchMedia) window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
   window.Element.prototype.scrollIntoView = () => {};
   window.HTMLCanvasElement.prototype.getContext = function () {
-    const noop = () => {};
-    return new Proxy({}, { get: (t, k) => (k in t ? t[k] : noop), set: (t, k, v) => ((t[k] = v), true) });
+    const base = {
+      getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(Math.max(4, (w | 0) * (h | 0) * 4)), width: w | 0, height: h | 0 }),
+      measureText: () => ({ width: 0 })
+    };
+    return new Proxy(base, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  };
+  // Camera environment stubs for the barcode scanner tests.
+  const fakeStream = { getTracks: () => [{ stop() {} }] };
+  Object.defineProperty(window.navigator, 'mediaDevices', {
+    value: { getUserMedia: () => Promise.resolve(fakeStream) },
+    configurable: true
+  });
+  window.HTMLMediaElement.prototype.play = () => Promise.resolve();
+  for (const [prop, value] of [['readyState', 4], ['videoWidth', 640], ['videoHeight', 480]]) {
+    try {
+      Object.defineProperty(window.HTMLMediaElement.prototype, prop, { get: () => value, configurable: true });
+    } catch (e) { /* jsdom may define it non-configurably; tests that need it will surface failures */ }
+  }
+  // jsdom defines videoWidth/videoHeight on HTMLVideoElement.prototype (shadowing the media proto), and
+  // does not implement isSecureContext at all — mirror what a real https page provides.
+  for (const [prop, value] of [['videoWidth', 640], ['videoHeight', 480]]) {
+    Object.defineProperty(window.HTMLVideoElement.prototype, prop, { get: () => value, configurable: true });
+  }
+  Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+  const waitFor = async (fn, ms = 4000) => {
+    const t0 = Date.now();
+    for (;;) {
+      if (fn()) return;
+      if (Date.now() - t0 > ms) throw new Error('timeout waiting for condition');
+      await new Promise((r) => setTimeout(r, 20));
+    }
   };
 
   const uncaught = [];
@@ -244,6 +273,65 @@ const assert = (cond, msg) => {
     assert(m[2].length > 0, 'id extracted');
   });
 
+  await step('camera scan: native BarcodeDetector path', async () => {
+    w.nav('inventory');
+    assert($('#invBarcodeScan'), 'barcode input present');
+    window.BarcodeDetector = class {
+      constructor() {}
+      static async getSupportedFormats() { return ['ean_13', 'code_128']; }
+      async detect() { return [{ rawValue: '111222333' }]; }
+    };
+    $('#invBarcodeScan').value = '';
+    w.startInventoryBarcodeCamera();
+    await waitFor(() => $('#invBarcodeScan').value === '111222333');
+    assert(!document.querySelector('.inventory-scan-modal'), 'scan modal closed after hit');
+    assert($('#inventoryBarcodeResult').textContent.includes('Smoke Product'), 'lookup resolved the product');
+  });
+
+  await step('camera scan: ZXing fallback path (no native API)', async () => {
+    delete window.BarcodeDetector;
+    window.ZXing = {
+      DecodeHintType: { POSSIBLE_FORMATS: 2, TRY_HARDER: 3 },
+      BarcodeFormat: { EAN_13: 7, EAN_8: 8, UPC_A: 12, UPC_E: 13, CODE_128: 4, CODE_39: 9, ITF: 10 },
+      MultiFormatReader: class {
+        setHints() {}
+        decode() { return { getText: () => '111222333' }; }
+        reset() {}
+      },
+      HTMLCanvasElementLuminanceSource: class { constructor(canvas) { this.canvas = canvas; } },
+      HybridBinarizer: class { constructor(source) { this.source = source; } },
+      BinaryBitmap: class { constructor(source) { this.source = source; } }
+    };
+    $('#invBarcodeScan').value = '';
+    w.startInventoryBarcodeCamera();
+    await waitFor(() => $('#invBarcodeScan').value === '111222333');
+    assert(!document.querySelector('.inventory-scan-modal'), 'scan modal closed after hit');
+    delete window.ZXing;
+  });
+
+  await step('camera scan: permission denied shows a precise message', async () => {
+    window.BarcodeDetector = class {
+      constructor() {}
+      static async getSupportedFormats() { return ['ean_128']; }
+      async detect() { return []; }
+    };
+    Object.defineProperty(window.navigator, 'mediaDevices', {
+      value: { getUserMedia: () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' })) },
+      configurable: true
+    });
+    $('#invBarcodeScan').value = '';
+    w.startInventoryBarcodeCamera();
+    await waitFor(() => ($('#toast') && !$('#toast').hidden && $('#toast').textContent.includes('رفض إذن الكاميرا')));
+    assert(!document.querySelector('.inventory-scan-modal'), 'modal closed after failure');
+    assert($('#invBarcodeScan').value === '', 'input untouched after failure');
+    // restore working camera for any later steps
+    Object.defineProperty(window.navigator, 'mediaDevices', {
+      value: { getUserMedia: () => Promise.resolve(fakeStream) },
+      configurable: true
+    });
+    delete window.BarcodeDetector;
+  });
+
   await step('POS: cart, checkout, sale lands in reports (month key)', () => {
     w.nav('pos');
     setVal('#posAddQty', '2');
@@ -304,6 +392,9 @@ const assert = (cond, msg) => {
     assert(fs.existsSync(path.join(root, 'sw.js')), 'sw.js exists');
     assert(fs.existsSync(path.join(root, 'manifest.webmanifest')), 'manifest exists');
     assert(fs.existsSync(path.join(root, 'icons', 'icon-192.png')), 'icons exist');
+    assert(fs.existsSync(path.join(root, 'assets', 'vendor', 'zxing.min.js')), 'vendored ZXing decoder exists');
+    assert(read('assets/js/inventory-pos-workflow.js').includes("assets/vendor/zxing.min.js"), 'lazy loader points at vendored file');
+    assert(read('sw.js').includes('assets/vendor/zxing.min.js'), 'service worker caches the decoder');
     const page = read('index.html');
     assert(page.includes('rel="manifest"'), 'manifest link present');
   });
