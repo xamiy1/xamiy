@@ -2,14 +2,14 @@
  * modal layer, carry the right variant, animate in/out and auto-hide.
  *
  * Run:
- *   npm install --prefix .devtools jsdom
- *   node tests/toast-test.js
+ *   npm install
+ *   npm run test:toast
  */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require(path.join(__dirname, '..', '.devtools', 'node_modules', 'jsdom'));
+const { JSDOM, VirtualConsole } = require('jsdom');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -54,6 +54,17 @@ const assert = (cond, msg) => {
   });
   const { window } = dom;
   const { document } = window;
+  if (!window.TextEncoder) window.TextEncoder = TextEncoder;
+  if (!window.crypto || !window.crypto.subtle) {
+    const { webcrypto } = require('crypto');
+    Object.defineProperty(window, 'crypto', {
+      value: {
+        getRandomValues: (arr) => webcrypto.getRandomValues(arr),
+        subtle: { digest: (alg, data) => webcrypto.subtle.digest(alg, Buffer.from(data)) }
+      },
+      configurable: true
+    });
+  }
 
   window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
   window.scrollTo = () => {};
