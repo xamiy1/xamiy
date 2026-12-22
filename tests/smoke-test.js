@@ -355,13 +355,42 @@ const assert = (cond, msg) => {
 
   await step('settings: all sub-pages render (incl. work + notifications)', () => {
     w.nav('set');
-    for (const page of ['gen', 'app', 'mot', 'notifications', 'work', 'charts']) {
+    for (const page of ['gen', 'app', 'mot', 'notifications', 'work', 'charts', 'layout']) {
       T.settingsPage = page;
       w.nav('set');
       assert($('#main').innerHTML.length > 120, 'settings page ' + page);
     }
     T.settingsPage = 'home';
     w.nav('set');
+  });
+
+  await step('home layout customization (reorder, hide, quick actions, reset)', () => {
+    T.settingsPage = 'layout';
+    w.nav('set');
+    assert($('#main').innerHTML.includes('layout-row'), 'layout rows render');
+    // reorder: move "recent" (idx 4) above "chart" (idx 3)
+    assert(w.dashLayoutPrefs().sections.join(',') === 'hero,kpis,actions,chart,recent', 'default order');
+    w.dashLayoutMove('sections', 4, -1);
+    assert(w.dashLayoutPrefs().sections.join(',') === 'hero,kpis,actions,recent,chart', 'reorder applied');
+    // hide the balance hero
+    w.dashLayoutToggle('sections', 'hero');
+    w.nav('dash');
+    const hiddenHtml = $('#main').innerHTML;
+    assert(!hiddenHtml.includes('dash-balance-hero'), 'hidden hero absent from dashboard');
+    assert(hiddenHtml.includes('dash-kpis') && hiddenHtml.includes('dash-actions'), 'kpi + actions blocks render');
+    // quick action buttons present and wired
+    const acts = $('#main').querySelectorAll('.dash-action');
+    assert(acts.length >= 4, 'quick action buttons render (' + acts.length + ')');
+    // toggle visibility back + reset to defaults
+    w.dashLayoutToggle('sections', 'hero');
+    w.dashLayoutReset();
+    assert(w.dashLayoutPrefs().sections.join(',') === 'hero,kpis,actions,chart,recent', 'reset restores defaults');
+    w.nav('dash');
+    const finalHtml = $('#main').innerHTML;
+    assert(finalHtml.includes('dash-balance-hero'), 'hero back after reset');
+    assert(finalHtml.indexOf('dash-kpis') < finalHtml.indexOf('dash-chart-card'), 'kpi block before chart');
+    assert(finalHtml.indexOf('dash-chart-card') < finalHtml.indexOf('dash-recent'), 'chart before recent');
+    T.settingsPage = 'home';
   });
 
   await step('payroll settings save (single definition path)', () => {
