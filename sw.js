@@ -1,10 +1,11 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v6';
+const VERSION = 'xamiy-v7';
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './favicon.svg',
+  './favicon.ico',
   './assets/css/app.css',
   './assets/css/dashboard-v2.css',
   './assets/js/app.js',
