@@ -3,7 +3,7 @@
 'use strict';
 const KEY='xamiy-dashboard-design-v1:', $=(s,r=document)=>r.querySelector(s);
 let editing=false,stage=null,toolbar=null,selected=null,design={},drag=null,press=null;
-const tr=(ar,en)=>window.S&&S.p&&S.p.lang==='en'?en:ar;const account=()=>String(window.S&&S.sess||'guest');
+const hasAppState=()=>typeof S!=='undefined'&&S;const tr=(ar,en)=>hasAppState()&&S.p&&S.p.lang==='en'?en:ar;const account=()=>String(hasAppState()&&S.sess?S.sess:'guest');
 const storageKey=()=>KEY+encodeURIComponent(account());
 const defaults=()=>({items:{},hidden:[]});
 function load(){try{const x=JSON.parse(localStorage.getItem(storageKey())||'null');design=x&&typeof x==='object'?x:defaults()}catch(e){design=defaults()}if(!design.items)design.items={};if(!design.hidden)design.hidden=[]}
@@ -21,8 +21,8 @@ function bind(root){root.addEventListener('contextmenu',e=>e.preventDefault());r
 function select(target){const root=$('.xamiy-editor-content');if(!root||!root.contains(target))return;if(selected)selected.classList.remove('xamiy-selected');selected=target;selected.dataset.xamiyPath=pathOf(target,root);selected.classList.add('xamiy-selected');const v=design.items[selected.dataset.xamiyPath]||{x:0,y:0,rot:0};drag={el:selected,path:selected.dataset.xamiyPath,x:press?press.x:0,y:press?press.y:0,baseX:v.x,baseY:v.y,rect:selected.getBoundingClientRect()};panel(selected)}
 function start(){if(editing)return;editing=true;load();const main=$('#main');if(!main)return;main.classList.add('xamiy-editor-source-hidden');makeToolbar();renderStage()}
 function stop(){editing=false;if(stage)stage.remove();if(toolbar)toolbar.remove();panelRemove();const main=$('#main');if(main)main.classList.remove('xamiy-editor-source-hidden');selected=null}
-function addButton(){const main=$('#main');if(!main)return;load();apply(main);if($('#xamiy-edit-launch'))return;const b=el('button','xamiy-edit-launch','✦ '+tr('تخصيص الصفحة الرئيسية · جديد','Customize home · New'));b.id='xamiy-edit-launch';b.type='button';b.addEventListener('click',start);main.prepend(b)}
+function addButton(){const main=$('#main');if(!main)return;load();if(!$('#xamiy-edit-launch')){const b=el('button','xamiy-edit-launch','✦ '+tr('تخصيص الصفحة الرئيسية · جديد','Customize home · New'));b.id='xamiy-edit-launch';b.type='button';b.addEventListener('click',start);main.prepend(b)}apply(main)}
 const oldNav=window.nav;if(typeof oldNav==='function')window.nav=function(k){const r=oldNav.apply(this,arguments);if(k==='dash')setTimeout(addButton,0);else{const b=$('#xamiy-edit-launch');if(b)b.remove()}return r};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addButton);else addButton();
-window.addEventListener('storage',e=>{if(e.key===storageKey()&&!editing){load();const main=$('#main');if(main&&window.cur==='dash')apply(main)}});
+window.addEventListener('storage',e=>{if(e.key===storageKey()&&!editing){load();const main=$('#main');if(main&&typeof cur!=='undefined'&&cur==='dash')apply(main)}});
 })();
