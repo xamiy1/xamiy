@@ -1,8 +1,8 @@
 /* XAMİY smoke test — exercises the real page scripts inside jsdom.
  *
  * Run:
- *   npm install --prefix .devtools jsdom
- *   node tests/smoke-test.js
+ *   npm install
+ *   npm run test:smoke
  *
  * Covers: boot, auth, every navigation section, transactions, budgets,
  * reports, recurring schedules, enhanced inventory (add product incl. tax
@@ -13,7 +13,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require(path.join(__dirname, '..', '.devtools', 'node_modules', 'jsdom'));
+const { JSDOM, VirtualConsole } = require('jsdom');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -57,6 +57,19 @@ const assert = (cond, msg) => {
   });
   const { window } = dom;
   const { document } = window;
+  if (!window.TextEncoder) window.TextEncoder = TextEncoder;
+  if (!window.crypto || !window.crypto.subtle) {
+    const { webcrypto } = require('crypto');
+    Object.defineProperty(window, 'crypto', {
+      value: {
+        getRandomValues: (arr) => webcrypto.getRandomValues(arr),
+        subtle: {
+          digest: (alg, data) => webcrypto.subtle.digest(alg, Buffer.from(data))
+        }
+      },
+      configurable: true
+    });
+  }
 
   // --- polyfills for APIs jsdom lacks (the app guards most of these) ---
   window.IntersectionObserver = class {
@@ -423,7 +436,7 @@ const assert = (cond, msg) => {
     assert(fs.existsSync(path.join(root, 'icons', 'icon-192.png')), 'icons exist');
     assert(fs.existsSync(path.join(root, 'assets', 'vendor', 'zxing.min.js')), 'vendored ZXing decoder exists');
     assert(read('assets/js/inventory-pos-workflow.js').includes("assets/vendor/zxing.min.js"), 'lazy loader points at vendored file');
-    assert(read('sw.js').includes('assets/vendor/zxing.min.js'), 'service worker caches the decoder');
+    assert(!read('sw.js').includes('assets/vendor/zxing.min.js'), 'service worker does not precache lazy-loaded decoder');
     const page = read('index.html');
     assert(page.includes('rel="manifest"'), 'manifest link present');
   });

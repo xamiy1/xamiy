@@ -50,12 +50,14 @@ This is a static web application and currently has no build step. Open `index.ht
 
 Asset paths are relative to the site root. The custom domain serves the application from `/`.
 
-To run the automated smoke test (requires Node.js):
+To run the automated tests (requires Node.js):
 
 ```bash
-npm install --prefix .devtools jsdom
-node tests/smoke-test.js
+npm install
+npm test
 ```
+
+You can also run them individually (`npm run test:smoke`, `npm run test:toast`).
 
 To run the workflow scenario fuzzer — 1000 seeded simulated user journeys per account type (personal, business, advanced) driven by fake data pools (names, amounts, dates, barcodes) to discover crashes, state corruption and silent validation failures:
 

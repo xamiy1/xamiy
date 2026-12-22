@@ -1,5 +1,5 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v5';
+const VERSION = 'xamiy-v6';
 const CORE = [
   './',
   './index.html',
@@ -12,7 +12,6 @@ const CORE = [
   './assets/js/pos.js',
   './assets/js/inventory-pos-workflow.js',
   './assets/js/dashboard-v2.js',
-  './assets/vendor/zxing.min.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];

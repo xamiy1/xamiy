@@ -1,0 +1,15 @@
+{
+  "name": "xamiy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "XAMİY — bilingual Arabic/English personal and business finance PWA",
+  "scripts": {
+    "test": "node tests/smoke-test.js && node tests/toast-test.js",
+    "test:smoke": "node tests/smoke-test.js",
+    "test:toast": "node tests/toast-test.js",
+    "test:workflows": "node tests/workflow-scenarios.js"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}
