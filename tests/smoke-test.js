@@ -133,7 +133,7 @@ const assert = (cond, msg) => {
   const bridge = document.createElement('script');
   bridge.textContent =
     'window.__T={get D(){return D},get S(){return S},get SEC(){return SEC},Dt,ym,localDateISO,tl,tth,' +
-    'get cur(){return cur},get settingsPage(){return settingsPage},set settingsPage(v){settingsPage=v},get U(){return U},mySecs,sec,secData,bizList,links,save,secToolsList,openSection};';
+    'get cur(){return cur},get settingsPage(){return settingsPage},set settingsPage(v){settingsPage=v},get U(){return U},mySecs,sec,secData,bizList,links,save,secToolsList,openSection,bpDB,bpOwned};';
   document.body.appendChild(bridge);
 
   const w = window;
@@ -156,15 +156,17 @@ const assert = (cond, msg) => {
   await step('boots on the landing page', () => {
     assert($('#land') && !$('#land').hidden, 'landing hidden');
     assert($('#app').hidden, 'app should start hidden');
-    assert($('#secs').children.length >= 3, 'feature cards rendered');
-    assert(document.querySelectorAll('#land .fc').length === 5, 'all five landing cards kept (hero + 3 sections + Business Pro)');
-    assert($('.hcard'), 'hero card present');
+    assert(document.querySelectorAll('#land .fc').length === 0, 'landing cards removed');
+    assert($('.biglogo'), 'professional English wordmark rendered');
+    assert($('.tag3') && $('.tag3').textContent.trim().split(/\s+/).length === 3, 'three-word tagline under the wordmark');
+    assert($('#lmock'), 'live interface mock rendered');
     assert(!$('#how'), 'how-to-start steps section removed from landing');
     assert($('#more #faq a[href="/faq/"]'), 'landing links to the complete FAQ page');
-    assert($('#more .footnav a[href="/privacy/"]'), 'landing links to the privacy policy');
-    assert($('.hfin'), 'hero card finance strip present');
-    assert(document.querySelectorAll('.ctags span').length === 12, 'section card tags rendered');
-    assert($('#more').querySelectorAll('details').length >= 3, 'FAQ sections rendered');
+    assert($('#more .foot2 a[href="/privacy/"]'), 'landing links to the privacy policy');
+    assert(document.querySelectorAll('.footlist > *').length === 10, 'footer stack: login, new account, company, about, privacy, security, apps, support, social, rights');
+    assert($('#more .footline'), 'thin divider before footer');
+    assert(document.querySelectorAll('#secs2 .secblk h2').length === 2, 'two section blocks (personal + advanced)');
+    assert($('#more').querySelectorAll('#faq details').length === 4, 'four landing FAQ questions');
     assert(T.D && T.D.ar && T.D.en, 'translation dictionaries present');
     assert(w.jid && w.jq, 'onclick id helpers present');
   });
@@ -185,11 +187,12 @@ const assert = (cond, msg) => {
     assert($('#agree'), 'privacy agreement checkbox rendered');
     $('#agree').checked = true;
     setVal('#suName', 'Smoke Tester');
-    assert($('#su-businesspro'), 'fourth section choice rendered inside signup form');
-    $('#su-business').click();
+    assert($('#su-businesspro'), 'advanced section choice rendered inside signup form');
+    assert(!$('#su-business') && !$('#su-advanced'), 'removed sections are not offered at signup');
+    $('#su-businesspro').click();
     await w.sub();
     assert($('#plan').hidden, 'no separate chooser step after integrated signup');
-    assert(T.U().secs.join(',') === 'personal,business', 'chosen sections stored: ' + T.U().secs);
+    assert(T.U().secs.join(',') === 'personal,businesspro', 'chosen sections stored: ' + T.U().secs);
     assert(T.U().setup === 1 && T.U().name === 'Smoke Tester', 'setup + name stored from signup form');
     assert(!$('#app').hidden, 'app should be open');
     assert($('#land').hidden, 'landing hidden after login');
@@ -208,20 +211,20 @@ const assert = (cond, msg) => {
     assert(T.secToolsList('personal').includes('inventory') === false, 'reset restored section defaults');
   });
 
-  await step('link board renders and inventory copies between sections', async () => {
-    const kp = T.secData('personal'), kb = T.secData('business');
-    kp.inventory = kp.inventory || [];
-    kp.inventory.push({ id: 'lk-item-1', name: 'Linked Item', qty: 3 });
+  await step('link board renders and transfers between the two sections', async () => {
+    const kp = T.secData('personal');
+    kp.tx.push({ id: 777001, t: 'i', a: 300, c: 'salary', n: 'bp-seed-income', d: '1/1/2026', m: '2026-01' });
     T.save();
+    window.localStorage.setItem('xamiy-business-pro-v1', JSON.stringify({ companies: [{ id: 'co1', name: 'Smoke Co', kind: 'company', ownerEmail: 'smoke@test.dev', email: 'smoke@test.dev', industry: 'trade', depts: [{ id: 'd1', name: 'Sales', tools: [{ id: 't1', name: 'Sales tool', fields: [{ k: 'f1', type: 'money', ar: 'المبلغ', en: 'Amount' }, { k: 'f2', type: 'text', ar: 'ملاحظة', en: 'Note' }], rows: [] }] }] }] }));
     w.nav('link');
-    assert($('#lkBoard') && $('#lkNS-s-personal') && $('#lkNT-s-business'), 'visual board nodes rendered');
-    setVal('#lkFrom', 'personal'); setVal('#lkTo', 'business'); setVal('#lkKind', 'copyInv'); setVal('#lkMode', 'manual');
+    assert($('#lkBoard') && $('#lkNS-s-personal') && $('#lkNS-bp-co1'), 'visual board nodes rendered (personal + advanced company)');
+    setVal('#lkKind', 'toBp'); setVal('#lkBpCo', 'co1'); w.linkBpCoChanged(); setVal('#lkBpTool', 't1'); w.linkBpToolChanged(); setVal('#lkBpField', 'f1'); setVal('#lkAgg', 'inc'); setVal('#lkMode', 'manual');
     w.linkAdd();
     const rule = T.links()[T.links().length - 1];
-    assert(rule.kind === 'copyInv', 'inventory rule stored');
+    assert(rule && rule.kind === 'toBp', 'toBp rule stored');
     w.linkRunBtn(rule.id);
-    assert((kb.inventory || []).some((x) => x.lk === rule.id + ':lk-item-1'), 'inventory item copied');
-    kp.inventory = kp.inventory.filter((x) => x.id !== 'lk-item-1'); T.save();
+    const tool = T.bpDB().companies.find((c) => c.id === 'co1').depts[0].tools[0];
+    assert(tool.rows.length === 1 && +tool.rows[0].values.f1 === 300, 'personal income aggregate sent to advanced company: ' + JSON.stringify(tool.rows));
     w.nav('dash');
   });
 
@@ -230,36 +233,35 @@ const assert = (cond, msg) => {
     assert(T.sec() === 'personal', 'advanced not enabled, still on ' + T.sec());
   });
 
-  await step('link editor copies transactions between sections (deduped)', async () => {
+  await step('link editor transfers aggregates back from advanced to personal', async () => {
     w.nav('link');
     assert($('#lkKind'), 'link editor rendered');
-    setVal('#lkFrom', 'personal'); setVal('#lkTo', 'business'); setVal('#lkKind', 'copyTx'); setVal('#lkMode', 'manual');
+    setVal('#lkKind', 'bpSum'); setVal('#lkBpCo', 'co1'); w.linkBpCoChanged(); setVal('#lkBpTool', 't1'); w.linkBpToolChanged(); setVal('#lkBpField', 'f1'); setVal('#lkTo', 'personal'); setVal('#lkMode', 'manual');
     w.linkAdd();
     const rule = T.links()[T.links().length - 1];
-    assert(rule && rule.kind === 'copyTx', 'rule stored');
-    T.secData('personal').tx.push({ id: 424242, t: 'i', a: 77, c: 'salary', n: 'link-src', d: '1/1/2026', m: '2026-01' });
-    T.save();
-    const kb = T.secData('business'), before = kb.tx.length;
+    assert(rule && rule.kind === 'bpSum', 'bpSum rule stored');
+    const before = T.secData('personal').tx.length;
     w.linkRunBtn(rule.id);
-    assert(kb.tx.length === before + 1 && kb.tx.some((x) => x.lk === rule.id + ':424242'), 'transaction copied once with marker');
-    w.linkRunBtn(rule.id);
-    assert(kb.tx.length === before + 1, 'second run deduped');
+    const txs = T.secData('personal').tx;
+    assert(txs.length === before + 1 && +txs[txs.length - 1].a === 300, 'advanced aggregate copied back into personal: ' + JSON.stringify(txs[txs.length - 1]));
     w.nav('dash');
   });
 
   await step('multiple businesses/stores with separate data', async () => {
     w.nav('cust');
-    assert($('#bzName'), 'customize page rendered');
-    setVal('#bzName', 'Store X'); setVal('#bzKind', 'store');
-    w.bizAdd();
-    const biz = T.U().bizs[T.U().bizs.length - 1];
-    assert(biz && biz.kind === 'store', 'store registered');
-    w.setSec('business');
-    w.bizSet(biz.id);
-    assert(T.Dt().tx.length === 0, 'new store starts empty');
-    w.bizSet('main');
-    assert(T.Dt().tx.some((x) => x.n === 'link-src'), 'main business data preserved');
-    w.setSec('personal');
+    assert($('#main').textContent.includes('Smoke Co'), 'customize page lists advanced companies');
+    const db = T.bpDB();
+    db.companies.push({ id: 'co2', name: 'Smoke Store', kind: 'store', ownerEmail: 'smoke@test.dev', email: 'smoke@test.dev', industry: 'retail', depts: [{ id: 'd2', name: 'Shop', tools: [{ id: 't2', name: 'Shop tool', fields: [{ k: 'g1', type: 'number' }], rows: [] }] }] });
+    window.localStorage.setItem('xamiy-business-pro-v1', JSON.stringify(db));
+    assert(T.bpOwned().length === 2, 'second company/store registered under same account');
+    w.nav('cust');
+    assert($('#main').textContent.includes('Smoke Store'), 'both businesses listed in customize');
+    T.U().bizs = [{ id: 'bx1', name: 'Store X', kind: 'store' }]; T.save();
+    const a = T.secData('business', 'bx1'), b = T.secData('business', 'main');
+    assert(a !== b && a.tx !== b.tx, 'separate data bucket per activity');
+    const bLen = b.tx.length;
+    a.tx.push({ id: 1, t: 'i', a: 5 });
+    assert(b.tx.length === bLen, 'activity data isolated');
     w.nav('dash');
   });
 
@@ -448,11 +450,17 @@ const assert = (cond, msg) => {
 
   await step('settings: all sub-pages render (incl. work + notifications)', () => {
     w.nav('set');
-    for (const page of ['gen', 'app', 'mot', 'notifications', 'work', 'charts', 'layout']) {
+    for (const page of ['gen', 'app', 'pers', 'adv', 'mot', 'notifications', 'work', 'charts', 'layout']) {
       T.settingsPage = page;
       w.nav('set');
       assert($('#main').innerHTML.length > 120, 'settings page ' + page);
     }
+    T.settingsPage = 'app';
+    w.nav('set');
+    assert(document.querySelectorAll('.photo-grid .bg-choice').length === 30, '30 real background photos offered');
+    w.setBgPhotoFilter('city');
+    assert(document.querySelectorAll('.photo-grid .bg-choice').length === 5, 'photo category filter works');
+    w.setBgPhotoFilter('all');
     T.settingsPage = 'home';
     w.nav('set');
   });
@@ -501,29 +509,58 @@ const assert = (cond, msg) => {
     w.nav('acc');
     assert($('#backupFile'), 'backup file input present');
     assert($('#main').innerHTML.includes('downloadBackup'), 'export button present');
+    assert($('#cpCur') && $('#qkAmt'), 'account page: change-password + quick-transfer fields present');
   });
 
-  await step('landing section button opens signup with intent and login honors it', async () => {
+  await step('account: pencil edit, quick transfer between sections, change password', async () => {
+    w.nav('acc');
+    w.accToggleEdit();
+    assert($('#accName'), 'pencil opens inline edit form');
+    setVal('#accName', 'Smoke Renamed');
+    w.accSave();
+    assert(T.U().name === 'Smoke Renamed', 'name edited via pencil');
+    const before = T.secData('personal').tx.length;
+    setVal('#qkFrom', 'businesspro'); setVal('#qkTo', 'personal'); setVal('#qkKind', 'inc'); setVal('#qkAmt', '125');
+    w.quickTransfer();
+    const txs = T.secData('personal').tx;
+    assert(txs.length === before + 1 && +txs[txs.length - 1].a === 125, 'quick transfer landed in personal');
+    setVal('#cpCur', 'WrongPass1!'); setVal('#cpNew', 'NewSecret2!'); setVal('#cpNew2', 'NewSecret2!');
+    const h0 = T.U().pw;
+    await w.chgPw();
+    assert(T.U().pw === h0, 'wrong current password rejected');
+    setVal('#cpCur', 'Secret123!');
+    await w.chgPw();
+    assert(T.U().pw !== h0, 'password changed with correct current');
+    setVal('#cpCur', 'NewSecret2!'); setVal('#cpNew', 'Secret123!'); setVal('#cpNew2', 'Secret123!');
+    await w.chgPw();
+    assert(T.U().pw === h0, 'password restored for later steps');
+  });
+
+  await step('landing/footer intent opens signup with section and login honors it', async () => {
     w.logout();
-    w.openSection('advanced');
+    w.openSection('personal');
     assert(!$('#ov').hidden, 'signup opened for logged-out visitor');
-    assert($('#su-advanced').classList.contains('on'), 'advanced preselected in signup form');
+    assert($('#su-personal').classList.contains('on'), 'personal preselected in signup form');
+    assert(!$('#su-business') && !$('#su-advanced'), 'removed sections not offered');
     $('#ov').hidden = true;
     w.auth('login');
     setVal('#em', 'smoke@test.dev'); setVal('#pw', 'Secret123!');
     await w.sub();
     assert(!$('#app').hidden, 'app reopened after login');
-    assert(T.sec() === 'advanced', 'intent section opened after login, sec=' + T.sec());
-    w.setSec('personal');
+    assert(T.sec() === 'personal', 'intent section opened after login, sec=' + T.sec());
+    w.logout();
+    w.openSection('business');
+    assert($('#su-businesspro').classList.contains('on'), 'legacy business intent maps to the advanced section');
+    $('#ov').hidden = true;
   });
 
   await step('legacy account without setup still gets the chooser', async () => {
     T.S.users['legacy@test.dev'] = { pw: 'x', name: 'Legacy', plan: 'free', cur: 'USD' };
     w.enter('legacy@test.dev');
     assert(!$('#plan').hidden, 'chooser shown for legacy account');
-    w.pick('business');
+    if (!$('#sc-businesspro').classList.contains('on')) w.pick('businesspro');
     w.fin();
-    assert(T.U().setup === 1 && T.U().secs.includes('business'), 'legacy sections stored');
+    assert(T.U().setup === 1 && T.U().secs.includes('businesspro') && !T.U().secs.includes('business'), 'legacy sections stored (advanced only)');
   });
 
   await step('logout returns to landing', () => {
