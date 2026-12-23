@@ -47,6 +47,7 @@ const PATHS = {
   upload: 'M12 16V4M7 9l5-5 5 5M4 21h16',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  eyeOff: 'M2 2l20 20M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.2A11 11 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-3 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.9-.7',
   key: 'M8 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 13l9-9M17 8l3 3M14 11l2 2',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   up: 'M12 19V5M6 11l6-6 6 6',
@@ -175,6 +176,28 @@ const ibtn = (icon, label, action, arg = '', cls = '', extra = '') => btn(I(icon
 const empty = (icon, text, action = '') => `<div class="empty">${I(icon, 40)}<p>${text}</p>${action}</div>`;
 const pageHead = (title, sub = '', actions = '') => `<div class="pagehead"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
 
+/* Eye toggle on every secret field, plus the live requirements meter for a new owner code. */
+function pwEyes(root) {
+  root.querySelectorAll('input[type=password]:not([data-eye])').forEach((inp) => {
+    inp.dataset.eye = '1';
+    const box = document.createElement('span'); box.className = 'pwbox';
+    inp.after(box); box.appendChild(inp);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pweye-bp'; b.innerHTML = I('eye', 16);
+    const label = () => b.setAttribute('aria-label', inp.type === 'password' ? T('إظهار الرمز', 'Show code') : T('إخفاء الرمز', 'Hide code'));
+    b.addEventListener('click', () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.innerHTML = I(show ? 'eyeOff' : 'eye', 16); label(); inp.focus(); });
+    label(); box.appendChild(b);
+  });
+}
+const bpPwRules = (w) => [[T('9 أحرف على الأقل', 'At least 9 characters'), w.length >= 9], [T('حرف كبير على الأقل', 'At least one uppercase letter'), /[A-Z]/.test(w)], [T('حرف صغير على الأقل', 'At least one lowercase letter'), /[a-z]/.test(w)], [T('رمز على الأقل', 'At least one symbol'), /[^A-Za-z0-9]/.test(w)]];
+function bpPwMeter(inp) {
+  const w = inp?.value || '', rules = bpPwRules(w), n = rules.filter((r) => r[1]).length;
+  const fill = document.querySelector('#bp-pwfill'), lab = document.querySelector('#bp-pwlab'), list = document.querySelector('#bp-pwreq');
+  if (fill) { fill.style.width = [6, 26, 48, 72, 100][n] + '%'; fill.style.background = ['#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e'][n]; }
+  if (lab) lab.textContent = [T('ضعيف', 'Weak'), T('ضعيف', 'Weak'), T('متوسط', 'Fair'), T('جيد', 'Good'), T('قوي جداً', 'Very strong')][n];
+  if (list) rules.forEach((r, k) => { const li = list.children[k]; if (li) li.className = r[1] ? 'ok' : ''; });
+}
+
 let dlgSubmit = null;
 function modal(title, body, onSubmit, okText = T('حفظ', 'Save')) {
   dlgSubmit = onSubmit;
@@ -201,12 +224,55 @@ async function checkCode(company, code) {
   return false;
 }
 function askCode(title, then) {
-  modal(title, `<p class="wide muted">${T('أدخل رمز الأمان لإثبات أنك مالك الشركة.', 'Enter the security code to prove you own the company.')}</p>${field(T('رمز الأمان', 'Security code'), 'code', 'maxlength="6" type="password" autocomplete="off" required dir="ltr"')}`,
+  modal(title, `<p class="wide muted">${T('أدخل رمز الأمان لإثبات أنك مالك الشركة.', 'Enter the security code to prove you own the company.')}</p>${field(T('رمز الأمان', 'Security code'), 'code', 'type="password" autocomplete="off" required dir="ltr"')}`,
     async (form) => {
       const code = data(form).code;
       if (!(await checkCode(co(), code))) return fail(form, T('رمز الأمان غير صحيح', 'Wrong security code'));
       closeModal(); then(code.toUpperCase());
     }, T('تأكيد', 'Confirm'));
+}
+
+/* ---------- owner login lockout: 3 tries -> 3 minutes, again -> 30 minutes, then email-code proof ---------- */
+const LOCK_KEY = 'xamiy-bp-lock-v1';
+const lockDB = () => { try { return JSON.parse(localStorage.getItem(LOCK_KEY)) || {}; } catch (e) { return {}; } };
+const lockSave = (db) => { try { localStorage.setItem(LOCK_KEY, JSON.stringify(db)); } catch (e) {} };
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+function bpLock(email) {
+  const db = lockDB(), L = db[email]; if (!L) return {}; const now = Date.now();
+  if (L.verify) return { verify: 1 };
+  if (L.until > now) return { locked: L.until - now };
+  if (L.until) { L.until = 0; if (L.lvl >= 3) { L.verify = 1; lockSave(db); return { verify: 1 }; } lockSave(db); }
+  return {};
+}
+function bpLockFail(email) {
+  const db = lockDB(), L = db[email] || (db[email] = { n: 0, lvl: 1, until: 0, verify: 0 }); L.n++;
+  if (L.n >= 3) {
+    L.n = 0; L.lvl += 1; L.until = Date.now() + (L.lvl >= 3 ? 1800000 : 180000); lockSave(db);
+    return T(L.lvl >= 3 ? 'رمز خاطئ 3 مرات مجدداً — قُفل الحساب لمدة 30 دقيقة' : 'رمز خاطئ 3 مرات — قُفل الحساب لمدة 3 دقائق', L.lvl >= 3 ? 'Wrong code 3 times again — account locked for 30 minutes' : 'Wrong code 3 times — account locked for 3 minutes');
+  }
+  lockSave(db); return T(`رمز غير صحيح — محاولات متبقية: ${3 - L.n}`, `Wrong code — attempts left: ${3 - L.n}`);
+}
+function bpLockClear(email) { const db = lockDB(); delete db[email]; lockSave(db); }
+function bpVerifyModal(email) {
+  modal(T('إثبات الهوية مطلوب', 'Identity verification required'),
+    `<p class="wide muted">${T('بعد انتهاء مدة القفل يجب إثبات هويتك برمز أمان نرسله إلى بريد الشركة: ', 'After the lock expires, prove your identity with a security code sent to the company email: ')}<b dir="ltr">${esc(email)}</b></p>
+    <div class="wide actions">${btn(T('إرسال رمز الأمان', 'Send security code'), 'bpSendCode', email, 'sm primary')}</div>
+    <div class="wide codemail-bp" hidden><div class="cmhead-bp">${I('mail', 15)}<span>${T('صندوق وارد تجريبي', 'Demo inbox')}</span></div><b class="code" dir="ltr"></b><small>${T('في الخدمة الفعلية يصل الرمز عبر البريد الإلكتروني؛ في هذه النسخة التجريبية يظهر هنا. ينتهي بعد 10 دقائق.', 'In the live service the code arrives by email; in this demo build it appears here. It expires in 10 minutes.')}</small></div>`
+    + field(T('رمز الأمان المرسل إلى البريد', 'Code sent to the email'), 'code', 'required maxlength="6" inputmode="numeric" dir="ltr" autocomplete="one-time-code"'),
+    async (form) => {
+      const code = data(form).code.replace(/\D/g, '');
+      DB = C.load();
+      const c = DB.companies.find((x) => x.email.toLowerCase() === email);
+      const db = lockDB(), L = db[email];
+      if (!c || !L?.vc) return fail(form, T('رمز الأمان غير صحيح أو انتهت صلاحيته.', 'Wrong or expired security code.'));
+      if (Date.now() > L.vc.exp) return fail(form, T('انتهت صلاحية الرمز. اطلب رمزاً جديداً.', 'The code expired. Request a new one.'));
+      if ((await C.derive('vc:' + code, email)) !== L.vc.h) {
+        L.vc.tries++; if (L.vc.tries >= 3) delete L.vc; lockSave(db);
+        return fail(form, T('رمز الأمان غير صحيح.', 'Wrong security code.'));
+      }
+      bpLockClear(email); closeModal(); setSession({ company: c.id, role: 'owner' }); go('dash');
+      toast(T('تم إثبات الهوية بنجاح.', 'Identity verified.'));
+    }, T('تأكيد الهوية', 'Verify identity'));
 }
 
 /* ---------- public screens ---------- */
@@ -247,7 +313,7 @@ function authScreen(kind) {
   const owner = kind === 'owner';
   return publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><form class="panel authform" data-f="${kind}">
     <span class="bigicon">${I(owner ? 'building' : 'key', 30)}</span><h2>${owner ? T('دخول المالك', 'Owner login') : T('دخول الموظف', 'Employee login')}</h2>
-    <div class="stack">${owner ? field(T('بريد الشركة', 'Company email'), 'email', 'type="email" required dir="ltr" autocomplete="username"') + field(T('رمز الأمان (6 حروف وأرقام)', 'Security code (6 letters and digits)'), 'code', 'type="password" maxlength="6" required dir="ltr" autocomplete="current-password"')
+    <div class="stack">${owner ? field(T('بريد الشركة', 'Company email'), 'email', 'type="email" required dir="ltr" autocomplete="username"') + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" required dir="ltr" autocomplete="current-password"')
       : field(T('مفتاح المرور', 'Access key'), 'key', 'required dir="ltr" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX"') + `<p class="muted">${T('لا تملك مفتاحاً؟ اطلبه من مالك الشركة.', 'No key? Ask the company owner.')}</p>`}</div>
     <p class="err" role="alert"></p><button class="btn primary block lg">${T('دخول', 'Log in')}</button></form></main>`;
 }
@@ -268,8 +334,9 @@ function register() {
   const steps = [T('الشركة', 'Company'), T('التواصل', 'Contact'), T('المالك والأمان', 'Owner & security')];
   const groups = [companyFields(draft), contactFields(draft),
     field(T('اسم المالك', 'Owner name'), 'owner', 'required maxlength="80"', draft.owner) +
-    field(T('رمز الأمان: 6 حروف إنجليزية وأرقام', 'Security code: 6 letters and digits'), 'code', 'type="password" maxlength="6" required dir="ltr" autocomplete="new-password"') +
-    field(T('أعد كتابة رمز الأمان', 'Repeat the security code'), 'code2', 'type="password" maxlength="6" required dir="ltr" autocomplete="new-password"') +
+    field(T('رمز الأمان', 'Security code'), 'code', 'type="password" required dir="ltr" autocomplete="new-password"') +
+    `<div class="wide bp-pwpanel"><div class="bp-pwbar"><i id="bp-pwfill"></i></div><div class="bp-pwlab"><span>${T('متطلبات رمز الأمان', 'Security code requirements')}</span><b id="bp-pwlab">${T('ضعيف', 'Weak')}</b></div><ul class="bp-pwreq" id="bp-pwreq">${bpPwRules('').map((r) => `<li><span class="pwck-bp">${I('check', 11)}</span>${r[0]}</li>`).join('')}</ul></div>` +
+    field(T('أعد كتابة رمز الأمان', 'Repeat the security code'), 'code2', 'type="password" required dir="ltr" autocomplete="new-password"') +
     `<p class="muted wide">${T('احفظه جيداً: هو إثبات ملكيتك، ولا يمكن استرجاعه.', 'Keep it safe: it proves ownership and cannot be recovered.')}</p>`];
   return publicHeader(btn(T('إلغاء', 'Cancel'), 'go', 'home', 'ghost')) + `<main class="wrap narrow">
     <ol class="steps">${steps.map((s, i) => `<li class="${i + 1 <= step ? 'on' : ''}"><b>${i + 1}</b>${s}</li>`).join('')}</ol>
@@ -729,6 +796,8 @@ function render() {
   else if (office.isFull()) { office.sync(); contact.check(); return; }
   const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
   app.innerHTML = screens[view.name]();
+  pwEyes(app);
+  if (view.name === 'register' && view.step === 3) { const codeInput = app.querySelector('[name=code]'); if (codeInput) { const meter = () => bpPwMeter(codeInput); codeInput.addEventListener('input', meter); meter(); } }
   const page = [view.name, view.dept, view.name === 'tool' ? view.tool : ''].join();
   if (page !== lastPage) app.querySelector('main')?.classList.add('enter'); // animate navigation, not every refresh
   lastPage = page;
@@ -753,7 +822,7 @@ const forms = {
     const step = view.step || 1;
     if (step === 2 && DB.companies.some((c) => c.email.toLowerCase() === draft.email.toLowerCase())) return fail(form, T('يوجد حساب بهذا البريد', 'An account with this email already exists'));
     if (step < 3) return go('register', { step: step + 1 });
-    if (!C.validCode(draft.code)) return fail(form, T('الرمز 6 خانات بالإنجليزية، ويحتوي حرفاً ورقماً على الأقل', 'The code is 6 characters with at least one letter and one digit'));
+    if (!C.validCode(draft.code)) return fail(form, T('رمز الأمان: 9 أحرف على الأقل، مع حرف كبير وحرف صغير ورمز', 'Security code: at least 9 characters with an uppercase, a lowercase and a symbol'));
     if (draft.code.toUpperCase() !== String(draft.code2).toUpperCase()) return fail(form, T('الرمزان غير متطابقين', 'The codes do not match'));
     const { code, code2, ...profile } = draft;
     const c = Object.assign(profile, { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, created: today() });
@@ -768,8 +837,13 @@ const forms = {
   async owner(form) {
     const d = data(form);
     DB = C.load();
-    const c = DB.companies.find((x) => x.email.toLowerCase() === d.email.toLowerCase());
-    if (!c || !(await checkCode(c, d.code))) return fail(form, T('البريد أو رمز الأمان غير صحيح', 'Wrong email or security code'));
+    const email = d.email.toLowerCase();
+    const c = DB.companies.find((x) => x.email.toLowerCase() === email);
+    const st = bpLock(email);
+    if (st.locked) return fail(form, T(`الحساب مقفل. يتبقّى على فتحه: ${mmss(st.locked)}`, `Account locked. Unlocks in: ${mmss(st.locked)}`));
+    if (st.verify) { bpVerifyModal(email); return; }
+    if (!c || !(await checkCode(c, d.code))) return fail(form, c ? bpLockFail(email) : T('البريد أو رمز الأمان غير صحيح', 'Wrong email or security code'));
+    bpLockClear(email);
     setSession({ company: c.id, role: 'owner' }); go('dash');
   },
   async employee(form) {
@@ -887,7 +961,7 @@ const ownerActions = {
     modal(T('موظف جديد', 'New employee'), field(T('اسم الموظف', 'Employee name'), 'name', 'required maxlength="80"') + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"')
       + select(T('الغرفة', 'Room'), 'room', rooms, freeRoom(co())?.id || '')
       + check(T('بدون رمز أمان — موظف فقط بلا صلاحيات ولا مفتاح دخول', 'No security code — employee only, no permissions and no access key'), 'nocode', false)
-      + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" maxlength="6" dir="ltr" autocomplete="off"')
+      + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" dir="ltr" autocomplete="off"')
       + `<p class="muted wide">${T('رمز الأمان هنا هو رمز المدير نفسه: به يُختم مفتاح الموظف. اختر «بدون رمز أمان» لمن لا يحتاج حساباً — يُضاف للسجل والمكتب فقط، ويمكن إصدار مفتاح له لاحقاً.', 'The security code here is the manager’s own code: it seals the employee’s key. Choose “No security code” for anyone who needs no account — they join the roster and the office only, and a key can be issued later.')}</p>`,
       async (form) => {
         const d = data(form);

@@ -61,7 +61,7 @@ const tool = (name) => tools().find((t) => t.name === name);
 const key16 = () => $('#bp-dlg code.key').textContent;
 const values = (t, obj) => Object.fromEntries(Object.entries(obj).map(([label, v]) => [t.fields.find((f) => f.ar === label).k, v]));
 async function loginEmployee(key) { click('go', 'employee'); submit({ key }); await until(() => $('[data-a="logout"]'), 'employee login'); }
-async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', code: 'AB12CD' }); await until(() => $('[data-id="builder"]'), 'owner login'); }
+async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', code: 'Abcd123!x' }); await until(() => $('[data-id="builder"]'), 'owner login'); }
 
 (async () => {
   const cat = w.BPCatalog;
@@ -77,12 +77,12 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   await until(() => $('[name=code]'), 'step 3');
   submit({ owner: 'Ali', code: 'abcdef', code2: 'abcdef' });
   await until(() => $('.err').textContent, 'weak code');
-  submit({ owner: 'Ali', code: 'ab12cd', code2: 'AB12CD' });
+  submit({ owner: 'Ali', code: 'Abcd123!x', code2: 'ABCD123!X' });
   await until(() => $('code.key'), 'welcome');
   const firstKey = $('code.key').textContent;
   assert(/^X[A-Z2-9]{3}(-[A-Z2-9]{4}){3}$/.test(firstKey));
   const raw = w.localStorage.getItem('xamiy-business-pro-v1');
-  assert(!raw.includes(firstKey) && !/ab12cd/i.test(raw));
+  assert(!raw.includes(firstKey) && !/abcd123/i.test(raw));
   assert(!$('#bp img'));
   ok('registration, X key, no plaintext secrets, escaping');
 
@@ -152,7 +152,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   ok('+ adds sections; cards connect, disconnect, delete and undo');
 
   const newEmployee = async (name, title) => {
-    click('go', 'staff'); click('newEmp'); submit({ name, title, code: 'ab12cd' });
+    click('go', 'staff'); click('newEmp'); submit({ name, title, code: 'Abcd123!x' });
     await until(() => $('#bp-dlg code.key'), 'key for ' + name);
     const key = key16(); click('close');
     return { key, id: comp().employees.at(-1).id };
@@ -376,7 +376,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   assert.strictEqual(d.querySelectorAll('[data-a="reveal"]').length, coded.length, 'no reveal button without a key');
   assert.strictEqual(d.querySelectorAll('[data-a="perms"]').length, coded.length, 'no permissions without a code');
   assert(d.body.textContent.includes('No security code'), 'code-less badge on the card');
-  click('rekey', spill.id); submit({ code: 'ab12cd' });
+  click('rekey', spill.id); submit({ code: 'Abcd123!x' });
   await until(() => { const e = comp().employees.find((x) => x.id === spill.id); return e?.keyHash && !e.noKey; }, 'key issued later');
   const spillKey = key16();
   assert(/^X[A-Z2-9]{3}(-[A-Z2-9]{4}){3}$/.test(spillKey), 'issued key looks valid');
@@ -435,6 +435,16 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   click('go', 'employee'); submit({ key: manager.key });
   await until(() => $('.err').textContent, 'disabled key');
   ok('disabled employee rejected');
+
+  // owner login lockout: 3 wrong codes lock the account for 3 minutes
+  click('go', 'home'); click('go', 'owner');
+  for (let i = 0; i < 3; i++) { submit({ email: 'a@b.co', code: 'Wrong99!' }); await sleep(150); }
+  await until(() => $('.err') && $('.err').textContent.includes('3 minutes'), 'owner locked for 3 minutes');
+  submit({ email: 'a@b.co', code: 'Abcd123!x' });
+  await until(() => $('.err').textContent.includes('Unlocks in'), 'correct code refused while locked');
+  w.localStorage.removeItem('xamiy-bp-lock-v1');
+  click('go', 'home'); await loginOwner();
+  ok('owner login lockout after 3 wrong codes');
 
   assert.deepStrictEqual(errors, []);
   console.log('\nBUSINESS PRO TEST ALL PASSED');
