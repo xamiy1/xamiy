@@ -137,6 +137,65 @@ function settle(t) {
   t.rows.forEach((r) => { if (!isDone(r) && !r.rejected && !nextStep(t, r)) r.done = true; });
 }
 
+/* ---------- finance ---------- */
+const OUT_NAMES = /مصاريف|مصروف|مشتريات|الشراء|رواتب|expense|purchase|payroll|salar/i;
+const SKIP_NAMES = /تحصيل|collection|receipt|المقبوضات/i; // the operation itself is already counted
+const IN_NAMES = /مبيع|البيع|فواتير|طلب|طلبي|حجوز|زيارات|الجلسات|تبرع|اشتراك|تسجيل|عقود|العقود|شحنات|الشحنات|صفقات|مشاريع|المشاريع|حملات|الحملات|قضايا|الملفات|المواعيد|الفعاليات|أوامر|sales|order|invoice|booking|visit|session|donation|subscription|enrol|registration|contract|shipment|deal|project|campaign|case|appointment|event|rental|deliver|job|due|engagement/i;
+const TOTAL_NAMES = ['الإجمالي', 'التكلفة', 'المبلغ', 'الصافي', 'القيمة', 'total', 'cost', 'amount', 'net', 'value'];
+// The money column of a tool: its total if it has one, otherwise its first amount.
+function moneyField(company, t) {
+  const numeric = t.fields.filter((f) => isNumeric(company, t, f));
+  for (const name of TOTAL_NAMES) { const hit = numeric.find((f) => [f.ar, f.en].some((n) => String(n || '').toLowerCase() === name)); if (hit) return hit; }
+  return numeric.find((f) => f.type === 'money') || null;
+}
+// 'in' revenue, 'out' spending, 'none'. The owner's choice (t.money) wins over the guess from the name.
+function financeKind(company, t) {
+  if (!moneyField(company, t)) return 'none';
+  if (['in', 'out', 'none'].includes(t.money)) return t.money;
+  if (/طلبات الإجازة|leave request/i.test(t.name)) return 'none';
+  return SKIP_NAMES.test(t.name) ? 'none' : OUT_NAMES.test(t.name) ? 'out' : IN_NAMES.test(t.name) ? 'in' : 'none';
+}
+function rowDate(t, row) {
+  const f = t.fields.find((x) => x.type === 'date' && row.values[x.k]);
+  const d = new Date(f ? row.values[f.k] + 'T12:00:00' : row.at);
+  return Number.isNaN(d.getTime()) ? new Date(row.at || 0) : d;
+}
+function ledger(company) {
+  return allTools(company).flatMap((t) => {
+    const kind = financeKind(company, t);
+    if (kind === 'none') return [];
+    const f = moneyField(company, t);
+    return doneRows(t).filter((r) => !r.rejected).map((r) => ({ kind, tool: t, row: r, amount: num(value(company, t, r, f)), date: rowDate(t, r) }));
+  });
+}
+
+/* ---------- working hours ---------- */
+const minutes = (hm) => { const [h, m] = String(hm || '').split(':'); return num(h) * 60 + num(m); };
+// Where `now` falls in a shift that may cross midnight.
+function shiftState(shift, now = new Date()) {
+  const start = minutes(shift?.start || '09:00'), end = minutes(shift?.end || '17:00');
+  const t = now.getHours() * 60 + now.getMinutes();
+  const length = (end - start + 1440) % 1440 || 1440, since = (t - start + 1440) % 1440;
+  if (since < length) return { on: true, left: length - since, length };
+  return { on: false, until: 1440 - since, length };
+}
+
+/* ---------- cross-tab sync ---------- */
+// Copy `source` into `target` keeping object identity, so open forms keep pointing at live records.
+function mergeInto(target, source) {
+  const isObj = (v) => v !== null && typeof v === 'object';
+  const take = (old, next) => (isObj(old) && isObj(next) && Array.isArray(old) === Array.isArray(next) ? mergeInto(old, next) : next);
+  if (Array.isArray(target)) {
+    const byId = new Map(target.filter((x) => x && x.id).map((x) => [x.id, x]));
+    const next = source.map((x, i) => take(x && x.id ? byId.get(x.id) : target[i] && !target[i].id ? target[i] : undefined, x));
+    target.length = 0; target.push(...next);
+    return target;
+  }
+  Object.keys(target).forEach((k) => { if (!(k in source)) delete target[k]; });
+  Object.keys(source).forEach((k) => { target[k] = take(target[k], source[k]); });
+  return target;
+}
+
 /* ---------- structure editing ---------- */
 const uniqueName = (t, base) => { let n = base, i = 2; while (t.fields.some((f) => f.ar === n || f.en === n)) n = base + ' ' + i++; return n; };
 // Fields that stop working when `keys` of tool `t` disappear (fetches, totals, formulas), found transitively.
@@ -213,5 +272,5 @@ function queueState(t) {
 // Tickets restart at 1 every day.
 const nextTicket = (t, day) => t.rows.filter((r) => String(r.at).slice(0, 10) === day).reduce((m, r) => Math.max(m, num(r.values[t.fields[0].k])), 0) + 1;
 
-window.BPCore = { DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket };
+window.BPCore = { moneyField, financeKind, rowDate, ledger, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket };
 })();

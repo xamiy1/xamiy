@@ -25,7 +25,10 @@ const when = (iso) => new Date(iso).toLocaleString(LANG === 'ar' ? 'ar-EG-u-nu-l
 
 /* ---------- icons ---------- */
 const PATHS = {
-  home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10',
+  home: 'M3 11l9-8 9 8v10H3z',
+  panel: 'M3 4h18v16H3zM9 4v16',
+  gear: 'M20 7h-9M14 17H5M17 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6M7 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+  out: 'M9 21H5V3h4M16 17l5-5-5-5M21 12H9',
   folder: 'M3 6h6l2 2h10v11H3z',
   inbox: 'M4 4h16l2 10v6H2v-6zM2 14h6l2 3h4l2-3h6',
   tool: 'M14 6a4 4 0 0 0 5 5l-9 9a2.8 2.8 0 0 1-4-4l9-9zM14 6l3-3a5 5 0 0 0-3 3',
@@ -67,7 +70,9 @@ const PATHS = {
   swap: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
   cart: 'M3 4h3l2 11h10l3-8H7M9 20h.01M18 20h.01',
   box: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
-  next: 'M5 5l9 7-9 7zM19 5v14'
+  next: 'M5 5l9 7-9 7zM19 5v14',
+  mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
+  camera: 'M3 7h13v10H3zM16 10l5-3v10l-5-3M7 11h.01'
 };
 const I = (name, size = 20) => `<svg class="i i-${name}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 
@@ -85,7 +90,7 @@ const uiDefaults = () => ({ theme: mainSite.theme === 'light' ? 'light' : 'dark'
 let DB = C.load();
 let session = null;
 try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (e) {}
-const setSession = (s) => { session = s; try { s ? sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)) : sessionStorage.removeItem(SESSION_KEY); } catch (e) {} };
+const setSession = (s) => { session = s; if (s) { try { navigator.storage?.persist?.().catch(() => {}); } catch (e) {} } try { s ? sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)) : sessionStorage.removeItem(SESSION_KEY); } catch (e) {} };
 function save() {
   try { localStorage.setItem(C.DB_KEY, JSON.stringify(DB)); return true; }
   catch (e) { toast(T('تعذر الحفظ: مساحة المتصفح ممتلئة', 'Could not save: browser storage is full'), true); return false; }
@@ -175,6 +180,8 @@ function modal(title, body, onSubmit, okText = T('حفظ', 'Save')) {
     <div class="grid">${body}</div><p class="err" role="alert"></p>
     ${onSubmit ? `<div class="actions end"><button class="btn primary">${okText}</button>${btn(T('إلغاء', 'Cancel'), 'close')}</div>` : ''}</form>`;
   if (!dlg.open) dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
+  const entry = onSubmit ? '.grid input:not([type=password]):not([type=checkbox]), .grid select, .grid textarea' : '[data-a="edSection"]';
+  if (dlg.querySelector(entry)) window.XTips?.attach(dlg.querySelector('form'), LANG);
 }
 function closeModal() { dlgSubmit = null; if (dlg.open) dlg.close ? dlg.close() : dlg.removeAttribute('open'); dlg.innerHTML = ''; }
 const fail = (form, msg) => { const e = form.querySelector('.err'); if (e) e.textContent = msg; else toast(msg, true); };
@@ -228,6 +235,12 @@ function home() {
   <p class="notice">${I('lock', 18)}<span>${T('نسخة تجريبية: البيانات محفوظة في هذا المتصفح فقط. يدخل الموظفون من الجهاز نفسه، ولا تصلح لحماية معلومات حساسة.', 'Trial version: data stays in this browser only. Employees sign in on the same device; not suitable for sensitive information.')}</span></p></main>`;
 }
 
+function login() {
+  const door = (kind, icon, title, sub) => `<button class="door" data-a="go" data-id="${kind}">${I(icon, 28)}<span><b>${title}</b><small>${sub}</small></span>${I('arrow', 18)}</button>`;
+  return publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><h2 class="center">${T('تسجيل الدخول', 'Log in')}</h2>
+    <section class="doors">${door('owner', 'building', T('دخول المالك', 'Owner login'), T('بالبريد ورمز الأمان', 'Email and security code'))}${door('employee', 'key', T('دخول الموظف', 'Employee login'), T('بمفتاح المرور', 'With your access key'))}</section></main>`;
+}
+
 function authScreen(kind) {
   const owner = kind === 'owner';
   return publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><form class="panel authform" data-f="${kind}">
@@ -264,28 +277,40 @@ function register() {
 
 /* ---------- workspace shell: one sidebar for desktop and phone ---------- */
 function navItems() {
-  const count = pending().length;
-  const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count]];
+  const count = pending().length, mail = contact.unread();
+  const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count], ['contact', 'mail', 'XContact', mail]];
+  if (isOwner()) main.splice(1, 0, ['stats', 'chart', T('الإحصائيات والأرباح', 'Statistics & profit')], ['office', 'camera', 'XCompany 2D']);
   const manage = isOwner() ? [['builder', 'tool', T('محرر النظام', 'System editor')], ['templates', 'grid', T('القوالب الجاهزة', 'Ready templates')], ['flows', 'flow', T('مسارات التوقيع', 'Signature flows')], ['staff', 'users', T('الموظفون', 'Employees')], ['profile', 'building', T('ملف الشركة', 'Company')]] : [];
   return { main, manage };
+}
+const SIDE_KEY = 'xamiy-side-collapsed';
+let mini = false;
+try { mini = localStorage.getItem(SIDE_KEY) === '1'; } catch (e) {}
+function toggleSide() {
+  mini = !mini;
+  try { localStorage.setItem(SIDE_KEY, mini ? '1' : '0'); } catch (e) {}
+  const shellEl = app.querySelector('.shell');
+  shellEl?.classList.toggle('mini', mini);
+  app.querySelector('[data-a="sideToggle"]')?.setAttribute('aria-expanded', String(!mini));
+  if (view.name === 'builder') render(); // the canvas width changed
 }
 function shell(body) {
   const c = co(), { main, manage } = navItems();
   const item = ([v, icon, text, count]) => `<button class="nav ${view.name === v ? 'on' : ''}" data-a="go" data-id="${v}" title="${esc(text)}">${I(icon)}<span>${text}</span>${count ? `<b class="count">${count}</b>` : ''}</button>`;
   const user = isOwner() ? c.owner : me().name;
-  return `<div class="shell ${drawer ? 'open' : ''}">
+  return `<div class="shell ${drawer ? 'open' : ''} ${mini ? 'mini' : ''}">
     <aside class="side" aria-label="${T('القائمة', 'Menu')}">
       <div class="sidehead">${brand}${ibtn('x', T('إغلاق القائمة', 'Close menu'), 'drawer', '', 'only-mobile')}</div>
-      <div class="cocard"><span class="avatar">${esc([...c.name][0] || 'X')}</span><div><b>${esc(c.name)}</b><small>${esc(L(CAT.industries.find((i) => i.id === c.industry) || { ar: c.industry }))}</small></div></div>
+      <div class="cocard" title="${esc(c.name)}"><span class="avatar">${esc([...c.name][0] || 'X')}</span><div><b>${esc(c.name)}</b><small>${esc(L(CAT.industries.find((i) => i.id === c.industry) || { ar: c.industry }))}</small></div></div>
       <nav>${main.map(item).join('')}
         ${manage.length ? `<div class="sep">${T('إدارة النظام', 'Manage')}</div>${manage.map(item).join('')}` : ''}
         <div class="sep">${T('الأقسام', 'Departments')}</div>
         ${myDepts().map((d) => `<button class="nav ${view.dept === d.id ? 'on' : ''}" data-a="dept" data-id="${d.id}" title="${esc(d.name)}">${I('folder')}<span>${esc(d.name)}</span></button>`).join('') || `<p class="muted small">${T('لا توجد أقسام بعد', 'No departments yet')}</p>`}
       </nav>
-      <div class="sidefoot">${item(['settings', 'sliders', T('المظهر والإعدادات', 'Appearance')])}<button class="nav" data-a="logout">${I('logout')}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div>
+      <div class="sidefoot">${item(['settings', 'gear', T('المظهر والإعدادات', 'Appearance')])}<button class="nav" data-a="logout" title="${T('تسجيل الخروج', 'Log out')}">${I('out')}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div>
     </aside>
     <div class="scrim" data-a="drawer"></div>
-    <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}
+    <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       <span class="grow"></span>${btn(I('globe', 17) + (LANG === 'ar' ? 'EN' : 'ع'), 'lang', '', 'ghost')}
       <span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
       <main>${body}</main></div></div>`;
@@ -367,6 +392,7 @@ function dash() {
       : btn(I('sliders', 17) + T('تخصيص الصفحة', 'Customize'), 'customize'))
     + (customizing ? `<p class="hint">${T('اسحب البطاقات أو استخدم الأسهم لترتيبها، وعدّل نوعها وحجمها ولونها.', 'Drag cards or use the arrows to reorder; edit their type, size and color.')}</p>` : '')
     + `<div class="widgets ${customizing ? 'editing' : ''}">${list.map((w) => `<article class="panel widget s${pick(String(w.size), ['1', '2', '4'], '1')}" data-w="${esc(w.id)}" ${customizing ? 'draggable="true"' : ''}><header><h3>${esc(widgetTitle(w))}</h3>${customizing ? `<div class="actions">${ibtn('up', T('قبل', 'Move earlier'), 'wUp', w.id)}${ibtn('down', T('بعد', 'Move later'), 'wDown', w.id)}${ibtn('edit', T('تعديل', 'Edit'), 'widget', w.id)}${ibtn('trash', T('إزالة', 'Remove'), 'wDel', w.id, 'danger')}</div>` : ''}</header>${widgetBody(w)}</article>`).join('') || empty('chart', T('لم تضف أي إحصائية بعد.', 'No statistics yet.'), btn(T('أضف إحصائية', 'Add statistic'), 'widget', '', 'primary'))}</div>`
+    + (isOwner() ? stats.summary() : '')
     + (myDepts().length ? `<h2 class="section">${T('الأقسام', 'Departments')}</h2><div class="cards">${myDepts().map(deptCard).join('')}</div>`
       : isOwner() ? empty('folder', T('ابدأ ببناء أول قسم في شركتك.', 'Start by building your first department.'), btn(I('grid', 17) + T('اختيار قالب جاهز', 'Choose a template'), 'go', 'templates', 'primary') + ' ' + btn(I('tool', 17) + T('فتح المحرر', 'Open the editor'), 'go', 'builder')) : empty('lock', T('لم يمنحك المالك صلاحيات بعد.', 'The owner has not granted you access yet.'))));
 }
@@ -672,17 +698,20 @@ function settings() {
 let lastPage = '';
 function render() {
   if (session && (!co() || (!isOwner() && !me()?.active))) setSession(null);
-  const inside = ['dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'welcome'];
+  const inside = ['stats', 'office', 'contact', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'welcome'];
   if (inside.includes(view.name) && !session) view = { name: 'home' };
   if (session && !inside.includes(view.name)) view = { name: 'dash' };
-  if (session && ['builder', 'templates', 'flows', 'staff', 'profile'].includes(view.name) && !isOwner()) view = { name: 'dash' };
+  if (session && ['builder', 'templates', 'flows', 'staff', 'profile', 'stats', 'office'].includes(view.name) && !isOwner()) view = { name: 'dash' };
   applyUI();
-  const screens = { home, owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
+  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
   app.innerHTML = screens[view.name]();
   const page = [view.name, view.dept, view.name === 'tool' ? view.tool : ''].join();
   if (page !== lastPage) app.querySelector('main')?.classList.add('enter'); // animate navigation, not every refresh
   lastPage = page;
   if (view.name === 'builder') editor.mount(app);
+  if (view.name === 'office') office.mount(app);
+  contact.check();
+  heartbeat();
 }
 function welcome() {
   return publicHeader('') + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('check', 30)}</span><h2>${T('أُنشئت شركتك', 'Your company is ready')}</h2>
@@ -753,7 +782,7 @@ function restore(file) {
       const d = JSON.parse(reader.result);
       c = d.app === 'xamiy-business-pro' && d.company;
       const tools = c.depts.flatMap((x) => x.tools);
-      ok = c.id === co().id && c.codeHash === co().codeHash && [...c.depts, ...c.employees, ...tools, ...tools.flatMap((t) => [...t.rows, ...(t.flow || [])])].every(safe)
+      ok = c.id === co().id && c.codeHash === co().codeHash && [...c.depts, ...c.employees, ...tools, ...tools.flatMap((t) => [...t.rows, ...(t.flow || [])]), ...(c.messages || [])].every(safe)
         && tools.every((t) => t.fields.every((f) => /^\w+$/.test(f.k)));
     } catch (e) {}
     if (!ok) return toast(T('الملف لا يخص هذه الشركة أو تالف', 'This file is damaged or belongs to another company'), true);
@@ -765,15 +794,16 @@ function restore(file) {
 /* ---------- actions ---------- */
 const rowAction = (el) => { const t = tool(el.dataset.tool || view.tool); const r = t?.rows.find((x) => x.id === el.dataset.id); return t && level(t) && r ? { t, r } : null; };
 const actions = {
-  go: (id) => go(id),
+  go: (id) => { if (id === 'office' && view.name !== 'office') office.reset(); go(id); },
   prev: () => { const form = app.querySelector('form'); if (form) Object.assign(draft, data(form)); go('register', { step: view.step - 1 }); },
   lang: () => { const f = app.querySelector('form[data-f="register"]'); if (f) Object.assign(draft, data(f)); LANG = LANG === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('xamiy-bp-lang', LANG); } catch (e) {} render(); },
   close: () => closeModal(),
   copy: (text) => navigator.clipboard?.writeText(text).then(() => toast(T('تم النسخ', 'Copied'))).catch(() => toast(T('تعذر النسخ، انسخه يدوياً', 'Copy failed, copy it manually'), true))
 };
 const memberActions = {
+  sideToggle: () => toggleSide(),
   drawer: () => { drawer = !drawer; app.querySelector('.shell')?.classList.toggle('open', drawer); },
-  logout: () => { setSession(null); closeModal(); go('home'); },
+  logout: () => { if (!isOwner()) office.leave(session.employee); setSession(null); closeModal(); contact.clear(); stats.reset(); go('home'); },
   dept: (id) => go('dept', { dept: id }),
   tool: (id) => go('tool', { tool: id, dept: deptOf(id)?.id }),
   addRow: () => { const t = tool(view.tool); if (canCreate(t)) rowModal(t, null, C.flowOf(t)[0]); },
@@ -849,6 +879,16 @@ const ownerActions = {
 const renameDept = (id) => nameModal(T('اسم القسم', 'Section name'), dept(id).name, (name) => { dept(id).name = name; save(); render(); });
 const editor = window.BPEditor({ T, L, esc, I, btn, ibtn, modal, closeModal, fail, data, field, select, check, confirmBox, nameModal, toast, save, render, go, pageHead, COLORS, uid, C, co, catalogModal, renameDept, isNum, signers, ruleText, typeName: (k) => TYPE_NAMES()[k] || k });
 Object.assign(ownerActions, editor.actions, { renameDept });
+const shared = { T, L, esc, I, btn, ibtn, modal, closeModal, fail, data, field, area, select, check, save, render, pageHead, empty, when, fmt, uid, toast, C, co, me, isOwner, allTools, plain, COLORS };
+const contact = window.BPContact(shared);
+const office = window.BPOffice(shared);
+const stats = window.BPStats(Object.assign({ messageSummary: () => contact.summary() }, shared));
+// Owner-only actions come with the statistics and office screens; message replies belong to employees too.
+Object.assign(ownerActions, stats.actions, office.actions, { msgNew: contact.actions.msgNew, msgDel: contact.actions.msgDel });
+Object.assign(memberActions, { msgConfirm: contact.actions.msgConfirm, msgIgnore: contact.actions.msgIgnore, msgAllow: contact.actions.msgAllow });
+function heartbeat() { if (session && !isOwner() && me()?.active) office.beat(me().id); }
+setInterval(heartbeat, 5000);
+window.addEventListener('pagehide', () => { if (session && !isOwner()) office.leave(session.employee); });
 
 /* ---------- events ---------- */
 let busy = false;
@@ -879,15 +919,28 @@ document.addEventListener('input', (e) => {
   if (e.target.matches('[data-all]') && e.target.value !== '') e.target.closest('fieldset').querySelectorAll('select:not([data-all])').forEach((s) => (s.value = e.target.value));
 });
 document.addEventListener('change', (e) => { if (e.target.matches('[data-restore]') && e.target.files[0] && isOwner()) restore(e.target.files[0]); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer) memberActions.drawer(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && drawer) memberActions.drawer();
+  else if (e.key === 'Escape' && view.name === 'office' && office.focused() && !dlg.open) office.unfocus();
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyB' && app.querySelector('.shell') && !dlg.open) { e.preventDefault(); toggleSide(); }
+});
 let dragged = null;
 document.addEventListener('dragstart', (e) => { dragged = e.target.closest?.('[data-w]')?.dataset.w || null; });
 document.addEventListener('dragover', (e) => { if (dragged && e.target.closest?.('[data-w]')) e.preventDefault(); });
 document.addEventListener('drop', (e) => { const over = e.target.closest?.('[data-w]')?.dataset.w; if (dragged && over) { e.preventDefault(); moveWidget(dragged, widgets().findIndex((w) => w.id === over)); } dragged = null; });
 dlg.addEventListener('cancel', () => { dlgSubmit = null; });
-window.addEventListener('storage', (e) => { if (e.key === C.DB_KEY) { DB = C.load(); if (!dlg.open) render(); } });
+// Another tab saved: update objects in place so open forms keep working on live records.
+window.addEventListener('storage', (e) => {
+  if (e.key !== C.DB_KEY) return;
+  C.mergeInto(DB, C.load());
+  if (!dlg.open) render(); else contact.check();
+});
 
 if (!window.crypto?.subtle) app.innerHTML = '<p class="notice">Web Crypto غير متاح. افتح الموقع عبر HTTPS.</p>';
-else render();
+else {
+  const wanted = { '#register': 'register', '#login': 'login' }[location.hash];
+  if (wanted) { view = { name: wanted }; history.replaceState(null, '', location.pathname); }
+  render();
+}
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();

@@ -525,3 +525,17 @@ body.pos-quick-open,body.inventory-scan-open{overflow:hidden}
 .inventory-edit-grid input{width:100%;min-width:0;min-height:44px;padding:.65rem .75rem;border:1px solid var(--b);border-radius:11px;background:var(--bg);color:var(--tx)}
 .inventory-edit-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:.6rem;flex-wrap:wrap;margin-top:.5rem}
 @media(max-width:520px){.inventory-edit-grid{grid-template-columns:minmax(0,1fr)}.inventory-edit-actions{display:grid;grid-template-columns:1fr 1fr}.inventory-edit-actions .btn{width:100%}}
+
+/* Business Pro card on the first page: same card as the others */
+.bpf{background:radial-gradient(80% 70% at 100% 0,#38bdf877,transparent),linear-gradient(135deg,#0b1b3a,#0c4a6e 60%,#0e7490)}
+.bpcard .back{gap:.4em;padding:1.1em 1.6em}.bpcard .hb{gap:.55em}.bpcard .hb p{margin:0;line-height:1.6}.bpcard .hb .btn{min-height:2.7em}
+.bpcard .btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+@media(min-width:700px){#secs{grid-template-columns:repeat(2,minmax(0,1fr));max-width:1100px}}
+.dsw button{min-width:0}.dsw button span{max-width:100%;text-align:center;line-height:1.25}
+/* rotating tips under add forms */
+.xtip{margin-top:1rem;padding:.8rem 1rem;border:1px solid var(--b);border-radius:14px;background:color-mix(in srgb,var(--a) 9%,transparent);text-align:start}
+.xtip b{display:block;font-size:.76rem;color:var(--a);margin-bottom:.2rem}
+.xtip p{margin:0;line-height:1.8;font-size:.92rem;min-height:3.6em;transition:opacity .3s ease}
+.xtip.out p{opacity:0}
+.xtip small{display:block;margin-top:.3rem;font-size:.68rem;opacity:.6}
+@media(prefers-reduced-motion:reduce){.xtip p{transition:none}}

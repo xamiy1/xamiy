@@ -122,3 +122,13 @@ Company workspace with registration, owner and per-employee access keys, per-too
 The system editor is a visual canvas: each tool is a card that can be dragged, customised in a side panel, and connected to another card. The "+" menu adds sections such as sales, stock or a queue screen. A gallery offers 53 business types with three ready templates each.
 
 All data stays in the browser (`localStorage`), so employees sign in on the same device and permissions and signatures are enforced by the interface only. Multi-device access needs a backend.
+
+### Statistics, XCompany 2D and XContact (owner)
+
+- `business-pro-stats.js`: revenue, spending, profit and activity charts from fully signed records. Each tool's money role is guessed from its name and can be changed under "Money sources". The sample preview is labelled and never saved.
+- `business-pro-office.js`: the company as an SVG camera view, with building styles, one desk per active employee, a camera close-up, and shift time left.
+- `business-pro-contact.js`: owner messages; important ones fill the employee's screen and ask to confirm or ignore. Delivery is between tabs of one browser, or at the next sign-in on it.
+
+### Tips under "add" forms
+
+`assets/js/tips-data.js` holds the original bilingual sentences and company facts; `assets/js/tips.js` adds computed examples and shows one at a time (0.5 s per word) under add forms. Write new entries in your own words; do not paste quotes or text from other sites.
