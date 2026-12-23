@@ -1,5 +1,5 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v7';
+const VERSION = 'xamiy-v8';
 const CORE = [
   './',
   './index.html',
@@ -13,6 +13,13 @@ const CORE = [
   './assets/js/pos.js',
   './assets/js/inventory-pos-workflow.js',
   './assets/js/dashboard-v2.js',
+  './business-pro/',
+  './assets/css/business-pro.css',
+  './assets/js/business-pro-catalog.js',
+  './assets/js/business-pro-core.js',
+  './assets/js/business-pro-templates.js',
+  './assets/js/business-pro-editor.js',
+  './assets/js/business-pro.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -45,10 +52,10 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put('./index.html', copy)).catch(() => {});
+          caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match('./index.html').then((page) => page || caches.match('./')))
+        .catch(() => caches.match(req).then((page) => page || caches.match('./index.html')))
     );
     return;
   }

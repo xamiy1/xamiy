@@ -114,3 +114,11 @@ Do not expose private account data or authenticated content to search crawlers. 
 ## License
 
 No open-source license is currently declared. All rights remain with the project owner unless a license is added.
+
+## XAMİY Business Pro (`/business-pro/`)
+
+Company workspace with registration, owner and per-employee access keys, per-tool permissions, a generated template catalog, linked tools (link, fetch, calculate, total), staged signature flows, and a customisable dashboard. The owner builds the structure and views the work; employees enter and sign records. Only fully signed records count in totals.
+
+The system editor is a visual canvas: each tool is a card that can be dragged, customised in a side panel, and connected to another card. The "+" menu adds sections such as sales, stock or a queue screen. A gallery offers 53 business types with three ready templates each.
+
+All data stays in the browser (`localStorage`), so employees sign in on the same device and permissions and signatures are enforced by the interface only. Multi-device access needs a backend.

@@ -1,0 +1,893 @@
+/* XAMİY Business Pro — interface.
+   Device-local workspace: permissions and signatures guard the interface only;
+   real multi-device access and enforcement need a server. */
+(function () {
+'use strict';
+
+const CAT = window.BPCatalog;
+const C = window.BPCore;
+const { uid, num } = C;
+const SESSION_KEY = 'xamiy-business-pro-session';
+const app = document.getElementById('bp');
+const dlg = document.getElementById('bp-dlg');
+
+/* ---------- language and utilities ---------- */
+let mainSite = {};
+try { mainSite = JSON.parse(localStorage.getItem('xamiy'))?.p || {}; } catch (e) {}
+let LANG = mainSite.lang === 'en' ? 'en' : 'ar';
+try { LANG = localStorage.getItem('xamiy-bp-lang') || LANG; } catch (e) {}
+const T = (ar, en) => (LANG === 'en' ? en : ar);
+const L = (o) => (LANG === 'en' ? o.en || o.ar : o.ar || o.en);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => num(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const today = () => new Date().toISOString().slice(0, 10);
+const when = (iso) => new Date(iso).toLocaleString(LANG === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+/* ---------- icons ---------- */
+const PATHS = {
+  home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10',
+  folder: 'M3 6h6l2 2h10v11H3z',
+  inbox: 'M4 4h16l2 10v6H2v-6zM2 14h6l2 3h4l2-3h6',
+  tool: 'M14 6a4 4 0 0 0 5 5l-9 9a2.8 2.8 0 0 1-4-4l9-9zM14 6l3-3a5 5 0 0 0-3 3',
+  flow: 'M4 3h6v6H4zM14 15h6v6h-6zM7 9v5a4 4 0 0 0 4 4h3',
+  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3.5a4 4 0 0 1 0 7.5M18 14a5 5 0 0 1 4 5v2',
+  building: 'M4 21V3h11v18M15 9h5v12M2 21h20M8 7h3M8 11h3M8 15h3',
+  sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4',
+  logout: 'M10 4H4v16h6M15 8l4 4-4 4M19 12H9',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  x: 'M6 6l12 12M18 6L6 18',
+  plus: 'M12 5v14M5 12h14',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',
+  check: 'M5 13l4 4L19 7',
+  download: 'M12 3v12M7 10l5 5 5-5M4 21h16',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 21h16',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  key: 'M8 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 13l9-9M17 8l3 3M14 11l2 2',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  link: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+  chart: 'M4 20V4M4 20h16M8 16v-5M12 16V7M16 16v-8',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  table: 'M3 5h18v14H3zM3 10h18M9 10v9',
+  board: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z',
+  screen: 'M3 4h18v12H3zM8 20h8M12 16v4',
+  wand: 'M4 20L16 8M14 6l4 4M19 3v4M17 5h4M6 4v3M4.5 5.5h3',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  code: 'M9 7l-5 5 5 5M15 7l5 5-5 5',
+  minus: 'M5 12h14',
+  fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  unlink: 'M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2M4 4l16 16',
+  swap: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
+  cart: 'M3 4h3l2 11h10l3-8H7M9 20h.01M18 20h.01',
+  box: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
+  next: 'M5 5l9 7-9 7zM19 5v14'
+};
+const I = (name, size = 20) => `<svg class="i i-${name}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
+
+/* ---------- appearance (same choices as the main site) ---------- */
+const COLORS = ['#6c8cff', '#8b5cf6', '#ec4899', '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#06b6d4', '#64748b'];
+const FONTS = ['Cairo', 'Tajawal', 'Almarai', 'Inter', 'Poppins'];
+const PHOTOS = ['1464822759023-fed622ff2c3b', '1519608487953-e999c86e7455', '1448375240586-882707db888b', '1462331940025-496dfbfc7564', '1500375592092-40eb2168fd21', '1486406146926-c627a92ad1ab', '1509316785289-025f5b846b35', '1470252649378-9c29740c9fa8'];
+const BGS = ['plain', 'grad', 'grid', 'dots', 'aurora', 'mesh', 'waves', 'glass', ...PHOTOS.map((_, i) => 'photo' + (i + 1))];
+const BG_NAMES = () => ({ plain: T('سادة', 'Plain'), grad: T('تدرج', 'Gradient'), grid: T('شبكة', 'Grid'), dots: T('نقاط', 'Dots'), aurora: T('شفق', 'Aurora'), mesh: T('ألوان متداخلة', 'Mesh'), waves: T('أمواج', 'Waves'), glass: T('زجاج', 'Glass') });
+const MOTIONS = ['slide', 'fade', 'zoom', 'rise', 'none'];
+const pick = (v, list, d) => (list.includes(v) ? v : d);
+const uiDefaults = () => ({ theme: mainSite.theme === 'light' ? 'light' : 'dark', color: pick(mainSite.color, COLORS, '#6c8cff'), font: pick(mainSite.font, FONTS, 'Cairo'), bg: pick(mainSite.bg, BGS, 'aurora'), motion: pick(mainSite.mo, MOTIONS, 'slide') });
+
+/* ---------- state ---------- */
+let DB = C.load();
+let session = null;
+try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (e) {}
+const setSession = (s) => { session = s; try { s ? sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)) : sessionStorage.removeItem(SESSION_KEY); } catch (e) {} };
+function save() {
+  try { localStorage.setItem(C.DB_KEY, JSON.stringify(DB)); return true; }
+  catch (e) { toast(T('تعذر الحفظ: مساحة المتصفح ممتلئة', 'Could not save: browser storage is full'), true); return false; }
+}
+const co = () => DB.companies.find((c) => c.id === session?.company);
+const me = () => co()?.employees.find((e) => e.id === session?.employee);
+const isOwner = () => session?.role === 'owner';
+const userId = () => (isOwner() ? 'owner' : session.employee);
+const allTools = () => C.allTools(co());
+const tool = (id) => C.toolById(co(), id);
+const dept = (id) => co().depts.find((d) => d.id === id);
+const emp = (id) => co().employees.find((e) => e.id === id);
+const deptOf = (toolId) => co().depts.find((d) => d.tools.some((t) => t.id === toolId));
+// 0 none, 1 view, 2 add & edit, 3 also delete. Being named in a signature step grants viewing.
+const level = (t) => (isOwner() ? 1 : Math.max(num(me()?.perms?.[t.id]), C.isSigner(t, me()?.id) ? 1 : 0));
+const myDepts = () => co().depts.filter((d) => isOwner() || d.tools.some((t) => level(t)));
+const myTools = () => allTools().filter((t) => level(t));
+const canSign = (t, row) => { const s = C.nextStep(t, row); return !!s && !isOwner() && C.maySign(s, me().id, level(t)); };
+const canCreate = (t) => !isOwner() && (C.flowOf(t).length ? C.maySign(C.flowOf(t)[0], me().id, level(t)) : level(t) >= 2);
+const canEdit = (t) => !isOwner() && !C.flowOf(t).length && level(t) >= 2;
+const pending = () => (isOwner() ? allTools().flatMap((t) => t.rows.filter((r) => C.nextStep(t, r)).map((r) => ({ t, r })))
+  : myTools().flatMap((t) => t.rows.filter((r) => canSign(t, r)).map((r) => ({ t, r }))));
+
+function prefs() {
+  const c = co(), id = userId();
+  c.prefs ||= {};
+  const p = (c.prefs[id] ||= {});
+  p.ui = Object.assign(uiDefaults(), p.ui);
+  return p;
+}
+function applyUI() {
+  const ui = session && co() ? prefs().ui : uiDefaults();
+  const h = document.documentElement;
+  h.lang = LANG; h.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  h.dataset.theme = ui.theme === 'light' ? 'light' : 'dark';
+  h.dataset.bg = pick(ui.bg, BGS, 'aurora');
+  h.dataset.mo = pick(ui.motion, MOTIONS, 'slide');
+  h.style.setProperty('--a', pick(ui.color, COLORS, '#6c8cff'));
+  h.style.setProperty('--f', `'${pick(ui.font, FONTS, 'Cairo')}', system-ui, sans-serif`);
+  const photo = PHOTOS[+h.dataset.bg.slice(5) - 1];
+  h.style.setProperty('--photo', photo ? `url('https://images.unsplash.com/photo-${photo}?auto=format&fit=crop&w=2000&q=80')` : 'none');
+}
+
+/* ---------- field display ---------- */
+const val = (t, r, f) => C.value(co(), t, r, f);
+const isNum = (t, f) => C.isNumeric(co(), t, f);
+const rowLabel = (t, row) => String(row.values[t.fields[0]?.k] ?? '') || '#' + row.id.slice(0, 4);
+function plain(t, row, f) {
+  const v = val(t, row, f);
+  if (f.type === 'check') return v ? T('نعم', 'Yes') : T('لا', 'No');
+  if (f.type === 'link') { const x = tool(f.target), r = x?.rows.find((y) => y.id === v); return r ? rowLabel(x, r) : '—'; }
+  if (v === null) return T('خطأ', 'Error');
+  if (v === '' || v === undefined) return '—';
+  return isNum(t, f) ? fmt(v) : String(v);
+}
+const show = (t, row, f) => esc(plain(t, row, f));
+const total = (t, f) => C.doneRows(t).reduce((s, r) => s + num(val(t, r, f)), 0);
+const stateBadge = (t, r) => {
+  if (r.rejected) return `<span class="badge bad">${T('مرفوض', 'Rejected')}</span>`;
+  const s = C.nextStep(t, r);
+  return s ? `<span class="badge wait">${T('بانتظار', 'Waiting')}: ${esc(s.name)}</span>` : `<span class="badge ok">${T('معتمد', 'Approved')}</span>`;
+};
+
+/* ---------- ui helpers ---------- */
+let toastTimer;
+function toast(msg, bad) {
+  let el = document.getElementById('bp-toast');
+  if (!el) { el = document.createElement('p'); el.id = 'bp-toast'; el.setAttribute('role', 'status'); }
+  const host = dlg.open ? dlg : document.body; // an open dialog covers the page
+  if (el.parentNode !== host) host.appendChild(el);
+  el.textContent = msg; el.className = bad ? 'on bad' : 'on';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.className = ''), 3200);
+}
+const field = (label, name, attrs = '', v = '') => `<label><span>${label}</span><input name="${name}" value="${esc(v)}" ${attrs}></label>`;
+const area = (label, name, v = '', attrs = '') => `<label class="wide"><span>${label}</span><textarea name="${name}" rows="3" ${attrs}>${esc(v)}</textarea></label>`;
+const select = (label, name, options, v = '', attrs = '') => `<label><span>${label}</span><select name="${name}" ${attrs}>${options.map(([o, text]) => `<option value="${esc(o)}"${String(o) === String(v) ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+const check = (label, name, on, v = '1') => `<label class="check"><input type="checkbox" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}><span>${label}</span></label>`;
+const btn = (text, action, arg = '', cls = '', extra = '') => `<button type="button" class="btn ${cls}" data-a="${action}" data-id="${esc(arg)}" ${extra}>${text}</button>`;
+const ibtn = (icon, label, action, arg = '', cls = '', extra = '') => btn(I(icon, 17), action, arg, 'icon ' + cls, `aria-label="${esc(label)}" title="${esc(label)}" ${extra}`);
+const empty = (icon, text, action = '') => `<div class="empty">${I(icon, 40)}<p>${text}</p>${action}</div>`;
+const pageHead = (title, sub = '', actions = '') => `<div class="pagehead"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+
+let dlgSubmit = null;
+function modal(title, body, onSubmit, okText = T('حفظ', 'Save')) {
+  dlgSubmit = onSubmit;
+  dlg.innerHTML = `<form method="dialog"><header class="dhead"><h2>${title}</h2>${ibtn('x', T('إغلاق', 'Close'), 'close')}</header>
+    <div class="grid">${body}</div><p class="err" role="alert"></p>
+    ${onSubmit ? `<div class="actions end"><button class="btn primary">${okText}</button>${btn(T('إلغاء', 'Cancel'), 'close')}</div>` : ''}</form>`;
+  if (!dlg.open) dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
+}
+function closeModal() { dlgSubmit = null; if (dlg.open) dlg.close ? dlg.close() : dlg.removeAttribute('open'); dlg.innerHTML = ''; }
+const fail = (form, msg) => { const e = form.querySelector('.err'); if (e) e.textContent = msg; else toast(msg, true); };
+const data = (form) => Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()]));
+const confirmBox = (msg, yes) => modal(T('تأكيد', 'Confirm'), `<p class="wide">${msg}</p>`, () => { closeModal(); yes(); }, T('نعم، تابع', 'Yes, continue'));
+const nameModal = (title, v, then) => modal(title, field(T('الاسم', 'Name'), 'name', 'required maxlength="60"', v), (form) => { closeModal(); then(data(form).name); });
+
+/* ---------- security code gate ---------- */
+const attempts = {};
+async function checkCode(company, code) {
+  const a = (attempts[company.id] ||= { n: 0, until: 0 });
+  if (Date.now() < a.until) throw new Error(T('محاولات كثيرة، انتظر دقيقة', 'Too many attempts, wait a minute'));
+  if ((await C.derive(code.toUpperCase(), company.salt)) === company.codeHash) { a.n = 0; return true; }
+  if (++a.n >= 5) { a.n = 0; a.until = Date.now() + 60000; }
+  return false;
+}
+function askCode(title, then) {
+  modal(title, `<p class="wide muted">${T('أدخل رمز الأمان لإثبات أنك مالك الشركة.', 'Enter the security code to prove you own the company.')}</p>${field(T('رمز الأمان', 'Security code'), 'code', 'maxlength="6" type="password" autocomplete="off" required dir="ltr"')}`,
+    async (form) => {
+      const code = data(form).code;
+      if (!(await checkCode(co(), code))) return fail(form, T('رمز الأمان غير صحيح', 'Wrong security code'));
+      closeModal(); then(code.toUpperCase());
+    }, T('تأكيد', 'Confirm'));
+}
+
+/* ---------- public screens ---------- */
+let view = { name: 'home' };
+let drawer = false, customizing = false;
+const go = (name, extra) => { view = Object.assign({ name }, extra); drawer = false; customizing = false; render(); window.scrollTo?.(0, 0); };
+
+const brand = '<a href="/" class="logo">XAMİY <em>Business Pro</em></a>';
+const publicHeader = (right) => `<header class="top">${brand}<div class="actions">${right}${btn(I('globe', 17) + (LANG === 'ar' ? 'EN' : 'ع'), 'lang', '', 'ghost')}</div></header>`;
+
+function home() {
+  const feature = (icon, title, text) => `<article class="feature">${I(icon, 24)}<h3>${title}</h3><p>${text}</p></article>`;
+  return publicHeader(`<a class="btn ghost" href="/">${T('الرئيسية', 'Home')}</a>`) + `<main class="wrap">
+  <section class="hero"><span class="eyebrow">${T('نظام إدارة الشركات', 'Company operating system')}</span>
+    <h1>${T('شركتك كلها في نظام واحد', 'Your whole company in one system')}</h1>
+    <p>${T('ابنِ الأقسام، اربط الأدوات، وحدّد من يوقّع على كل عملية قبل اعتمادها.', 'Build departments, link tools and decide who signs each operation before it counts.')}</p>
+    <div class="actions center">${btn(T('إنشاء شركة', 'Create a company') + I('arrow', 18), 'go', 'register', 'light lg')}</div>
+    <div class="stats"><div><b>${fmt(CAT.templates.length)}</b><span>${T('قالب أداة', 'tool templates')}</span></div><div><b>${CAT.industries.length - 1}</b><span>${T('مجال عمل', 'industries')}</span></div><div><b>${CAT.variants.length}</b><span>${T('طرق استخدام', 'ways to use')}</span></div></div></section>
+  <section class="doors">
+    <button class="door" data-a="go" data-id="owner">${I('building', 28)}<span><b>${T('دخول المالك', 'Owner login')}</b><small>${T('بالبريد ورمز الأمان', 'Email and security code')}</small></span>${I('arrow', 18)}</button>
+    <button class="door" data-a="go" data-id="employee">${I('key', 28)}<span><b>${T('دخول الموظف', 'Employee login')}</b><small>${T('بمفتاح المرور', 'With your access key')}</small></span>${I('arrow', 18)}</button>
+  </section>
+  <section class="features">
+    ${feature('link', T('أدوات مترابطة', 'Linked tools'), T('المبيعات تقرأ من المنتجات، والمجاميع تتحدث تلقائياً.', 'Sales read from products and totals update on their own.'))}
+    ${feature('flow', T('تواقيع على مراحل', 'Staged signatures'), T('مدير المبيعات ينشئ، والمحاسب يحتسب، ثم تُعتمد.', 'The sales manager creates, the accountant prices, then it is final.'))}
+    ${feature('chart', T('لوحة تخصصها أنت', 'Your own dashboard'), T('اختر الإحصائيات والألوان والخلفية والترتيب.', 'Choose statistics, colors, background and order.'))}
+  </section>
+  <p class="notice">${I('lock', 18)}<span>${T('نسخة تجريبية: البيانات محفوظة في هذا المتصفح فقط. يدخل الموظفون من الجهاز نفسه، ولا تصلح لحماية معلومات حساسة.', 'Trial version: data stays in this browser only. Employees sign in on the same device; not suitable for sensitive information.')}</span></p></main>`;
+}
+
+function authScreen(kind) {
+  const owner = kind === 'owner';
+  return publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><form class="panel authform" data-f="${kind}">
+    <span class="bigicon">${I(owner ? 'building' : 'key', 30)}</span><h2>${owner ? T('دخول المالك', 'Owner login') : T('دخول الموظف', 'Employee login')}</h2>
+    <div class="stack">${owner ? field(T('بريد الشركة', 'Company email'), 'email', 'type="email" required dir="ltr" autocomplete="username"') + field(T('رمز الأمان (6 حروف وأرقام)', 'Security code (6 letters and digits)'), 'code', 'type="password" maxlength="6" required dir="ltr" autocomplete="current-password"')
+      : field(T('مفتاح المرور', 'Access key'), 'key', 'required dir="ltr" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX"') + `<p class="muted">${T('لا تملك مفتاحاً؟ اطلبه من مالك الشركة.', 'No key? Ask the company owner.')}</p>`}</div>
+    <p class="err" role="alert"></p><button class="btn primary block lg">${T('دخول', 'Log in')}</button></form></main>`;
+}
+
+const industryOptions = () => CAT.industries.map((i) => [i.id, L(i)]);
+const companyFields = (c) => field(T('اسم الشركة', 'Company name'), 'name', 'required maxlength="80"', c.name) +
+  select(T('مجال العمل', 'Industry'), 'industry', industryOptions(), c.industry) +
+  field(T('العنوان', 'Address'), 'address', 'required maxlength="160"', c.address) +
+  field(T('عدد الموظفين', 'Number of employees'), 'size', 'type="number" min="1" max="1000000" required', c.size);
+const contactFields = (c) => field(T('هاتف التواصل', 'Contact phone'), 'phone', 'type="tel" required maxlength="30" dir="ltr"', c.phone) +
+  field(T('البريد الإلكتروني', 'Email'), 'email', 'type="email" required maxlength="120" dir="ltr"', c.email) +
+  field(T('الموقع أو حساب التواصل (اختياري)', 'Website or social account (optional)'), 'web', 'maxlength="160" dir="ltr"', c.web) +
+  area(T('لمحة بسيطة عن الشركة', 'Short description'), 'about', c.about, 'maxlength="600" required');
+
+let draft = {};
+function register() {
+  const step = view.step || 1;
+  const steps = [T('الشركة', 'Company'), T('التواصل', 'Contact'), T('المالك والأمان', 'Owner & security')];
+  const groups = [companyFields(draft), contactFields(draft),
+    field(T('اسم المالك', 'Owner name'), 'owner', 'required maxlength="80"', draft.owner) +
+    field(T('رمز الأمان: 6 حروف إنجليزية وأرقام', 'Security code: 6 letters and digits'), 'code', 'type="password" maxlength="6" required dir="ltr" autocomplete="new-password"') +
+    field(T('أعد كتابة رمز الأمان', 'Repeat the security code'), 'code2', 'type="password" maxlength="6" required dir="ltr" autocomplete="new-password"') +
+    `<p class="muted wide">${T('احفظه جيداً: هو إثبات ملكيتك، ولا يمكن استرجاعه.', 'Keep it safe: it proves ownership and cannot be recovered.')}</p>`];
+  return publicHeader(btn(T('إلغاء', 'Cancel'), 'go', 'home', 'ghost')) + `<main class="wrap narrow">
+    <ol class="steps">${steps.map((s, i) => `<li class="${i + 1 <= step ? 'on' : ''}"><b>${i + 1}</b>${s}</li>`).join('')}</ol>
+    <form class="panel" data-f="register"><h2>${steps[step - 1]}</h2><div class="grid">${groups[step - 1]}</div><p class="err" role="alert"></p>
+    <div class="actions"><button class="btn primary">${step < 3 ? T('التالي', 'Next') : T('إنشاء الشركة', 'Create company')}</button>${step > 1 ? btn(T('السابق', 'Back'), 'prev') : ''}</div></form></main>`;
+}
+
+/* ---------- workspace shell: one sidebar for desktop and phone ---------- */
+function navItems() {
+  const count = pending().length;
+  const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count]];
+  const manage = isOwner() ? [['builder', 'tool', T('محرر النظام', 'System editor')], ['templates', 'grid', T('القوالب الجاهزة', 'Ready templates')], ['flows', 'flow', T('مسارات التوقيع', 'Signature flows')], ['staff', 'users', T('الموظفون', 'Employees')], ['profile', 'building', T('ملف الشركة', 'Company')]] : [];
+  return { main, manage };
+}
+function shell(body) {
+  const c = co(), { main, manage } = navItems();
+  const item = ([v, icon, text, count]) => `<button class="nav ${view.name === v ? 'on' : ''}" data-a="go" data-id="${v}" title="${esc(text)}">${I(icon)}<span>${text}</span>${count ? `<b class="count">${count}</b>` : ''}</button>`;
+  const user = isOwner() ? c.owner : me().name;
+  return `<div class="shell ${drawer ? 'open' : ''}">
+    <aside class="side" aria-label="${T('القائمة', 'Menu')}">
+      <div class="sidehead">${brand}${ibtn('x', T('إغلاق القائمة', 'Close menu'), 'drawer', '', 'only-mobile')}</div>
+      <div class="cocard"><span class="avatar">${esc([...c.name][0] || 'X')}</span><div><b>${esc(c.name)}</b><small>${esc(L(CAT.industries.find((i) => i.id === c.industry) || { ar: c.industry }))}</small></div></div>
+      <nav>${main.map(item).join('')}
+        ${manage.length ? `<div class="sep">${T('إدارة النظام', 'Manage')}</div>${manage.map(item).join('')}` : ''}
+        <div class="sep">${T('الأقسام', 'Departments')}</div>
+        ${myDepts().map((d) => `<button class="nav ${view.dept === d.id ? 'on' : ''}" data-a="dept" data-id="${d.id}" title="${esc(d.name)}">${I('folder')}<span>${esc(d.name)}</span></button>`).join('') || `<p class="muted small">${T('لا توجد أقسام بعد', 'No departments yet')}</p>`}
+      </nav>
+      <div class="sidefoot">${item(['settings', 'sliders', T('المظهر والإعدادات', 'Appearance')])}<button class="nav" data-a="logout">${I('logout')}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div>
+    </aside>
+    <div class="scrim" data-a="drawer"></div>
+    <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}
+      <span class="grow"></span>${btn(I('globe', 17) + (LANG === 'ar' ? 'EN' : 'ع'), 'lang', '', 'ghost')}
+      <span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
+      <main>${body}</main></div></div>`;
+}
+
+/* ---------- dashboard widgets ---------- */
+const WIDGET_TYPES = () => [['number', T('رقم إجمالي', 'Single number')], ['bar', T('أعمدة', 'Bar chart')], ['line', T('خط', 'Line chart')], ['area', T('مساحة', 'Area chart')], ['donut', T('دائري', 'Donut chart')], ['list', T('آخر السجلات', 'Latest records')], ['activity', T('آخر التواقيع', 'Recent signatures')], ['pending', T('العمليات المعلقة', 'Pending operations')]];
+const SIZES = () => [['1', T('صغير', 'Small')], ['2', T('متوسط', 'Medium')], ['4', T('عرض كامل', 'Full width')]];
+function defaultWidgets() {
+  const list = [{ type: 'number', source: 'departments' }, { type: 'number', source: isOwner() ? 'employees' : 'tools' }, { type: 'number', source: 'records' }, { type: 'number', source: 'pending' }, { type: 'pending', size: '2' }, { type: 'activity', size: '2' }];
+  return list.map((w) => Object.assign({ id: uid(), size: '1' }, w));
+}
+const widgets = () => (prefs().widgets ||= defaultWidgets());
+
+const SYSTEM = () => ({ departments: T('الأقسام', 'Departments'), employees: T('الموظفون', 'Employees'), tools: T('الأدوات', 'Tools'), records: T('السجلات المعتمدة', 'Approved records'), pending: T('بانتظار التوقيع', 'Awaiting signature') });
+function systemValue(source) {
+  if (source === 'departments') return myDepts().length;
+  if (source === 'employees') return co().employees.length;
+  if (source === 'tools') return myTools().length;
+  if (source === 'records') return myTools().reduce((s, t) => s + C.doneRows(t).length, 0);
+  return pending().length;
+}
+// Group approved records by a choice/link field, or by month.
+function series(t, w) {
+  const metric = t.fields.find((f) => f.k === w.metric);
+  const amount = (r) => (metric ? num(val(t, r, metric)) : 1);
+  const group = t.fields.find((f) => f.k === w.group);
+  const out = new Map();
+  if (!group) {
+    for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); out.set(d.getFullYear() + '-' + d.getMonth(), { label: d.toLocaleDateString(LANG === 'ar' ? 'ar' : 'en', { month: 'short' }), v: 0 }); }
+    C.doneRows(t).forEach((r) => { const d = new Date(r.at), x = out.get(d.getFullYear() + '-' + d.getMonth()); if (x) x.v += amount(r); });
+  } else {
+    C.doneRows(t).forEach((r) => { const label = plain(t, r, group), x = out.get(label) || { label, v: 0 }; x.v += amount(r); out.set(label, x); });
+  }
+  return [...out.values()].slice(0, 8);
+}
+function chart(type, rows, color) {
+  if (!rows.some((r) => r.v)) return `<p class="muted nodata">${T('لا توجد بيانات معتمدة بعد', 'No approved data yet')}</p>`;
+  if (type === 'donut') {
+    const sum = rows.reduce((s, r) => s + Math.max(0, r.v), 0) || 1; let off = 0;
+    const arcs = rows.map((r, i) => { const p = Math.max(0, r.v) / sum * 100, c = i ? COLORS[i % COLORS.length] : color; const a = `<circle cx="21" cy="21" r="15.9" fill="none" stroke="${c}" stroke-width="6" stroke-dasharray="${p} ${100 - p}" stroke-dashoffset="${25 - off}"/>`; off += p; return { a, c, r }; });
+    return `<div class="donut"><svg viewBox="0 0 42 42" role="img">${arcs.map((x) => x.a).join('')}</svg><ul>${arcs.map((x) => `<li><i style="background:${x.c}"></i>${esc(x.r.label)}<b>${fmt(x.r.v)}</b></li>`).join('')}</ul></div>`;
+  }
+  const W = 600, H = 210, max = Math.max(1, ...rows.map((r) => r.v)), step = W / rows.length, y = (v) => 180 - Math.max(0, v) / max * 155;
+  let marks;
+  if (type === 'bar') marks = rows.map((r, i) => `<rect x="${step * i + step * 0.22}" y="${y(r.v)}" width="${step * 0.56}" height="${180 - y(r.v)}" rx="6" fill="${color}"/>`).join('');
+  else {
+    const pts = rows.map((r, i) => `${step * (i + 0.5)},${y(r.v)}`).join(' ');
+    marks = (type === 'area' ? `<polygon points="${step / 2},180 ${pts} ${W - step / 2},180" fill="${color}" opacity=".18"/>` : '') + `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">${marks}${rows.map((r, i) => `<text x="${step * (i + 0.5)}" y="${y(r.v) - 7}" class="v">${fmt(r.v)}</text><text x="${step * (i + 0.5)}" y="202">${esc(String(r.label).slice(0, 12))}</text>`).join('')}</svg>`;
+}
+function activity(limit) {
+  return myTools().flatMap((t) => t.rows.flatMap((r) => (r.signs || []).map((s) => ({ t, r, s })).concat(r.rejected ? [{ t, r, s: Object.assign({ label: T('رفض', 'Rejected') }, r.rejected) }] : [])))
+    .sort((a, b) => String(b.s.at).localeCompare(a.s.at)).slice(0, limit);
+}
+function widgetBody(w) {
+  const color = pick(w.color, COLORS, 'var(--a)');
+  if (w.type === 'activity') return `<ul class="feed">${activity(6).map(({ t, r, s }) => `<li><span class="dot"></span><div><b>${esc(s.name)}</b> ${esc(s.label)}<small>${esc(t.name)} · ${esc(rowLabel(t, r))} · ${when(s.at)}</small></div></li>`).join('') || `<li class="muted">${T('لا يوجد نشاط بعد', 'No activity yet')}</li>`}</ul>`;
+  if (w.type === 'pending') return `<ul class="feed">${pending().slice(0, 6).map(({ t, r }) => `<li><span class="dot wait"></span><div><b>${esc(rowLabel(t, r))}</b><small>${esc(t.name)}</small></div>${stateBadge(t, r)}</li>`).join('') || `<li class="muted">${T('لا توجد عمليات معلقة', 'Nothing is pending')}</li>`}</ul>`;
+  if (w.type === 'number' && SYSTEM()[w.source]) return `<strong class="big" style="color:${color}">${fmt(systemValue(w.source))}</strong>`;
+  const t = tool(w.source);
+  if (!t || !level(t)) return `<p class="muted">${T('الأداة غير متاحة', 'Tool not available')}</p>`;
+  if (w.type === 'number') { const m = t.fields.find((f) => f.k === w.metric); return `<strong class="big" style="color:${color}">${fmt(m ? total(t, m) : C.doneRows(t).length)}</strong>`; }
+  if (w.type === 'list') return `<ul class="feed">${C.doneRows(t).slice(-5).reverse().map((r) => `<li><span class="dot"></span><div><b>${esc(rowLabel(t, r))}</b><small>${t.fields.slice(1, 4).map((f) => `${esc(L(f))}: ${show(t, r, f)}`).join(' · ')}</small></div></li>`).join('') || `<li class="muted">${T('لا توجد سجلات', 'No records')}</li>`}</ul>`;
+  return chart(w.type, series(t, w), color);
+}
+function widgetTitle(w) {
+  if (w.title) return w.title;
+  if (w.type === 'activity' || w.type === 'pending') return WIDGET_TYPES().find((x) => x[0] === w.type)[1];
+  if (SYSTEM()[w.source]) return SYSTEM()[w.source];
+  const t = tool(w.source), m = t?.fields.find((f) => f.k === w.metric);
+  return t ? t.name + ' · ' + (m ? L(m) : T('عدد السجلات', 'Count')) : '—';
+}
+function dash() {
+  const list = widgets();
+  return shell(pageHead(T('الرئيسية', 'Home'), isOwner() ? T('متابعة عمل الشركة وأقسامها', 'Follow the company and its departments') : T('أهلاً', 'Welcome') + ' ' + esc(me().name),
+    customizing ? btn(I('plus', 17) + T('إحصائية', 'Statistic'), 'widget', '', 'primary') + btn(T('استعادة الافتراضي', 'Reset layout'), 'resetWidgets') + btn(I('check', 17) + T('تم', 'Done'), 'customize')
+      : btn(I('sliders', 17) + T('تخصيص الصفحة', 'Customize'), 'customize'))
+    + (customizing ? `<p class="hint">${T('اسحب البطاقات أو استخدم الأسهم لترتيبها، وعدّل نوعها وحجمها ولونها.', 'Drag cards or use the arrows to reorder; edit their type, size and color.')}</p>` : '')
+    + `<div class="widgets ${customizing ? 'editing' : ''}">${list.map((w) => `<article class="panel widget s${pick(String(w.size), ['1', '2', '4'], '1')}" data-w="${esc(w.id)}" ${customizing ? 'draggable="true"' : ''}><header><h3>${esc(widgetTitle(w))}</h3>${customizing ? `<div class="actions">${ibtn('up', T('قبل', 'Move earlier'), 'wUp', w.id)}${ibtn('down', T('بعد', 'Move later'), 'wDown', w.id)}${ibtn('edit', T('تعديل', 'Edit'), 'widget', w.id)}${ibtn('trash', T('إزالة', 'Remove'), 'wDel', w.id, 'danger')}</div>` : ''}</header>${widgetBody(w)}</article>`).join('') || empty('chart', T('لم تضف أي إحصائية بعد.', 'No statistics yet.'), btn(T('أضف إحصائية', 'Add statistic'), 'widget', '', 'primary'))}</div>`
+    + (myDepts().length ? `<h2 class="section">${T('الأقسام', 'Departments')}</h2><div class="cards">${myDepts().map(deptCard).join('')}</div>`
+      : isOwner() ? empty('folder', T('ابدأ ببناء أول قسم في شركتك.', 'Start by building your first department.'), btn(I('grid', 17) + T('اختيار قالب جاهز', 'Choose a template'), 'go', 'templates', 'primary') + ' ' + btn(I('tool', 17) + T('فتح المحرر', 'Open the editor'), 'go', 'builder')) : empty('lock', T('لم يمنحك المالك صلاحيات بعد.', 'The owner has not granted you access yet.'))));
+}
+const deptCard = (d) => {
+  const tools = d.tools.filter((t) => level(t));
+  const waiting = tools.reduce((s, t) => s + t.rows.filter((r) => C.nextStep(t, r)).length, 0);
+  return `<button class="panel tile" data-a="dept" data-id="${d.id}">${I('folder', 26)}<h3>${esc(d.name)}</h3><p>${tools.length} ${T('أداة', 'tools')} · ${tools.reduce((s, t) => s + C.doneRows(t).length, 0)} ${T('سجل معتمد', 'approved')}</p>${waiting ? `<span class="badge wait">${waiting} ${T('معلق', 'pending')}</span>` : ''}</button>`;
+};
+
+function widgetModal(id) {
+  const old = widgets().find((w) => w.id === id);
+  const w = Object.assign({ type: 'number', source: 'records', metric: '', group: '', size: '1', color: '', title: '' }, old);
+  const paint = () => {
+    const needsTool = ['bar', 'line', 'area', 'donut', 'list'].includes(w.type);
+    const sources = [...(w.type === 'number' ? Object.entries(SYSTEM()) : []), ...myTools().map((t) => [t.id, deptOf(t.id).name + ' / ' + t.name])];
+    if (!['activity', 'pending'].includes(w.type) && !sources.some((s) => s[0] === w.source)) w.source = sources[0]?.[0] || '';
+    const t = tool(w.source);
+    modal(old ? T('تعديل الإحصائية', 'Edit statistic') : T('إحصائية جديدة', 'New statistic'),
+      select(T('الشكل', 'Display'), 'type', WIDGET_TYPES(), w.type, 'data-re') +
+      (['activity', 'pending'].includes(w.type) ? '' : select(T('المصدر', 'Source'), 'source', sources.length ? sources : [['', T('أنشئ أداة أولاً', 'Create a tool first')]], w.source, 'data-re')) +
+      (t && w.type !== 'list' ? select(T('القيمة', 'Value'), 'metric', [['', T('عدد السجلات', 'Record count')], ...t.fields.filter((f) => isNum(t, f)).map((f) => [f.k, T('مجموع ', 'Sum of ') + L(f)])], w.metric) : '') +
+      (t && needsTool && w.type !== 'list' ? select(T('التوزيع حسب', 'Group by'), 'group', [['', T('الأشهر', 'Month')], ...t.fields.filter((f) => ['select', 'status', 'link', 'text', 'check'].includes(f.type)).map((f) => [f.k, L(f)])], w.group) : '') +
+      select(T('الحجم', 'Size'), 'size', SIZES(), w.size) +
+      select(T('اللون', 'Color'), 'color', [['', T('لون النظام', 'Theme color')], ...COLORS.map((c, i) => [c, T('لون ', 'Color ') + (i + 1)])], w.color) +
+      field(T('عنوان مخصص (اختياري)', 'Custom title (optional)'), 'title', 'maxlength="60"', w.title),
+    (form) => {
+      const next = Object.assign({ id: old?.id || uid(), metric: '', group: '' }, data(form));
+      if (needsTool && !tool(next.source)) return fail(form, T('اختر أداة', 'Choose a tool'));
+      const list = widgets(), i = list.findIndex((x) => x.id === next.id);
+      if (i < 0) list.push(next); else list[i] = next;
+      save(); closeModal(); render();
+    });
+    dlg.querySelectorAll('[data-re]').forEach((s) => s.addEventListener('change', () => { Object.assign(w, data(dlg.querySelector('form'))); paint(); }));
+  };
+  paint();
+}
+function moveWidget(id, to) {
+  const list = widgets(), from = list.findIndex((w) => w.id === id);
+  if (from < 0 || to < 0 || to >= list.length) return;
+  list.splice(to, 0, list.splice(from, 1)[0]); save(); render();
+}
+
+/* ---------- departments and records ---------- */
+function deptView() {
+  const d = dept(view.dept);
+  if (!d) return dash();
+  const tools = d.tools.filter((t) => level(t));
+  return shell(pageHead(esc(d.name), isOwner() ? T('عرض فقط. للتعديل على البنية استخدم المحرر.', 'View only. Use the editor to change the structure.') : '', isOwner() ? btn(I('tool', 17) + T('تعديل في المحرر', 'Edit in editor'), 'go', 'builder') : '')
+    + (tools.length ? `<div class="cards">${tools.map((t) => `<button class="panel tile" data-a="tool" data-id="${t.id}">${I(t.view === 'board' ? 'flow' : 'chart', 24)}<h3>${esc(t.name)}</h3><p><b>${C.doneRows(t).length}</b> ${T('سجل معتمد', 'approved')}</p>${C.flowOf(t).length ? `<small>${C.flowOf(t).map((s) => esc(s.name)).join(' › ')}</small>` : ''}${t.rows.some((r) => C.nextStep(t, r)) ? `<span class="badge wait">${t.rows.filter((r) => C.nextStep(t, r)).length} ${T('معلق', 'pending')}</span>` : ''}</button>`).join('')}</div>`
+      : empty('folder', T('لا توجد أدوات في هذا القسم.', 'No tools in this department.'))));
+}
+function rowActions(t, r) {
+  let out = ibtn('eye', T('التفاصيل', 'Details'), 'detail', r.id);
+  if (canSign(t, r)) out += btn(I('check', 16) + T('توقيع', 'Sign'), 'sign', r.id, 'sm primary');
+  if (canEdit(t)) out += ibtn('edit', T('تعديل', 'Edit'), 'editRow', r.id);
+  if (!isOwner() && level(t) >= 3) out += ibtn('trash', T('حذف', 'Delete'), 'delRow', r.id, 'danger');
+  return out;
+}
+function records(t) {
+  const q = (view.q || '').toLowerCase();
+  const rows = q ? t.rows.filter((r) => t.fields.map((f) => plain(t, r, f)).join(' ').toLowerCase().includes(q)) : t.rows;
+  const screen = t.view === 'queue' && !q ? queueScreen(t) : '';
+  const flow = C.flowOf(t).length > 0 || t.rows.some((r) => !C.isDone(r));
+  const status = t.fields.find((f) => f.type === 'status');
+  if (!rows.length) return screen || empty('inbox', T('لا توجد سجلات', 'No records'));
+  if (t.view === 'board' && status) {
+    const of = (o) => rows.filter((r) => (r.values[status.k] || status.options[0]) === o);
+    return `<div class="board">${status.options.map((o) => `<section><h3>${esc(o)}<b class="count">${of(o).length}</b></h3>${of(o).map((r) => `<article class="panel"><b>${esc(rowLabel(t, r))}</b>${flow ? stateBadge(t, r) : ''}${t.fields.slice(1).filter((f) => f !== status).slice(0, 3).map((f) => `<small>${esc(L(f))}: ${show(t, r, f)}</small>`).join('')}
+      <div class="actions">${canEdit(t) ? status.options.filter((x) => x !== o).map((x) => btn(esc(x), 'move', r.id, 'sm', `data-to="${esc(x)}"`)).join('') : ''}${rowActions(t, r)}</div></article>`).join('')}</section>`).join('')}</div>`;
+  }
+  const numeric = t.fields.map((f) => isNum(t, f));
+  return screen + `<div class="tablewrap"><table><thead><tr>${t.fields.map((f) => `<th>${esc(L(f))}</th>`).join('')}${flow ? `<th>${T('الحالة', 'State')}</th>` : ''}<th></th></tr></thead><tbody>
+    ${rows.map((r) => `<tr>${t.fields.map((f) => `<td data-label="${esc(L(f))}">${show(t, r, f)}</td>`).join('')}${flow ? `<td data-label="${T('الحالة', 'State')}">${stateBadge(t, r)}</td>` : ''}<td class="rowact"><div class="actions">${rowActions(t, r)}</div></td></tr>`).join('')}
+    </tbody>${numeric.some(Boolean) && rows.some(C.isDone) ? `<tfoot><tr data-title="${T('مجموع المعتمد', 'Approved total')}">${t.fields.map((f, i) => `<td data-label="${esc(L(f))}" class="${numeric[i] ? '' : 'blank'}">${numeric[i] ? fmt(rows.filter(C.isDone).reduce((s, r) => s + num(val(t, r, f)), 0)) : i ? '' : T('مجموع المعتمد', 'Approved total')}</td>`).join('')}${flow ? '<td class="blank"></td>' : ''}<td class="blank"></td></tr></tfoot>` : ''}</table></div>`;
+}
+function queueScreen(t) {
+  const q = C.queueState(t);
+  if (!q) return '';
+  const number = (r) => fmt(r.values[q.ticket.k]);
+  return `<section class="queue" id="queue"><div class="now"><span>${T('يُخدم الآن', 'Now serving')}</span><strong>${q.serving.map(number).join(' · ') || '—'}</strong></div>
+    <div class="waiting"><span>${T('التالي', 'Up next')} (${q.waiting.length})</span><div>${q.waiting.slice(0, 8).map((r) => `<b>${number(r)}</b>`).join('') || `<small>${T('لا أحد بالانتظار', 'Nobody is waiting')}</small>`}</div></div>
+    <div class="actions center">${canCreate(t) && !C.flowOf(t).length ? btn(I('plus', 17) + T('تذكرة جديدة', 'New ticket'), 'qNew', t.id, 'light') : ''}${canEdit(t) ? btn(I('next', 17) + T('النداء التالي', 'Call next'), 'qNext', t.id, 'primary') : ''}${btn(I('fit', 17) + T('ملء الشاشة', 'Full screen'), 'full', '', 'ghost')}</div></section>`;
+}
+function toolView() {
+  const t = tool(view.tool);
+  if (!t || !level(t)) return dash();
+  return shell(pageHead(esc(t.name), esc(deptOf(t.id).name), (canCreate(t) ? btn(I('plus', 17) + T('إضافة', 'Add'), 'addRow', '', 'primary') : '') + btn(I('download', 17) + 'CSV', 'csv') + (isOwner() ? btn(I('tool', 17) + T('تعديل البنية', 'Edit structure'), 'buildTool', t.id) : ''))
+    + (C.flowOf(t).length ? `<ol class="flowline">${C.flowOf(t).map((s, i) => `<li><b>${i + 1}</b><div>${esc(s.name)}<small>${esc(signers(s))}</small></div></li>`).join('')}</ol>` : '')
+    + `<label class="search">${I('search', 17)}<input data-search placeholder="${T('بحث…', 'Search…')}" value="${esc(view.q || '')}"></label><div id="records">${records(t)}</div>`);
+}
+const signers = (s) => (s.who.length ? s.who.map((id) => emp(id)?.name).filter(Boolean).join(T('، ', ', ')) || T('لا أحد', 'Nobody') : T('أي موظف مصرح له', 'Any permitted employee'));
+
+function inbox() {
+  const list = pending();
+  return shell(pageHead(isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), T('لا تدخل العملية في المجاميع حتى تكتمل كل التواقيع.', 'An operation counts in totals only after every signature.'))
+    + (list.length ? `<div class="cards">${list.map(({ t, r }) => `<article class="panel"><small class="muted">${esc(deptOf(t.id).name)} / ${esc(t.name)}</small><h3>${esc(rowLabel(t, r))}</h3>${stateBadge(t, r)}<p class="muted">${esc(signers(C.nextStep(t, r)))}</p><div class="actions">${canSign(t, r) ? btn(I('check', 16) + T('مراجعة وتوقيع', 'Review & sign'), 'sign', r.id, 'primary', `data-tool="${t.id}"`) : ''}${btn(T('التفاصيل', 'Details'), 'detail', r.id, '', `data-tool="${t.id}"`)}</div></article>`).join('')}</div>` : empty('check', T('لا توجد عمليات معلقة.', 'Nothing is pending.'))));
+}
+function detailModal(t, r) {
+  modal(esc(rowLabel(t, r)), `<dl class="wide">${t.fields.map((f) => `<div><dt>${esc(L(f))}</dt><dd>${show(t, r, f)}</dd></div>`).join('')}</dl>
+    <div class="wide">${stateBadge(t, r)}<ul class="feed">${(r.signs || []).map((s) => `<li><span class="dot"></span><div><b>${esc(s.label)}</b><small>${T('وقّع', 'Signed by')}: ${esc(s.name)} · ${when(s.at)}</small></div></li>`).join('')}
+    ${r.rejected ? `<li><span class="dot bad"></span><div><b>${T('رفضه', 'Rejected by')} ${esc(r.rejected.name)}</b><small>${esc(r.rejected.reason)} · ${when(r.rejected.at)}</small></div></li>` : ''}</ul></div>`, null);
+}
+
+/* Create, edit or sign a record. `step` limits the inputs to the fields of that signature step. */
+function rowModal(t, row, step) {
+  const editable = step ? C.stepFields(t, step) : t.fields.filter((f) => !C.COMPUTED.includes(f.type));
+  const ticket = !row && t.view === 'queue' && C.queueState(t) ? C.nextTicket(t, new Date().toISOString().slice(0, 10)) : '';
+  const inputs = editable.map((f) => {
+    const v = row?.values[f.k] ?? (f === t.fields[0] ? ticket : ''), label = esc(L(f)), req = f === t.fields[0] ? 'required' : '';
+    if (f.type === 'long') return area(label, f.k, v);
+    if (f.type === 'check') return check(label, f.k, !!v);
+    if (f.type === 'select' || f.type === 'status') return select(label, f.k, [...(f.type === 'select' ? [['', '—']] : []), ...f.options.map((o) => [o, o])], v);
+    if (f.type === 'link') { const x = tool(f.target); return select(label, f.k, [['', '—'], ...(x ? C.doneRows(x) : []).map((r) => [r.id, rowLabel(x, r)])], v); }
+    const type = { number: 'number', money: 'number', date: 'date', phone: 'tel', email: 'email' }[f.type] || 'text';
+    return field(label, f.k, `type="${type}" ${type === 'number' ? 'step="any"' : ''} ${req}`, v);
+  }).join('');
+  const before = row && step ? t.fields.filter((f) => !editable.includes(f)) : [];
+  const context = before.length ? `<dl class="wide">${before.map((f) => `<div><dt>${esc(L(f))}</dt><dd>${show(t, row, f)}</dd></div>`).join('')}</dl>` : '';
+  const title = step ? esc(step.name) : row ? T('تعديل سجل', 'Edit record') : T('سجل جديد', 'New record');
+  const note = step ? `<p class="hint wide">${T('بالضغط على «توقيع» يُسجل اسمك على هذه الخطوة ولا يمكن التراجع.', 'Pressing Sign records your name on this step and cannot be undone.')}</p>` : '';
+  modal(title, context + inputs + note + (step && row ? `<div class="wide">${btn(T('رفض العملية', 'Reject'), 'reject', row.id, 'danger', `data-tool="${t.id}"`)}</div>` : ''), (form) => {
+    const d = data(form);
+    DB = C.load(); // another tab may have signed meanwhile
+    const fresh = tool(t.id);
+    const current = row && fresh?.rows.find((r) => r.id === row.id);
+    const freshStep = fresh && step && (current ? C.nextStep(fresh, current) : C.flowOf(fresh)[0]);
+    const allowed = fresh && (step ? freshStep?.id === step.id && (current ? canSign(fresh, current) : canCreate(fresh)) : row ? current && canEdit(fresh) : canCreate(fresh) && !C.flowOf(fresh).length);
+    if (!allowed) { closeModal(); render(); return toast(T('تغيّرت حالة السجل أو صلاحيتك، أعد المحاولة', 'The record or your access changed, try again'), true); }
+    const record = current || { id: uid(), values: {}, by: userId(), at: new Date().toISOString(), done: !step };
+    editable.forEach((f) => (record.values[f.k] = d[f.k] || ''));
+    C.takeSnapshot(co(), fresh, record);
+    if (step) C.sign(fresh, record, freshStep, userId(), me().name);
+    if (!current) fresh.rows.push(record);
+    if (save()) { closeModal(); render(); if (step) toast(record.done ? T('اعتُمدت العملية نهائياً', 'The operation is approved') : T('تم توقيعك وأُرسلت للخطوة التالية', 'Signed and sent to the next step')); }
+  }, step ? T('توقيع', 'Sign') : T('حفظ', 'Save'));
+}
+function rejectModal(t, id) {
+  modal(T('رفض العملية', 'Reject operation'), area(T('سبب الرفض', 'Reason'), 'reason', '', 'required maxlength="200"'), (form) => {
+    const r = tool(t.id)?.rows.find((x) => x.id === id);
+    if (!r || !canSign(tool(t.id), r)) return closeModal();
+    r.rejected = { by: userId(), name: me().name, reason: data(form).reason, at: new Date().toISOString() };
+    save(); closeModal(); render();
+  }, T('رفض', 'Reject'));
+}
+
+/* ---------- owner: builder ---------- */
+const TYPE_NAMES = () => ({ text: T('نص', 'Text'), long: T('نص طويل', 'Long text'), number: T('رقم', 'Number'), money: T('مبلغ', 'Money'), date: T('تاريخ', 'Date'), phone: T('هاتف', 'Phone'), email: T('بريد', 'Email'), check: T('صح/خطأ', 'Checkbox'), select: T('قائمة خيارات', 'Choice list'), status: T('حالة (أعمدة لوحة)', 'Status (board columns)'), link: T('ربط', 'Link'), lookup: T('جلب', 'Fetch'), rollup: T('تجميع', 'Total'), formula: T('حساب', 'Calculate') });
+const BASIC_TYPES = ['text', 'long', 'number', 'money', 'date', 'phone', 'email', 'check', 'select', 'status'];
+const fieldName = (t, k) => L(t?.fields.find((f) => f.k === k) || { ar: '?' });
+// Readable code line for each connection rule.
+function ruleText(t, f) {
+  const me_ = `[${t.name}].${L(f)}`;
+  if (f.type === 'link') return `${me_} = ${T('اختر_من', 'PICK_FROM')}([${tool(f.target)?.name || '?'}])`;
+  if (f.type === 'lookup') { const link = t.fields.find((x) => x.k === f.via); return `${me_} = ${T('اجلب', 'FETCH')}(${fieldName(t, f.via)}.${fieldName(tool(link?.target), f.target)})`; }
+  if (f.type === 'rollup') { const src = tool(f.source); return `${me_} = ${f.target ? T('مجموع', 'SUM') : T('عدد', 'COUNT')}([${src?.name || '?'}]${f.target ? '.' + fieldName(src, f.target) : ''} ${T('حيث', 'WHERE')} ${fieldName(src, f.via)} = ${T('هذا', 'THIS')})`; }
+  return `${me_} = ${f.formula}`;
+}
+function addBlock(kind) {
+  const t = tool(view.tool);
+  if (!t) return;
+  const name = field(T('اسم الحقل الجديد', 'New field name'), 'label', 'required maxlength="40"');
+  const links = t.fields.filter((f) => f.type === 'link' && tool(f.target));
+  const others = allTools().filter((x) => x.id !== t.id);
+  let body, missing = '';
+  if (kind === 'field') body = name + select(T('النوع', 'Type'), 'type', BASIC_TYPES.map((k) => [k, TYPE_NAMES()[k]]), 'text') + field(T('خيارات القائمة أو الحالة (بفواصل)', 'Choices for list or status (comma separated)'), 'options');
+  if (kind === 'link') { if (!others.length) missing = T('أنشئ أداة ثانية أولاً ليتم الربط بها.', 'Create a second tool to link to first.'); body = name + select(T('يختار من أداة', 'Picks from tool'), 'target', others.map((x) => [x.id, deptOf(x.id).name + ' / ' + x.name])); }
+  if (kind === 'lookup') {
+    const choices = links.flatMap((l) => tool(l.target).fields.map((f) => [l.k + '|' + f.k, L(l) + ' › ' + L(f)]));
+    if (!choices.length) missing = T('أضف أولاً قاعدة «ربط» في هذه الأداة.', 'Add a Link rule to this tool first.');
+    body = name + select(T('اجلب من', 'Fetch from'), 'lookup', choices);
+  }
+  if (kind === 'rollup') {
+    const choices = others.flatMap((src) => src.fields.filter((f) => f.type === 'link' && f.target === t.id).flatMap((via) => [[`${src.id}|${via.k}|`, `${T('عدد سجلات', 'Count of')} ${src.name} (${L(via)})`],
+      ...src.fields.filter((f) => isNum(src, f)).map((f) => [`${src.id}|${via.k}|${f.k}`, `${T('مجموع', 'Sum of')} ${L(f)} — ${src.name} (${L(via)})`])]));
+    if (!choices.length) missing = T('أضف أولاً قاعدة «ربط» في أداة أخرى تشير إلى هذه الأداة.', 'First add a Link rule in another tool pointing here.');
+    body = name + select(T('المصدر', 'Source'), 'rollup', choices);
+  }
+  if (kind === 'formula') body = name + field(T('المعادلة', 'Formula'), 'formula', 'required maxlength="200"') + `<div class="wide"><small class="muted">${T('اضغط لإدراج حقل أو عملية', 'Tap to insert a field or operator')}</small><div class="actions">${t.fields.filter((f) => isNum(t, f)).map((f) => btn(esc(L(f)), 'insert', '{' + L(f) + '}', 'sm')).join('')}${['+', '-', '*', '/', '(', ')'].map((o) => btn(o, 'insert', o, 'sm')).join('')}</div></div>`;
+  const titles = { field: T('حقل جديد', 'New field'), link: T('قاعدة ربط', 'Link rule'), lookup: T('قاعدة جلب', 'Fetch rule'), formula: T('قاعدة حساب', 'Calculate rule'), rollup: T('قاعدة تجميع', 'Total rule') };
+  if (missing) return modal(titles[kind], `<p class="wide">${missing}</p>`, null);
+  modal(titles[kind], body, (form) => {
+    const d = data(form);
+    if (/[{}]/.test(d.label) || t.fields.some((f) => [f.ar, f.en].includes(d.label))) return fail(form, T('اسم الحقل مكرر أو فيه أقواس', 'Field name is duplicated or has braces'));
+    const f = { k: 'f' + uid(), ar: d.label, en: d.label, type: kind === 'field' ? d.type : kind };
+    if (f.type === 'select' || f.type === 'status') {
+      f.options = [...new Set(d.options.split(/[,،]/).map((x) => x.trim()).filter(Boolean))];
+      if (!f.options.length) return fail(form, T('أدخل الخيارات', 'Enter the choices'));
+    }
+    if (kind === 'link') f.target = d.target;
+    if (kind === 'lookup') [f.via, f.target] = d.lookup.split('|');
+    if (kind === 'rollup') [f.source, f.via, f.target] = d.rollup.split('|');
+    if (kind === 'formula') {
+      const names = t.fields.flatMap((x) => [x.k, x.ar, x.en]);
+      const refs = [...d.formula.matchAll(/\{([^}]*)\}/g)].map((m) => m[1].trim());
+      if (C.calc(d.formula, () => 1) === null || refs.some((r) => !names.includes(r))) return fail(form, T('المعادلة غير صحيحة أو تشير إلى حقل غير موجود', 'The formula is invalid or refers to a missing field'));
+      f.formula = d.formula;
+    }
+    t.fields.push(f); save(); closeModal(); render(); toast(T('تمت الإضافة', 'Added'));
+  }, T('إضافة', 'Add'));
+}
+function delField(k) {
+  const t = tool(view.tool);
+  const lost = C.dependents(co(), t, [k]).filter((x) => !(x.tool === t.id && x.k === k)).map((x) => { const s = tool(x.tool); return s.name + ': ' + L(s.fields.find((f) => f.k === x.k)); });
+  confirmBox(T('حذف الحقل؟', 'Delete the field?') + (lost.length ? `<br><small>${T('ستُحذف أيضاً', 'Also removes')}: ${lost.map(esc).join(T('، ', ', '))}</small>` : ''), () => { C.removeFields(co(), tool(t.id), [k]); save(); render(); });
+}
+const addTool = (d, name, fields, viewType) => { const t = { id: uid(), name, view: viewType, fields, rows: [], flow: [] }; d.tools.push(t); save(); return t; };
+function catalogModal(deptId) {
+  const state = { ind: co().industry, variant: '', q: '', limit: 40 };
+  modal(T('فهرس القوالب', 'Template catalog'), `
+    ${select(T('المجال', 'Industry'), 'ind', [['', T('كل المجالات', 'All industries')], ['common', T('مشتركة لكل الشركات', 'Common to all')], ...industryOptions()], state.ind, 'data-cat')}
+    ${select(T('طريقة الاستخدام', 'Way of use'), 'variant', [['', T('الكل', 'All')], ...CAT.variants.map((v) => [v.id, L(v)])], '', 'data-cat')}
+    <label class="wide"><span>${T('بحث', 'Search')}</span><input name="q" data-cat placeholder="${T('مثال: العملاء، المخزون…', 'e.g. customers, stock…')}"></label>
+    <div class="wide" id="cat-list"></div>`, () => closeModal(), T('تم', 'Done'));
+  const form = dlg.querySelector('form'), list = dlg.querySelector('#cat-list');
+  const draw = () => {
+    const found = CAT.templates.filter((t) => (!state.ind || t.ind === state.ind) && (!state.variant || t.variant === state.variant) && (!state.q || (t.ar + ' ' + t.en).toLowerCase().includes(state.q.toLowerCase())));
+    list.innerHTML = `<p class="muted">${fmt(found.length)} ${T('قالب', 'templates')}</p><div class="catalog">${found.slice(0, state.limit).map((t) => `<button type="button" class="tpl" data-tpl="${t.id}">${I('plus', 14)}${esc(L(t))}</button>`).join('')}</div>${found.length > state.limit ? `<button type="button" class="btn block" data-more>${T('عرض المزيد', 'Show more')}</button>` : ''}`;
+  };
+  form.addEventListener('input', (e) => { if (e.target.hasAttribute('data-cat')) { state[e.target.name] = e.target.value; state.limit = 40; draw(); } });
+  list.addEventListener('click', (e) => {
+    if (e.target.closest('[data-more]')) { state.limit += 40; draw(); return; }
+    const b = e.target.closest('[data-tpl]');
+    if (!b) return;
+    const tpl = CAT.templates.find((t) => t.id === b.dataset.tpl);
+    const added = addTool(dept(deptId), L(tpl), tpl.build(LANG), tpl.view); editor.select(added.id);
+    b.disabled = true; render(); toast(T('أُضيفت: ', 'Added: ') + L(tpl));
+  });
+  draw();
+}
+/* ---------- owner: signature flows ---------- */
+function flows() {
+  return shell(pageHead(T('مسارات التوقيع', 'Signature flows'), T('حدّد من ينشئ العملية ومن يوقّعها قبل اعتمادها. بلا خطوات تُعتمد فوراً.', 'Decide who creates an operation and who signs before it counts. With no steps it is final at once.'))
+    + (allTools().length ? co().depts.filter((d) => d.tools.length).map((d) => `<h2 class="section">${esc(d.name)}</h2><div class="stack">${d.tools.map((t) => `<article class="panel"><div class="panelhead"><h3>${esc(t.name)}</h3>${btn(I('plus', 16) + T('خطوة', 'Step'), 'step', t.id, 'sm primary', 'data-step=""')}</div>
+      ${C.flowOf(t).length ? `<ol class="flowline">${C.flowOf(t).map((s, i) => `<li><b>${i + 1}</b><div>${esc(s.name)}<small>${esc(signers(s))}</small></div>
+        <div class="actions">${i ? ibtn('up', T('قبل', 'Earlier'), 'stepUp', t.id, '', `data-step="${s.id}"`) : ''}${ibtn('edit', T('تعديل', 'Edit'), 'step', t.id, '', `data-step="${s.id}"`)}${ibtn('trash', T('إزالة الخطوة', 'Remove step'), 'stepDel', t.id, 'danger', `data-step="${s.id}"`)}</div></li>`).join('')}</ol>`
+        : `<p class="muted">${T('اعتماد فوري: من لديه صلاحية الإضافة يسجل العملية نهائياً.', 'Instant: whoever may add records makes them final.')}</p>`}</article>`).join('')}</div>`).join('')
+      : empty('flow', T('أنشئ أدوات أولاً.', 'Create tools first.'), btn(T('فتح المحرر', 'Open the editor'), 'go', 'builder', 'primary'))));
+}
+function stepModal(toolId, stepId) {
+  const t = tool(toolId), old = C.flowOf(t).find((s) => s.id === stepId);
+  const inputs = t.fields.filter((f) => !C.COMPUTED.includes(f.type));
+  modal((old ? T('تعديل خطوة', 'Edit step') : T('خطوة توقيع جديدة', 'New signature step')) + ' — ' + esc(t.name),
+    field(T('اسم الخطوة', 'Step name'), 'name', 'required maxlength="60" placeholder="' + T('مثال: موافقة المحاسب', 'e.g. Accountant approval') + '"', old?.name) +
+    `<fieldset class="wide"><legend>${T('من يوقّع؟ (بلا اختيار: أي موظف لديه صلاحية الإضافة)', 'Who signs? (none selected: anyone with add access)')}</legend>${co().employees.map((e) => check(esc(e.name) + (e.title ? ` <small>${esc(e.title)}</small>` : ''), 'who_' + e.id, old?.who.includes(e.id))).join('') || `<p class="muted">${T('لا يوجد موظفون', 'No employees')}</p>`}</fieldset>` +
+    `<fieldset class="wide"><legend>${T('الحقول التي يملؤها في هذه الخطوة', 'Fields filled at this step')}</legend>${inputs.map((f) => check(esc(L(f)), 'fld_' + f.k, old?.fields.includes(f.k))).join('')}</fieldset><p class="muted wide">${T('الحقول غير المحددة في أي خطوة تُملأ في الخطوة الأولى.', 'Fields not assigned to any step are filled in the first one.')}</p>`,
+    (form) => {
+      const d = data(form);
+      const s = { id: old?.id || uid(), name: d.name, who: co().employees.filter((e) => d['who_' + e.id]).map((e) => e.id), fields: inputs.filter((f) => d['fld_' + f.k]).map((f) => f.k) };
+      t.flow ||= [];
+      // A field belongs to one step only.
+      t.flow.forEach((x) => (x.fields = x.fields.filter((k) => !s.fields.includes(k))));
+      const i = t.flow.findIndex((x) => x.id === s.id);
+      if (i < 0) t.flow.push(s); else t.flow[i] = s;
+      save(); closeModal(); render();
+    });
+}
+
+/* ---------- owner: employees and company ---------- */
+function staffView() {
+  return shell(pageHead(T('الموظفون', 'Employees'), T('لكل موظف مفتاح خاص وصلاحيات مستقلة.', 'Each employee has a personal key and separate permissions.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary'))
+    + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}</small></div>${e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
+      <code class="key sm">X•••-••••-••••-••••</code><p class="muted">${allTools().filter((t) => e.perms[t.id] || C.isSigner(t, e.id)).length} ${T('أداة متاحة', 'tools available')}</p>
+      <div class="actions">${btn(I('lock', 15) + T('الصلاحيات', 'Permissions'), 'perms', e.id, 'sm primary')}${btn(I('key', 15) + T('إظهار المفتاح', 'Reveal key'), 'reveal', e.id, 'sm')}${btn(T('مفتاح جديد', 'New key'), 'rekey', e.id, 'sm')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div></article>`).join('')}</div>`);
+}
+const showKey = (e, key) => modal(T('مفتاح مرور', 'Access key') + ' — ' + esc(e.name), `<div class="wide center"><code class="key">${esc(key)}</code><div class="actions center">${btn(T('نسخ', 'Copy'), 'copy', key, 'primary')}</div></div>`, null);
+function permsModal(e) {
+  const levels = [['0', T('مخفية', 'Hidden')], ['1', T('عرض فقط', 'View')], ['2', T('إضافة وتعديل', 'Add & edit')], ['3', T('تحكم كامل (مع الحذف)', 'Full (with delete)')]];
+  const body = co().depts.map((d) => `<fieldset class="wide"><legend>${esc(d.name)}</legend>${select(T('الكل في هذا القسم', 'All in this department'), '_all', [['', '—'], ...levels], '', 'data-all')}
+    ${d.tools.map((t) => select(esc(t.name), t.id, levels, String(e.perms[t.id] || 0))).join('') || '<p class="muted">—</p>'}</fieldset>`).join('');
+  modal(T('صلاحيات', 'Permissions') + ' — ' + esc(e.name), body || `<p class="wide">${T('أنشئ قسماً وأدوات أولاً.', 'Create a department and tools first.')}</p>`, (form) => {
+    const d = data(form);
+    e.perms = {};
+    allTools().forEach((t) => { if (num(d[t.id])) e.perms[t.id] = num(d[t.id]); });
+    save(); closeModal(); render(); toast(T('حُفظت الصلاحيات', 'Permissions saved'));
+  });
+}
+async function addEmployee(company, name, title, code) {
+  const e = { id: uid(), name, title, perms: {}, active: true };
+  const key = await C.setEmployeeKey(company, e, code);
+  company.employees.push(e);
+  return { e, key };
+}
+function profileView() {
+  return shell(pageHead(T('ملف الشركة', 'Company profile'))
+    + `<form class="panel" data-f="profile"><div class="grid">${companyFields(co())}${contactFields(co())}</div><p class="err" role="alert"></p><button class="btn primary">${T('حفظ', 'Save')}</button></form>
+    <section class="panel"><h3>${T('النسخ الاحتياطي', 'Backup')}</h3><p class="muted">${T('ملف يحتوي كل بيانات الشركة. احفظه في مكان آمن.', 'A file with all company data. Keep it safe.')}</p><div class="actions">${btn(I('download', 17) + T('تنزيل نسخة', 'Download backup'), 'backup')}<label class="btn">${I('upload', 17)}${T('استعادة من ملف', 'Restore from file')}<input type="file" accept="application/json" data-restore hidden></label></div></section>`);
+}
+
+/* ---------- appearance ---------- */
+function settings() {
+  const ui = prefs().ui;
+  const chips = (key, list, label = (x) => x) => `<div class="actions">${list.map((x) => btn(label(x), 'ui', x, 'chipbtn ' + (ui[key] === x ? 'on' : ''), `data-key="${key}"`)).join('')}</div>`;
+  const moNames = { slide: T('انزلاق', 'Slide'), fade: T('تلاشي', 'Fade'), zoom: T('تكبير', 'Zoom'), rise: T('صعود', 'Rise'), none: T('بدون', 'None') };
+  return shell(pageHead(T('المظهر والإعدادات', 'Appearance'), T('التغييرات تخص حسابك أنت فقط.', 'These choices apply to your account only.'))
+    + `<section class="panel"><h3>${T('المظهر', 'Mode')}</h3>${chips('theme', ['dark', 'light'], (x) => (x === 'dark' ? T('داكن', 'Dark') : T('فاتح', 'Light')))}</section>
+    <section class="panel"><h3>${T('لون النظام', 'Theme color')}</h3><div class="actions">${COLORS.map((c) => `<button type="button" class="swatch ${ui.color === c ? 'on' : ''}" style="background:${c}" data-a="ui" data-key="color" data-id="${c}" aria-label="${c}">${ui.color === c ? I('check', 16) : ''}</button>`).join('')}</div></section>
+    <section class="panel"><h3>${T('الخط', 'Font')}</h3>${chips('font', FONTS)}</section>
+    <section class="panel"><h3>${T('الخلفية', 'Background')}</h3><div class="bgs">${BGS.map((b) => `<button type="button" class="bgopt bg-${b} ${ui.bg === b ? 'on' : ''}" data-a="ui" data-key="bg" data-id="${b}" ${b.startsWith('photo') ? `style="background-image:url('https://images.unsplash.com/photo-${PHOTOS[+b.slice(5) - 1]}?auto=format&fit=crop&w=300&q=60')"` : ''}><span>${BG_NAMES()[b] || T('صورة ', 'Photo ') + b.slice(5)}</span></button>`).join('')}</div></section>
+    <section class="panel"><h3>${T('حركة الصفحات', 'Page motion')}</h3>${chips('motion', MOTIONS, (x) => moNames[x])}</section>`);
+}
+
+/* ---------- render ---------- */
+let lastPage = '';
+function render() {
+  if (session && (!co() || (!isOwner() && !me()?.active))) setSession(null);
+  const inside = ['dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'welcome'];
+  if (inside.includes(view.name) && !session) view = { name: 'home' };
+  if (session && !inside.includes(view.name)) view = { name: 'dash' };
+  if (session && ['builder', 'templates', 'flows', 'staff', 'profile'].includes(view.name) && !isOwner()) view = { name: 'dash' };
+  applyUI();
+  const screens = { home, owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
+  app.innerHTML = screens[view.name]();
+  const page = [view.name, view.dept, view.name === 'tool' ? view.tool : ''].join();
+  if (page !== lastPage) app.querySelector('main')?.classList.add('enter'); // animate navigation, not every refresh
+  lastPage = page;
+  if (view.name === 'builder') editor.mount(app);
+}
+function welcome() {
+  return publicHeader('') + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('check', 30)}</span><h2>${T('أُنشئت شركتك', 'Your company is ready')}</h2>
+    <p>${T('هذا مفتاح مرور أول موظف. أعطه لموظف واحد، ثم حدّد صلاحياته من صفحة «الموظفون».', 'This is your first employee’s access key. Give it to one employee, then set permissions on the Employees page.')}</p>
+    <code class="key">${esc(view.key)}</code><div class="actions center">${btn(T('نسخ', 'Copy'), 'copy', view.key)}${btn(I('grid', 17) + T('اختيار قالب جاهز', 'Choose a template'), 'go', 'templates', 'primary') + btn(T('متابعة إلى النظام', 'Continue'), 'go', 'dash')}</div>
+    <p class="muted">${T('يمكنك إظهاره لاحقاً برمز الأمان.', 'You can reveal it again with your security code.')}</p></section></main>`;
+}
+
+/* ---------- forms ---------- */
+const forms = {
+  async register(form) {
+    Object.assign(draft, data(form));
+    const step = view.step || 1;
+    if (step === 2 && DB.companies.some((c) => c.email.toLowerCase() === draft.email.toLowerCase())) return fail(form, T('يوجد حساب بهذا البريد', 'An account with this email already exists'));
+    if (step < 3) return go('register', { step: step + 1 });
+    if (!C.validCode(draft.code)) return fail(form, T('الرمز 6 خانات بالإنجليزية، ويحتوي حرفاً ورقماً على الأقل', 'The code is 6 characters with at least one letter and one digit'));
+    if (draft.code.toUpperCase() !== String(draft.code2).toUpperCase()) return fail(form, T('الرمزان غير متطابقين', 'The codes do not match'));
+    const { code, code2, ...profile } = draft;
+    const c = Object.assign(profile, { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, created: today() });
+    c.codeHash = await C.derive(code.toUpperCase(), c.salt);
+    const { key } = await addEmployee(c, T('الموظف الأول', 'First employee'), '', code.toUpperCase());
+    DB = C.load(); DB.companies.push(c);
+    if (!save()) return;
+    draft = {};
+    setSession({ company: c.id, role: 'owner' });
+    go('welcome', { key });
+  },
+  async owner(form) {
+    const d = data(form);
+    DB = C.load();
+    const c = DB.companies.find((x) => x.email.toLowerCase() === d.email.toLowerCase());
+    if (!c || !(await checkCode(c, d.code))) return fail(form, T('البريد أو رمز الأمان غير صحيح', 'Wrong email or security code'));
+    setSession({ company: c.id, role: 'owner' }); go('dash');
+  },
+  async employee(form) {
+    const key = C.normKey(data(form).key);
+    DB = C.load();
+    if (key.length === 16 && key[0] === 'X') {
+      for (const c of DB.companies) {
+        const hash = await C.derive(key, c.salt);
+        const e = c.employees.find((x) => x.keyHash === hash && x.active);
+        if (e) { setSession({ company: c.id, role: 'employee', employee: e.id }); return go('dash'); }
+      }
+    }
+    fail(form, T('مفتاح المرور غير صحيح أو موقوف', 'The access key is wrong or disabled'));
+  },
+  profile(form) {
+    const d = data(form);
+    if (DB.companies.some((c) => c.id !== co().id && c.email.toLowerCase() === d.email.toLowerCase())) return fail(form, T('البريد مستخدم لشركة أخرى', 'Email is used by another company'));
+    Object.assign(co(), d); if (save()) { render(); toast(T('تم الحفظ', 'Saved')); }
+  }
+};
+
+/* ---------- export and restore ---------- */
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvCell = (v) => '"' + String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
+function restore(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const safe = (x) => /^[a-f0-9]+$/.test(x?.id);
+    let c, ok = false;
+    try {
+      const d = JSON.parse(reader.result);
+      c = d.app === 'xamiy-business-pro' && d.company;
+      const tools = c.depts.flatMap((x) => x.tools);
+      ok = c.id === co().id && c.codeHash === co().codeHash && [...c.depts, ...c.employees, ...tools, ...tools.flatMap((t) => [...t.rows, ...(t.flow || [])])].every(safe)
+        && tools.every((t) => t.fields.every((f) => /^\w+$/.test(f.k)));
+    } catch (e) {}
+    if (!ok) return toast(T('الملف لا يخص هذه الشركة أو تالف', 'This file is damaged or belongs to another company'), true);
+    askCode(T('استعادة النسخة (تستبدل البيانات الحالية)', 'Restore backup (replaces current data)'), () => { DB.companies = DB.companies.map((x) => (x.id === c.id ? c : x)); if (save()) { render(); toast(T('تمت الاستعادة', 'Restored')); } });
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- actions ---------- */
+const rowAction = (el) => { const t = tool(el.dataset.tool || view.tool); const r = t?.rows.find((x) => x.id === el.dataset.id); return t && level(t) && r ? { t, r } : null; };
+const actions = {
+  go: (id) => go(id),
+  prev: () => { const form = app.querySelector('form'); if (form) Object.assign(draft, data(form)); go('register', { step: view.step - 1 }); },
+  lang: () => { const f = app.querySelector('form[data-f="register"]'); if (f) Object.assign(draft, data(f)); LANG = LANG === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('xamiy-bp-lang', LANG); } catch (e) {} render(); },
+  close: () => closeModal(),
+  copy: (text) => navigator.clipboard?.writeText(text).then(() => toast(T('تم النسخ', 'Copied'))).catch(() => toast(T('تعذر النسخ، انسخه يدوياً', 'Copy failed, copy it manually'), true))
+};
+const memberActions = {
+  drawer: () => { drawer = !drawer; app.querySelector('.shell')?.classList.toggle('open', drawer); },
+  logout: () => { setSession(null); closeModal(); go('home'); },
+  dept: (id) => go('dept', { dept: id }),
+  tool: (id) => go('tool', { tool: id, dept: deptOf(id)?.id }),
+  addRow: () => { const t = tool(view.tool); if (canCreate(t)) rowModal(t, null, C.flowOf(t)[0]); },
+  editRow: (id, el) => { const x = rowAction(el); if (x && canEdit(x.t)) rowModal(x.t, x.r); },
+  sign: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rowModal(x.t, x.r, C.nextStep(x.t, x.r)); },
+  reject: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rejectModal(x.t, id); },
+  detail: (id, el) => { const x = rowAction(el); if (x) detailModal(x.t, x.r); },
+  delRow: (id, el) => { const x = rowAction(el); if (x && !isOwner() && level(x.t) >= 3) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
+  move: (id, el) => { const x = rowAction(el); if (!x || !canEdit(x.t)) return; x.r.values[x.t.fields.find((f) => f.type === 'status').k] = el.dataset.to; save(); render(); },
+  csv: () => {
+    const t = tool(view.tool);
+    if (!level(t)) return;
+    const lines = [[...t.fields.map(L), T('معتمد', 'Approved')], ...t.rows.map((r) => [...t.fields.map((f) => plain(t, r, f)), C.isDone(r) ? T('نعم', 'Yes') : T('لا', 'No')])];
+    download(t.name + '.csv', '\ufeff' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  },
+  customize: () => { customizing = !customizing; render(); },
+  widget: (id) => widgetModal(id),
+  wUp: (id) => moveWidget(id, widgets().findIndex((w) => w.id === id) - 1),
+  wDown: (id) => moveWidget(id, widgets().findIndex((w) => w.id === id) + 1),
+  wDel: (id) => { prefs().widgets = widgets().filter((w) => w.id !== id); save(); render(); },
+  resetWidgets: () => { prefs().widgets = defaultWidgets(); save(); render(); },
+  ui: (v, el) => { prefs().ui[el.dataset.key] = v; save(); render(); },
+  qNew: (id) => {
+    const t = tool(id);
+    if (!canCreate(t) || C.flowOf(t).length) return;
+    DB = C.load();
+    const fresh = tool(id), q = C.queueState(fresh);
+    fresh.rows.push({ id: uid(), values: { [q.ticket.k]: String(C.nextTicket(fresh, new Date().toISOString().slice(0, 10))), [q.status.k]: q.states.waiting }, by: userId(), at: new Date().toISOString(), done: true });
+    if (save()) render();
+  },
+  qNext: (id) => {
+    if (!canEdit(tool(id))) return;
+    DB = C.load();
+    const q = C.queueState(tool(id));
+    q.serving.forEach((r) => (r.values[q.status.k] = q.states.done));
+    if (q.waiting[0]) q.waiting[0].values[q.status.k] = q.states.serving;
+    else toast(T('لا أحد بالانتظار', 'Nobody is waiting'));
+    if (save()) render();
+  },
+  full: () => { const el = document.getElementById('queue'); if (el?.requestFullscreen) el.requestFullscreen().catch(() => {}); }
+};
+const ownerActions = {
+  newDept: () => nameModal(T('قسم جديد', 'New department'), '', (name) => { co().depts.push({ id: uid(), name, tools: [] }); save(); render(); }),
+  delDept: (id) => confirmBox(T('حذف القسم وكل أدواته وسجلاته؟', 'Delete the section with all its tools and records?'), () => { C.removeTools(co(), dept(id).tools.map((t) => t.id)); co().depts = co().depts.filter((d) => d.id !== id); save(); render(); }),
+  buildTool: (id) => { editor.select(id); if (view.name === 'builder') render(); else go('builder'); },
+  delTool: (id) => confirmBox(T('حذف الأداة وسجلاتها وكل روابطها؟', 'Delete the tool, its records and all links to it?'), () => { C.removeTools(co(), [id]); save(); render(); }),
+  addBlock: (kind) => { view.tool = editor.selected(); addBlock(kind); },
+  insert: (text) => { const el = dlg.querySelector('[name=formula]'); el.value = (el.value + ' ' + text).trim(); },
+  delField: (k) => { view.tool = editor.selected(); delField(k); },
+  step: (id, el) => stepModal(id, el.dataset.step),
+  stepUp: (id, el) => { const flow = tool(id).flow, i = flow.findIndex((s) => s.id === el.dataset.step); if (i > 0) { flow.splice(i - 1, 0, flow.splice(i, 1)[0]); save(); render(); } },
+  stepDel: (id, el) => confirmBox(T('إزالة الخطوة؟ العمليات التي لم يبقَ لها توقيع مطلوب ستُعتمد.', 'Remove the step? Operations with no remaining signature become approved.'), () => { const t = tool(id); t.flow = t.flow.filter((s) => s.id !== el.dataset.step); C.settle(t); save(); render(); }),
+  newEmp: () => modal(T('موظف جديد', 'New employee'), field(T('اسم الموظف', 'Employee name'), 'name', 'required maxlength="80"') + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"') + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" maxlength="6" required dir="ltr" autocomplete="off"'),
+    async (form) => {
+      const d = data(form);
+      if (!(await checkCode(co(), d.code))) return fail(form, T('رمز الأمان غير صحيح', 'Wrong security code'));
+      const { e, key } = await addEmployee(co(), d.name, d.title, d.code.toUpperCase());
+      save(); render(); showKey(e, key);
+    }, T('إنشاء المفتاح', 'Create key')),
+  reveal: (id) => askCode(T('إظهار المفتاح', 'Reveal key'), async (code) => showKey(emp(id), await C.unseal(emp(id).sealed, code, co().salt))),
+  rekey: (id) => askCode(T('إصدار مفتاح جديد (يُلغى القديم)', 'Issue a new key (the old one stops working)'), async (code) => { const key = await C.setEmployeeKey(co(), emp(id), code); save(); render(); showKey(emp(id), key); }),
+  perms: (id) => permsModal(emp(id)),
+  toggleEmp: (id) => { emp(id).active = !emp(id).active; save(); render(); },
+  delEmp: (id) => confirmBox(T('حذف الموظف وإلغاء مفتاحه؟', 'Delete the employee and revoke the key?'), () => {
+    co().employees = co().employees.filter((e) => e.id !== id);
+    // Never widen a step to "anyone" just because its only signer left: the owner must reassign it.
+    allTools().forEach((t) => C.flowOf(t).forEach((s) => { if (s.who.length > 1) s.who = s.who.filter((x) => x !== id); }));
+    delete co().prefs?.[id]; save(); render();
+  }),
+  backup: () => askCode(T('تنزيل نسخة احتياطية', 'Download backup'), () => download('xamiy-business-pro-' + today() + '.json', JSON.stringify({ app: 'xamiy-business-pro', company: co() }), 'application/json'))
+};
+
+const renameDept = (id) => nameModal(T('اسم القسم', 'Section name'), dept(id).name, (name) => { dept(id).name = name; save(); render(); });
+const editor = window.BPEditor({ T, L, esc, I, btn, ibtn, modal, closeModal, fail, data, field, select, check, confirmBox, nameModal, toast, save, render, go, pageHead, COLORS, uid, C, co, catalogModal, renameDept, isNum, signers, ruleText, typeName: (k) => TYPE_NAMES()[k] || k });
+Object.assign(ownerActions, editor.actions, { renameDept });
+
+/* ---------- events ---------- */
+let busy = false;
+async function run(fn) {
+  if (busy) return;
+  busy = true;
+  try { await fn(); }
+  catch (e) { toast(e?.message || T('حدث خطأ', 'Something went wrong'), true); }
+  finally { busy = false; }
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]');
+  if (!el) return;
+  const name = el.dataset.a;
+  const member = session && co() && (isOwner() || me()?.active);
+  const fn = actions[name] || (member && memberActions[name]) || (member && isOwner() && ownerActions[name]);
+  if (fn) fn(el.dataset.id, el);
+});
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const form = e.target;
+  if (form.closest('#bp-dlg')) return dlgSubmit && run(() => dlgSubmit(form));
+  run(() => forms[form.dataset.f]?.(form));
+});
+document.addEventListener('input', (e) => {
+  if (e.target.matches('[data-search]')) { view.q = e.target.value; document.getElementById('records').innerHTML = records(tool(view.tool)); }
+  if (e.target.matches('[data-tplsearch]')) editor.search(e.target.value);
+  if (e.target.matches('[data-all]') && e.target.value !== '') e.target.closest('fieldset').querySelectorAll('select:not([data-all])').forEach((s) => (s.value = e.target.value));
+});
+document.addEventListener('change', (e) => { if (e.target.matches('[data-restore]') && e.target.files[0] && isOwner()) restore(e.target.files[0]); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer) memberActions.drawer(); });
+let dragged = null;
+document.addEventListener('dragstart', (e) => { dragged = e.target.closest?.('[data-w]')?.dataset.w || null; });
+document.addEventListener('dragover', (e) => { if (dragged && e.target.closest?.('[data-w]')) e.preventDefault(); });
+document.addEventListener('drop', (e) => { const over = e.target.closest?.('[data-w]')?.dataset.w; if (dragged && over) { e.preventDefault(); moveWidget(dragged, widgets().findIndex((w) => w.id === over)); } dragged = null; });
+dlg.addEventListener('cancel', () => { dlgSubmit = null; });
+window.addEventListener('storage', (e) => { if (e.key === C.DB_KEY) { DB = C.load(); if (!dlg.open) render(); } });
+
+if (!window.crypto?.subtle) app.innerHTML = '<p class="notice">Web Crypto غير متاح. افتح الموقع عبر HTTPS.</p>';
+else render();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+})();
