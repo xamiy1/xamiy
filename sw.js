@@ -1,5 +1,5 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v8';
+const VERSION = 'xamiy-v9';
 const CORE = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const CORE = [
   './favicon.ico',
   './assets/css/app.css',
   './assets/css/dashboard-v2.css',
+  './assets/js/tips-data.js',
+  './assets/js/tips.js',
   './assets/js/app.js',
   './assets/js/inventory-foundation.js',
   './assets/js/pos.js',
@@ -19,6 +21,9 @@ const CORE = [
   './assets/js/business-pro-core.js',
   './assets/js/business-pro-templates.js',
   './assets/js/business-pro-editor.js',
+  './assets/js/business-pro-stats.js',
+  './assets/js/business-pro-contact.js',
+  './assets/js/business-pro-office.js',
   './assets/js/business-pro.js',
   './icons/icon-192.png',
   './icons/icon-512.png'

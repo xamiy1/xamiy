@@ -18,6 +18,9 @@ w.eval(read('assets/js/business-pro-catalog.js'));
 w.eval(read('assets/js/business-pro-core.js'));
 w.eval(read('assets/js/business-pro-templates.js'));
 w.eval(read('assets/js/business-pro-editor.js'));
+w.eval(read('assets/js/business-pro-stats.js'));
+w.eval(read('assets/js/business-pro-contact.js'));
+w.eval(read('assets/js/business-pro-office.js'));
 w.eval(read('assets/js/business-pro.js'));
 
 const $ = (s) => d.querySelector(s);
@@ -233,6 +236,83 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   click('drawer'); assert($('.shell.open'));
   click('lang'); assert.strictEqual(h.dir, 'ltr'); noEmoji();
   ok('custom statistics, appearance, drawer and English');
+
+  // statistics: many charts, sample preview never stored
+  click('go', 'stats');
+  assert(d.querySelectorAll('.statgrid .stat').length >= 12 && d.querySelectorAll('.kpi').length >= 10);
+  const stored = w.localStorage.getItem('xamiy-business-pro-v1');
+  click('statDemo');
+  assert($('.notice.demo') && d.querySelectorAll('.big-donut circle').length > 10 && d.querySelectorAll('.stat .bar-v').length > 10);
+  assert.strictEqual(w.localStorage.getItem('xamiy-business-pro-v1'), stored, 'sample data is not saved');
+  click('statDemo'); click('statPeriod', '0');
+  const books = w.BPCore.ledger(comp());
+  assert(books.some((x) => x.kind === 'in' && x.amount > 0), 'revenue from approved records');
+  assert(main().includes(books.filter((x) => x.kind === 'in').reduce((n, x) => n + x.amount, 0).toLocaleString('en-US')));
+  click('statSources'); submit({ [books[0].tool.id]: 'none' });
+  await until(() => tools().find((t) => t.id === books[0].tool.id).money === 'none', 'money source choice');
+  click('statSources'); submit({ [books[0].tool.id]: 'in' });
+  const shift = w.BPCore.shiftState({ start: '22:00', end: '06:00' }, new Date(2026, 0, 1, 2, 30));
+  assert(shift.on && shift.left === 210);
+  assert.strictEqual(w.BPCore.shiftState({ start: '09:00', end: '17:00' }, new Date(2026, 0, 1, 8, 0)).until, 60);
+  noEmoji();
+  ok('statistics, profit, money sources, night shifts');
+
+  // XCompany 2D: exterior, desks, camera close-up, shift and character
+  click('go', 'office');
+  const active = () => comp().employees.filter((e) => e.active);
+  assert.strictEqual(d.querySelectorAll('#office .desk').length, active().length);
+  const wide = $('#office').getAttribute('viewBox');
+  $(`#office .desk[data-id="${manager.id}"]`).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert($('.closeup h2') && $('.closeup .job') && $('#shift-left').textContent && $('.closeup [data-a="msgNew"]'));
+  await until(() => $('#office').getAttribute('viewBox') !== wide && $('#office').getAttribute('viewBox').endsWith('304 266'), 'camera reaches the desk');
+  click('officeShift', manager.id); submit({ start: '00:00', end: '23:59', company: false });
+  await until(() => comp().employees.find((e) => e.id === manager.id).shift?.end === '23:59', 'shift saved');
+  click('officeLook', manager.id); submit({ hair: 'hijab', glasses: true });
+  await until(() => comp().employees.find((e) => e.id === manager.id).look?.hair === 'hijab', 'character saved');
+  noEmoji();
+  click('officeTab', 'out'); click('officeStyle', 'factory'); click('officeColor', '#22c55e');
+  assert($('.street') && comp().exterior.style === 'factory' && comp().exterior.color === '#22c55e');
+  for (const id of ['tower', 'modern', 'classic', 'shop', 'campus']) { click('officeStyle', id); assert($('.street text')); }
+  // a tampered colour (e.g. from an edited backup) never reaches the page as markup
+  const evil = db(); evil.companies[0].exterior.color = '"><image href=x>'; evil.companies[0].employees[0].look = { shirt: '"><image href=y>', hair: 'constructor' };
+  w.localStorage.setItem('xamiy-business-pro-v1', JSON.stringify(evil));
+  w.dispatchEvent(new w.StorageEvent('storage', { key: 'xamiy-business-pro-v1' }));
+  assert(!$('#bp image'));
+  click('officeTab', 'in');
+  assert(!$('#bp image'));
+  ok('office view, cinematic close-up, hours left, building styles');
+
+  // XContact: normal and important messages
+  const send = async (text, important) => { click('go', 'office'); if (!$('.closeup')) $(`#office .desk[data-id="${manager.id}"]`).dispatchEvent(new w.MouseEvent('click', { bubbles: true })); click('msgNew', manager.id); submit({ text, important }); await until(() => comp().messages?.some((m) => m.text === text), 'message sent'); };
+  await send('راجع <b>المخزون</b>', false);
+  await send('اجتماع عاجل <img src=x>', true);
+  click('logout'); await loginEmployee(manager.key);
+  await until(() => $('#bp-alert') && $('.msgbar'), 'alerts on the employee side');
+  assert($('.alerttext').textContent === 'اجتماع عاجل <img src=x>' && !$('#bp-alert img'));
+  assert(!d.querySelector('[data-id="stats"], [data-id="office"]'), 'owner screens hidden from employees');
+  const status = (text) => comp().messages.find((m) => m.text === text).status;
+  assert.strictEqual(status('راجع <b>المخزون</b>'), 'seen');
+  await sleep(3200);
+  assert(!$('.msgbar'), 'bar leaves after three seconds');
+  click('msgConfirm');
+  assert(!$('#bp-alert') && status('اجتماع عاجل <img src=x>') === 'confirmed');
+  click('logout'); await loginOwner();
+  await until(() => $('#bp-notes article'), 'owner is told');
+  assert(/read your message|قرأ/.test($('#bp-notes').textContent));
+  await send('تجاهلني', true);
+  click('logout'); await loginEmployee(manager.key);
+  click('msgIgnore');
+  assert.strictEqual(status('تجاهلني'), 'ignored');
+  // a message written by another tab arrives while this one is open
+  const other = db();
+  other.companies[0].messages.push({ id: 'live1', to: manager.id, text: 'من تبويب آخر', important: true, at: new Date().toISOString(), status: 'sent' });
+  w.localStorage.setItem('xamiy-business-pro-v1', JSON.stringify(other));
+  w.dispatchEvent(new w.StorageEvent('storage', { key: 'xamiy-business-pro-v1' }));
+  assert($('#bp-alert') && $('.alerttext').textContent === 'من تبويب آخر');
+  click('msgConfirm');
+  click('logout'); await loginOwner();
+  noEmoji();
+  ok('XContact: notification bar, full-screen alert, confirm, ignore, cross-tab delivery');
 
   click('go', 'staff'); click('toggleEmp', manager.id); click('logout');
   click('go', 'employee'); submit({ key: manager.key });
