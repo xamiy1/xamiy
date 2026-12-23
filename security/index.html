@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>معايير الأمان — XAMİY</title>
+<meta name="description" content="معايير أمان XAMİY: تجزئة SHA-256 لكلمات المرور، سياسة قوة، أقفال ضد التخمين، وبيانات محلية على جهازك مع نسخ احتياطي بيدك.">
+<meta name="robots" content="index,follow">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+:root{--a:#1d9e57;--a2:#3ecf7a;--bg:#040605;--c:#0b100c;--b:#223128;--tx:#edf5ee;--mu:#93a796}
+@media(prefers-color-scheme:light){:root{--bg:#fbf3e3;--c:#fffdf6;--b:#e7dabd;--tx:#17301f;--mu:#71806e}}
+*{{box-sizing:border-box;margin:0}}
+body{{background:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,var(--a) 20%,transparent),transparent),var(--bg);color:var(--tx);font-family:'Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh}}
+.top{{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 5%;background:color-mix(in srgb,var(--bg) 74%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}}
+.logo{{font-weight:900;font-size:1.35rem;letter-spacing:.04em;text-decoration:none;background:linear-gradient(90deg,var(--tx),var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}}
+.top nav{{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}}
+.top nav a{{color:var(--tx);text-decoration:none;font-weight:700;font-size:.9rem;padding:.45rem 1rem;border:1px solid var(--b);border-radius:12px;background:color-mix(in srgb,var(--c) 72%,transparent)}}
+.top nav a:hover{{border-color:var(--a);color:var(--a)}}
+main{{max-width:880px;margin:0 auto;padding:2.5rem 5% 4rem}}
+h1{{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-bottom:.4rem}}
+.upd{{color:var(--mu);margin-bottom:2rem}}
+.sec{{background:color-mix(in srgb,var(--c) 90%,transparent);border:1px solid var(--b);border-radius:20px;padding:1.6rem;margin-bottom:1.1rem}}
+.sec h2{{font-size:1.25rem;margin-bottom:.6rem;color:var(--a)}}
+.sec p,.sec li{{color:var(--mu)}}
+.sec ul{{padding-inline-start:1.3rem}}
+.sec b{{color:var(--tx)}}
+.sec a{{color:var(--a);font-weight:700}}
+.btn{{display:inline-block;background:var(--a);color:#fff;text-decoration:none;font-weight:800;border-radius:12px;padding:.7rem 1.5rem;margin-top:.6rem}}
+.cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}}
+.foot{{text-align:center;color:var(--mu);font-size:.9rem;padding:2rem 5% 3rem;border-top:1px solid var(--b)}}
+.foot a{{color:var(--a);text-decoration:none;font-weight:700}}
+[dir=ltr]{{text-align:left}}
+</style>
+</head>
+<body>
+<header class="top">
+<a class="logo" href="/">XAMİY</a>
+<nav>
+<a href="/">الرئيسية</a>
+<a href="/faq/">الأسئلة الشائعة</a>
+<a href="/privacy/">سياسة الخصوصية</a>
+<a href="/?auth=signup">ابدأ الآن</a>
+</nav>
+</header>
+<main>
+<h1>معايير الأمان</h1>
+<p class="upd">كيف يحمي XAMİY حسابك وبياناتك</p>
+<section class="sec"><h2>حماية كلمة المرور</h2><ul>
+<li>كلمات المرور لا تُحفظ أبداً بنصّها الصريح، بل بصيغة تجزئة <b>SHA-256</b> داخل متصفح جهازك.</li>
+<li>سياسة قوة إجبارية: ٩ أحرف على الأقل مع حرف كبير وحرف صغير ورمز، مع عدّاد قوة أثناء الإنشاء.</li>
+<li>بعد ٣ محاولات خاطئة يُقفل الدخول مؤقتاً (٣ دقائق، ثم ٣٠ دقيقة، ثم تحقق برمزي) لحماية حسابك من التخمين.</li>
+<li>رمز أمان الشركة في القسم المتقدم يخضع للسياسة نفسها، ولا يمكن استرجاعه عند نسيانه.</li></ul></section>
+<section class="sec"><h2>أين تعيش بياناتك؟</h2><ul>
+<li>في هذه النسخة، كل بياناتك محلية داخل متصفح جهازك فقط: لا خوادم خارجية، ولا مزامنة سحابية، ولا مشاركة مع أطراف ثالثة.</li>
+<li>النسخة الاحتياطية اختيارية وبيدك: صدّرها ملفاً واحفظه حيث تثق، واستعدها عند الحاجة بعد تأكيد صريح.</li>
+<li>لأن البيانات محلية، فإن مسح بيانات المتصفح يزيلها نهائياً — احتفظ بنسخة احتياطية من وقت لآخر.</li></ul></section>
+<section class="sec"><h2>ممارسات نوصي بها</h2><ul>
+<li>استخدم كلمة مرور قوية مختلفة عن حساباتك الأخرى، ولا تشارك جهازك مع من لا تثق به.</li>
+<li>فعّل قفل الأرصدة بالأرقام من إعدادات القسم الشخصي عند العمل في أماكن عامة.</li>
+<li>راجع قواعد الربط بين القسمين دورياً للتأكد أن النقل التلقائي مضبوط كما تريد.</li></ul></section>
+<section class="sec" dir="ltr"><h2>Security standards</h2><p>Passwords are stored only as <b>SHA-256</b> hashes with a strict strength policy and lockouts after repeated failures. All data lives locally in your browser — no external servers in this version — with optional backup files under your full control.</p><a class="btn" href="/privacy/">Read the Privacy Policy</a></section>
+</main>
+<footer class="foot">جميع الحقوق محفوظة لموقع XAMİY © 2026 · <a href="/privacy/">سياسة الخصوصية</a> · <a href="/security/">معايير الأمان</a></footer>
+<script>
+(function(){{var l=(localStorage.getItem('xamiy')||'');try{{var p=JSON.parse(l).p;if(p&&p.lang=='en'){{document.documentElement.lang='en';document.documentElement.dir='ltr'}}}}catch(e){{}}}})();
+</script>
+</body>
+</html>

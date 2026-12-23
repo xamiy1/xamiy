@@ -57,7 +57,48 @@ function dashActions(){
  }).join('');
 }
 P.dash=()=>{const d=Dt(),i=sum(d.tx,'i'),o=sum(d.tx,'e'),k=sec(),c=dashChartPrefs(),rows=dashRows(),keys=c.metric==='both'?['income','expense']:[c.metric];const L=dashLayoutPrefs();const blocks={hero:()=>'<section class="bal dash-balance dash-balance-hero" style="--g:'+SG[k]+'"><div class="dash-balance-main"><div class="dash-balance-copy"><div class="dash-hero-head"><span class="tg">'+ic(SI[k],16)+'<span>'+t('bal')+'</span></span><span class="dash-live-dot">●</span></div><div class="bn" data-count="'+(i-o)+'">'+$m(i-o)+'</div><p class="dash-balance-caption">'+t('dashBalanceCaption')+'</p></div>'+dashBalanceDonut(i,o,c)+'</div></section>',kpis:()=>'<div class="dash-kpis">'+dashKpis(i,o,d)+'</div>',actions:()=>'<div class="dash-actions">'+dashActions()+'</div>',chart:()=>'<div class="dash-charts-grid"><section class="card dash-chart-card"><div class="dash-chart-head"><div><h3>'+t('dashTrend')+'</h3><small>'+t('dashTrendSub')+'</small></div><span class="dash-chart-tag">'+t(c.barType==='line'?'dashLine':c.barType==='area'?'dashArea':'dashBars')+'</span></div>'+dashBarChart(rows,c)+'<div class="dash-legend">'+keys.map(x=>'<span><i style="background:'+(x==='income'?c.incomeColor:c.expenseColor)+'"></i>'+dashMetricLabel(x,c)+'</span>').join('')+'</div></section></div>',recent:()=>'<div class="card dash-recent"><div class="dash-recent-head"><h4>'+t('tx')+'</h4><button class="dash-more" onclick="nav(\'tx\')">'+t('more')+'</button></div>'+txList(d.tx.slice(-6).reverse(),0)+'</div>'};const html=L.sections.filter(s=>blocks[s]&&!L.hidden.includes(s)).map(s=>blocks[s]()).join('');return html?'<div class="dash-stack">'+html+'</div>':'<div class="card dash-empty">'+t('dashEmptyHint')+'</div>';};
-P.acc=()=>{const u=U();return`<h2 class="pt">${t('acc')}</h2><div class="card"><div class="li"><span>${t('name')}</span><b>${escX(u.name)}</b></div><div class="li"><span>${t('email')}</span><b dir="ltr">${escX(S.sess)}</b></div><div class="li"><span>${t('plan')}</span><b>${t(u.plan)}</b></div><div class="li"><span>${t('cur')}</span><b>${escX(u.cur)}</b></div></div><h4 style="margin:1.4rem 0 .6rem">${t('secH')}</h4><div class="secs">${['personal','business','advanced'].map((k,n)=>`<button class="sc2 ${sec()==k?'on':''}" style="--g:${SG[k]}" onclick="setSec('${k}')">${ic(SI[k],24)}<b>${t('s'+(n+1))}</b><small>${t('f'+(n+1))}</small></button>`).join('')}<button class="sc2" style="--g:linear-gradient(135deg,#0c4a6e,#22a7c9)" onclick="openBP()">${ic('pro',24)}<b>Business Pro</b><small>${t('bpF')}</small></button></div><div class="row" style="margin-top:1rem"><button class="btn g" onclick="logout()">${ic('out',16)} ${t('logout')}</button><button class="btn g" onclick="swap()">${ic('swap',16)} ${t('switch')}</button><button class="btn g neg" onclick="reset()">${ic('trash',16)} ${t('reset')}</button></div><div class="account-backup">${P.backup()}</div>`};
+P.acc=()=>{const u=U(),ms=mySecs();const secLbl=x=>x=='businesspro'?t('s4'):t('s'+SN[x]);const secsShow=ms.slice();if(entitled()&&!secsShow.includes('businesspro'))secsShow.push('businesspro');
+const editForm=accEdit?`<div class="accEdit"><label>${t('name')}<input id="accName" value="${escX(u.name||'')}" autocomplete="name"></label><label>${t('cur')}<select id="accCur">${curOpts(u.cur)}</select></label><div class="row"><button class="btn" onclick="accSave()">${t('saveChanges')}</button><button class="btn g" onclick="accToggleEdit()">${t('cancel')}</button></div></div>`:'';
+return `<h2 class="pt">${t('acc')}</h2>
+<div class="card accprof">
+<div class="li acchead"><span><b>${escX(u.name)}</b><br><small dir="ltr">${escX(S.sess)}</small></span><button class="ib" onclick="accToggleEdit()" aria-label="${t('editProfile')}" title="${t('editProfile')}">${penIc}</button></div>
+<div class="li"><span>${t('email')}</span><b dir="ltr">${escX(S.sess)}</b></div>
+<div class="li"><span>${t('secH2')}</span><b>${secsShow.map(secLbl).join(' · ')}</b></div>
+<div class="li"><span>${t('cur')}</span><b>${escX(u.cur||'USD')}</b></div>
+<div class="li"><span>${t('langLbl')}</span><b>${S.p.lang=='ar'?'العربية':'English'}</b></div>
+<div class="li"><span>${t('nrTx')}</span><b>${(secData('personal').tx||[]).length}</b></div>
+<div class="li"><span>${t('nrLinks')}</span><b>${links().length}</b></div>
+<div class="li"><span>${t('nrBiz')}</span><b>${bizList().length-1}</b></div>
+<div class="li"><span>${t('lmCo')}</span><b>${bpOwned().length}</b></div>
+${editForm}
+</div>
+<h4 style="margin:1.4rem 0 .6rem">${t('secH2')}</h4>
+<div class="secs accsecs">
+<button class="btn bigsec ${sec()=='personal'?'':'g'}" onclick="setSec('personal')">${ic('user',16)} ${t('s1')}${sec()=='personal'?' ✓':''}</button>
+<button class="btn bigsec ${entitled()?'':'g'}" onclick="${entitled()?'openBP()':"nav('cust')"}">${ic('pro',16)} ${t('s4')}${entitled()?' ✓':' — '+t('secOffLbl')}</button>
+</div>
+<p class="set-help">${t('switchHint')}</p>
+<div class="row" style="margin-top:.6rem"><button class="btn g" onclick="nav('cust')">${ic('cust',16)} ${t('cust')}</button></div>
+${bpOwned().length?`<h4 style="margin:1.4rem 0 .6rem">${t('s4')} — ${t('bpCompanies')}</h4><div class="card">${bpOwned().map(c=>`<div class="li"><span>${escX(c.name)} <small>(${t(c.kind=='store'?'bizStore':'bizCompany')})</small></span><button class="btn g sm" onclick="openBP()">${t('bpOpen')}</button></div>`).join('')}</div>`:''}
+<h4 style="margin:1.4rem 0 .6rem">${t('linkSecs')}</h4>
+<div class="card qk">
+<div class="row"><label>${t('qkFrom')}<select id="qkFrom"><option value="personal">${t('s1')}</option><option value="businesspro">${t('s4')}</option></select></label><label>${t('qkTo')}<select id="qkTo"><option value="businesspro">${t('s4')}</option><option value="personal">${t('s1')}</option></select></label></div>
+<div class="row"><label>${t('qkKind')}<select id="qkKind"><option value="inc">${t('qkInc')}</option><option value="exp">${t('qkExp')}</option></select></label><label>${t('qkAmt')}<input id="qkAmt" type="number" min="0" step="any" placeholder="0"></label></div>
+<input id="qkNote" placeholder="${t('qkNoteP')}">
+<div class="row"><button class="btn" onclick="quickTransfer()">${ic('link',16)} ${t('qkExec')}</button><button class="btn g" onclick="nav('link')">${t('openLinkFull')}</button></div>
+</div>
+<h4 style="margin:1.4rem 0 .6rem">${t('changePw')}</h4>
+<div class="card">
+<input id="cpCur" type="password" placeholder="${t('curPw')}" autocomplete="current-password">
+<input id="cpNew" type="password" placeholder="${t('newPw')}" autocomplete="new-password">
+<input id="cpNew2" type="password" placeholder="${t('newPw2')}" autocomplete="new-password">
+<button class="btn" onclick="chgPw()">${t('changePw')}</button>
+</div>
+<div class="row" style="margin-top:1rem">
+<button class="btn g" onclick="swap()">${ic('swap',16)} ${t('switch')}</button>
+<button class="btn g neg" onclick="resetDataAll()">${ic('trash',16)} ${t('resetAll')}</button>
+<button class="btn g" onclick="logout()">${ic('out',16)} ${t('logout')}</button>
+</div><div class="account-backup">${P.backup()}</div>`};
 function setDashChart(k,v){const c=dashChartPrefs();c[k]=k==='period'?Number(v):v;save();nav(cur==='dash'?'dash':'set')}
 const baseSettingsRenderer=P.set;
 P.set=function(){

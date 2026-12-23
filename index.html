@@ -46,18 +46,63 @@
 <meta name="twitter:image" content="https://xamiy.com/icons/icon-512.png">
 <meta name="twitter:image:alt" content="شعار منصة XAMİY لإدارة المال والأعمال">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://xamiy.com/#org","name":"XAMİY","url":"https://xamiy.com/","logo":{"@type":"ImageObject","url":"https://xamiy.com/icons/icon-512.png","width":512,"height":512}},{"@type":"WebSite","@id":"https://xamiy.com/#website","url":"https://xamiy.com/","name":"XAMİY","alternateName":["Xamiy","xamiy.com"],"inLanguage":["ar","en"],"publisher":{"@id":"https://xamiy.com/#org"}},{"@type":"WebApplication","@id":"https://xamiy.com/#app","name":"XAMİY","url":"https://xamiy.com/","applicationCategory":"FinanceApplication","applicationSubCategory":"Business & Personal Finance","operatingSystem":"Any device with a modern web browser","browserRequirements":"Requires JavaScript. Modern browser recommended.","inLanguage":["ar","en"],"image":"https://xamiy.com/icons/icon-512.png","publisher":{"@id":"https://xamiy.com/#org"},"description":"منصة عربية وإنجليزية متكاملة لإدارة المال والأعمال للأفراد والمتاجر والشركات، تجمع الميزانيات والمعاملات والمخزون ونقطة البيع والفواتير والرواتب والتقارير والأهداف.","featureList":["Personal, business and advanced workspaces","Income and expense tracking","Recurring transactions","Smart budgets and savings goals","Inventory management with barcode scanning","Point of Sale (POS) and receipts","Invoices, staff, attendance, leave and payroll","Reports, CSV export and backup/restore","Bilingual Arabic/English (RTL/LTR)","Installable offline-capable PWA"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","category":"Free"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"هل الموقع مجاني؟","acceptedAnswer":{"@type":"Answer","text":"نعم، الحساب العادي مجاني بالكامل، وسعر الحساب الاحترافي سيُعلن قريباً."}},{"@type":"Question","name":"هل بياناتي آمنة؟","acceptedAnswer":{"@type":"Answer","text":"تُحفظ محلياً على جهازك ولا تغادره في هذه النسخة، فلا تشارك جهازك مع من لا تثق به."}},{"@type":"Question","name":"هل يدعم العربية؟","acceptedAnswer":{"@type":"Answer","text":"نعم، عربي وإنجليزي بالكامل مع اتجاه RTL وLTR."}},{"@type":"Question","name":"هل اللعبة تداول حقيقي؟","acceptedAnswer":{"@type":"Answer","text":"لا، هي محاكاة برصيد افتراضي ولا تمثل نصيحة مالية."}},{"@type":"Question","name":"ما الأجهزة المدعومة؟","acceptedAnswer":{"@type":"Answer","text":"أي جهاز بمتصفح حديث: هاتف وآيباد وحاسوب وساعة ذكية وشاشات TV."}}]}]}</script>
-<link rel="stylesheet" href="assets/css/app.css"><link rel="stylesheet" href="assets/css/dashboard-v2.css"><link rel="stylesheet" href="assets/css/dashboard-editor.css"><link href="https://fonts.googleapis.com/css2?family=Almarai&family=Cairo:wght@400;700;900&family=Inter&family=Poppins:wght@400;700&family=Tajawal&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css"><link rel="stylesheet" href="assets/css/dashboard-v2.css"><link rel="stylesheet" href="assets/css/dashboard-editor.css"><link href="https://fonts.googleapis.com/css2?family=Almarai&family=Cairo:wght@400;700;900&family=Inter&family=Poppins:wght@400;700&family=Sora:wght@600;800&family=Tajawal&display=swap" rel="stylesheet">
 
 </head>
 <body>
 <div id="land">
 <div class="top"><b class="logo">XAMİY</b><div><button class="ib lg" onclick="tl()" aria-label="Language"></button><button class="btn g" data-i="login" onclick="auth('login')"></button><button class="btn" data-i="signup" onclick="auth('signup')"></button></div></div>
-<section class="hero"><div id="hcw"></div></section>
-<div id="secs"></div><div id="more"></div>
+<section class="hero hero2">
+<h1 class="biglogo" dir="ltr">XAMİY</h1>
+<p class="tag3" data-i="tag3"></p>
+<div class="lmock-wrap"><div class="lmock" id="lmock" aria-hidden="true">
+<div class="lm-top"><i></i><i></i><i></i><span class="lm-url" dir="ltr">xamiy.com</span></div>
+<div class="lm-body">
+<div class="lm-side">
+<b class="lm-logo" dir="ltr">XAMİY</b>
+<span class="lm-nav on" data-view="dash"><i></i><span data-i="dash"></span></span>
+<span class="lm-nav" data-view="goals"><i></i><span data-i="goals"></span></span>
+<span class="lm-nav" data-view="rep"><i></i><span data-i="rep"></span></span>
+<span class="lm-nav" data-view="bp"><i></i><span data-i="s4"></span></span>
+</div>
+<div class="lm-main">
+<div class="lm-view on" data-view="dash">
+<div class="lm-stats">
+<div class="lm-stat"><small data-i="bal"></small><b class="lm-tick" data-base="18450">18,450</b></div>
+<div class="lm-stat"><small data-i="tin"></small><b class="lm-tick pos" data-base="5200">5,200</b></div>
+<div class="lm-stat"><small data-i="tout"></small><b class="lm-tick neg" data-base="3100">3,100</b></div>
+</div>
+<div class="lmbars"><i style="height:42%"></i><i style="height:66%"></i><i style="height:54%"></i><i style="height:84%"></i><i style="height:62%"></i><i style="height:92%"></i><i style="height:74%"></i></div>
+</div>
+<div class="lm-view" data-view="goals">
+<div class="lm-goal"><div class="lm-gtop"><span data-i="goals"></span><b>68%</b></div><div class="pg"><i style="width:68%"></i></div><small><b class="lm-tick" data-base="6800">6,800</b></small></div>
+<div class="lm-goal"><div class="lm-gtop"><span data-i="goals"></span><b>42%</b></div><div class="pg"><i style="width:42%"></i></div><small><b class="lm-tick" data-base="4200">4,200</b></small></div>
+</div>
+<div class="lm-view" data-view="rep">
+<div class="lmbars big"><i style="height:55%"></i><i style="height:78%"></i><i style="height:64%"></i><i style="height:95%"></i><i style="height:72%"></i><i style="height:100%"></i><i style="height:85%"></i></div>
+<div class="lm-stats">
+<div class="lm-stat"><small data-i="tin"></small><b class="lm-tick" data-base="148000">148,000</b></div>
+<div class="lm-stat"><small data-i="tout"></small><b class="lm-tick neg" data-base="96200">96,200</b></div>
+</div>
+</div>
+<div class="lm-view" data-view="bp">
+<div class="lm-stats">
+<div class="lm-stat"><small data-i="lmSales"></small><b class="lm-tick" data-base="96200">96,200</b></div>
+<div class="lm-stat"><small data-i="lmCo"></small><b>3</b></div>
+<div class="lm-stat"><small data-i="tin"></small><b class="lm-tick" data-base="148000">148,000</b></div>
+</div>
+<div class="lm-rows"><span class="lm-row"><b dir="ltr">AlNoor Store</b><em>✓</em></span><span class="lm-row"><b dir="ltr">AlUfuq Co</b><em>✓</em></span></div>
+</div>
+</div>
+</div>
+<div class="lm-cursor" id="lmCursor"><span class="lm-rip"></span><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2 L20 12 L11 13 L8 22 Z" fill="#ffffff" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+</div></div>
+</section>
+<div id="secs2"></div><div id="more"></div>
 </div>
 <div class="ov" id="ov" hidden><div class="card" id="ac"><button class="cx ib" onclick="ov.hidden=true" id="cl"></button><div class="ah"><b class="logo">XAMİY</b><h3 data-i="wel"></h3><p data-i="wsub"></p></div><div class="tabs" id="tb"><i class="ind" id="ind"></i><button id="t1" data-i="login"></button><button id="t2" data-i="signup"></button></div><div id="pane"></div></div></div>
 <div class="ov" id="plan" hidden><div class="card"><h2 data-i="chooseSecs" style="margin-bottom:.3rem"></h2><p class="lockmsg info" data-i="chooseSecsD"></p>
-<div class="pl secs4"><div class="card secchoice on" id="sc-personal" onclick="pick('personal')"><h3 data-i="s1"></h3><small data-i="f1"></small></div><div class="card secchoice" id="sc-business" onclick="pick('business')"><h3 data-i="s2"></h3><small data-i="f2"></small></div><div class="card secchoice" id="sc-advanced" onclick="pick('advanced')"><h3 data-i="s3"></h3><small data-i="f3"></small></div><div class="card secchoice" id="sc-businesspro" onclick="pick('businesspro')"><h3 data-i="s4"></h3><small data-i="bpF"></small></div></div>
+<div class="pl secs4"><div class="card secchoice on" id="sc-personal" onclick="pick('personal')"><h3 data-i="s1"></h3><small data-i="f1"></small></div><div class="card secchoice" id="sc-businesspro" onclick="pick('businesspro')"><h3 data-i="s4"></h3><small data-i="bpF"></small></div></div>
 <input id="pn" data-ph="name"><select id="pc"></select><br><button class="btn" style="width:100%;margin-top:.8rem" data-i="cont" onclick="fin()"></button></div></div>
 <div id="app" hidden>
 <div class="bar"><button class="ib" id="menu" onclick="drw(1)"></button><button class="ib desktop-side-toggle" id="sideToggle" onclick="toggleDesktopSide()" aria-label="Toggle sidebar"></button><b class="logo">XAMİY</b><span class="sp"></span><div class="cs"><button class="ib lg" onclick="tl()" aria-label="Language"></button><button class="ib" id="bacc" onclick="nav('acc')"></button><button class="ib" id="bth" onclick="tth()"></button><button class="ib" id="bset" onclick="nav('set')"></button></div></div>
@@ -68,7 +113,7 @@
     <h1>XAMİY — إدارة المال والأعمال بذكاء</h1>
     <p>منصة عربية وإنجليزية متكاملة للأفراد والمتاجر والشركات لإدارة الميزانيات والمعاملات والأهداف والمخزون والباركود ونقطة البيع (POS) والفواتير والموظفين والرواتب والتقارير. يرجى تفعيل JavaScript لتشغيل التطبيق.</p>
     <p lang="en" dir="ltr">XAMİY is a bilingual Arabic/English personal and business finance platform with budgets, transactions, goals, barcode inventory, POS, invoices, payroll, reports, and backup/restore. Please enable JavaScript to use the app.</p>
-    <nav aria-label="الأقسام"><a href="/personal/">شخصي</a> · <a href="/business/">تجاري</a> · <a href="/advanced/">متقدم</a></nav>
+    <nav aria-label="الأقسام"><a href="/personal/">شخصي</a> · <a href="/business-pro/">متقدم — نظام الشركات العالمي</a></nav>
   </main>
 </noscript>
 <script src="assets/js/tips-data.js" defer></script><script src="assets/js/tips.js" defer></script><script src="assets/js/app.js" defer></script><script src="assets/js/inventory-foundation.js" defer></script><script src="assets/js/pos.js" defer></script><script src="assets/js/inventory-pos-workflow.js" defer></script><script src="assets/js/dashboard-v2.js" defer></script><script src="assets/js/dashboard-editor.js" defer></script>
