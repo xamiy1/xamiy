@@ -77,7 +77,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   await until(() => $('[name=code]'), 'step 3');
   submit({ owner: 'Ali', code: 'abcdef', code2: 'abcdef' });
   await until(() => $('.err').textContent, 'weak code');
-  submit({ owner: 'Ali', code: 'Abcd123!x', code2: 'ABCD123!X' });
+  submit({ owner: 'Ali', code: 'Abcd123!x', code2: 'ABCD123!X', agree: true });
   await until(() => $('code.key'), 'welcome');
   const firstKey = $('code.key').textContent;
   assert(/^X[A-Z2-9]{3}(-[A-Z2-9]{4}){3}$/.test(firstKey));

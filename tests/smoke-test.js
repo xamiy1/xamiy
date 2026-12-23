@@ -158,7 +158,10 @@ const assert = (cond, msg) => {
     assert($('#app').hidden, 'app should start hidden');
     assert($('#secs').children.length >= 3, 'feature cards rendered');
     assert(document.querySelectorAll('#land .fc').length === 5, 'all five landing cards kept (hero + 3 sections + Business Pro)');
-    assert($('.hero-copy h1'), 'hero headline present');
+    assert($('.hcard'), 'hero card present');
+    assert(!$('#how'), 'how-to-start steps section removed from landing');
+    assert($('#more #faq a[href="/faq/"]'), 'landing links to the complete FAQ page');
+    assert($('#more .footnav a[href="/privacy/"]'), 'landing links to the privacy policy');
     assert($('.hfin'), 'hero card finance strip present');
     assert(document.querySelectorAll('.ctags span').length === 12, 'section card tags rendered');
     assert($('#more').querySelectorAll('details').length >= 3, 'FAQ sections rendered');
@@ -177,6 +180,10 @@ const assert = (cond, msg) => {
     assert(!$('#ov').hidden, 'auth overlay open');
     setVal('#em', 'smoke@test.dev');
     setVal('#pw', 'Secret123!');
+    await w.sub();
+    assert($('#plan').hidden, 'signup blocked without privacy agreement');
+    assert($('#agree'), 'privacy agreement checkbox rendered');
+    $('#agree').checked = true;
     await w.sub();
     assert(!$('#plan').hidden, 'plan overlay should open');
     setVal('#pn', 'Smoke Tester');

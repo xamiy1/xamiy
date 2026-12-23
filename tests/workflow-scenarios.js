@@ -196,6 +196,7 @@ try { if (typeof gt !== 'undefined') __d('gt', () => gt); } catch (e) {}
   w.auth('signup');
   setVal('#em', em);
   setVal('#pw', 'Secret123!');
+  const agreeEl = $('#agree'); if (agreeEl) agreeEl.checked = true;
   await w.sub();
   setVal('#pn', 'Workflow Fuzzer');
   setVal('#pc', 'USD');

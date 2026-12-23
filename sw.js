@@ -1,5 +1,5 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v11';
+const VERSION = 'xamiy-v12';
 const CORE = [
   './',
   './index.html',
@@ -16,6 +16,8 @@ const CORE = [
   './assets/js/inventory-pos-workflow.js',
   './assets/js/dashboard-v2.js',
   './business-pro/',
+  './privacy/',
+  './faq/',
   './assets/css/business-pro.css',
   './assets/js/business-pro-catalog.js',
   './assets/js/business-pro-core.js',

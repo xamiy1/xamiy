@@ -337,7 +337,8 @@ function register() {
     field(T('رمز الأمان', 'Security code'), 'code', 'type="password" required dir="ltr" autocomplete="new-password"') +
     `<div class="wide bp-pwpanel"><div class="bp-pwbar"><i id="bp-pwfill"></i></div><div class="bp-pwlab"><span>${T('متطلبات رمز الأمان', 'Security code requirements')}</span><b id="bp-pwlab">${T('ضعيف', 'Weak')}</b></div><ul class="bp-pwreq" id="bp-pwreq">${bpPwRules('').map((r) => `<li><span class="pwck-bp">${I('check', 11)}</span>${r[0]}</li>`).join('')}</ul></div>` +
     field(T('أعد كتابة رمز الأمان', 'Repeat the security code'), 'code2', 'type="password" required dir="ltr" autocomplete="new-password"') +
-    `<p class="muted wide">${T('احفظه جيداً: هو إثبات ملكيتك، ولا يمكن استرجاعه.', 'Keep it safe: it proves ownership and cannot be recovered.')}</p>`];
+    `<p class="muted wide">${T('احفظه جيداً: هو إثبات ملكيتك، ولا يمكن استرجاعه.', 'Keep it safe: it proves ownership and cannot be recovered.')}</p>` +
+    `<label class="bp-agree wide"><input type="checkbox" name="agree"><span>${T('أوافق على', 'I agree to')} <a href="/privacy/" target="_blank" rel="noopener">${T('سياسة الخصوصية وشروط الاستخدام', 'the Privacy Policy and Terms of Use')}</a></span></label>`];
   return publicHeader(btn(T('إلغاء', 'Cancel'), 'go', 'home', 'ghost')) + `<main class="wrap narrow">
     <ol class="steps">${steps.map((s, i) => `<li class="${i + 1 <= step ? 'on' : ''}"><b>${i + 1}</b>${s}</li>`).join('')}</ol>
     <form class="panel" data-f="register"><h2>${steps[step - 1]}</h2><div class="grid">${groups[step - 1]}</div><p class="err" role="alert"></p>
@@ -822,9 +823,10 @@ const forms = {
     const step = view.step || 1;
     if (step === 2 && DB.companies.some((c) => c.email.toLowerCase() === draft.email.toLowerCase())) return fail(form, T('يوجد حساب بهذا البريد', 'An account with this email already exists'));
     if (step < 3) return go('register', { step: step + 1 });
+    if (draft.agree !== 'on') return fail(form, T('يجب الموافقة على سياسة الخصوصية أولاً لإنشاء الشركة', 'Please agree to the Privacy Policy first to create the company'));
     if (!C.validCode(draft.code)) return fail(form, T('رمز الأمان: 9 أحرف على الأقل، مع حرف كبير وحرف صغير ورمز', 'Security code: at least 9 characters with an uppercase, a lowercase and a symbol'));
     if (draft.code.toUpperCase() !== String(draft.code2).toUpperCase()) return fail(form, T('الرمزان غير متطابقين', 'The codes do not match'));
-    const { code, code2, ...profile } = draft;
+    const { code, code2, agree, ...profile } = draft;
     const c = Object.assign(profile, { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, created: today() });
     c.codeHash = await C.derive(code.toUpperCase(), c.salt);
     const { key } = await addEmployee(c, T('الموظف الأول', 'First employee'), '', code.toUpperCase());
