@@ -157,6 +157,10 @@ const assert = (cond, msg) => {
     assert($('#land') && !$('#land').hidden, 'landing hidden');
     assert($('#app').hidden, 'app should start hidden');
     assert($('#secs').children.length >= 3, 'feature cards rendered');
+    assert(document.querySelectorAll('#land .fc').length === 5, 'all five landing cards kept (hero + 3 sections + Business Pro)');
+    assert($('.hero-copy h1'), 'hero headline present');
+    assert($('.hfin'), 'hero card finance strip present');
+    assert(document.querySelectorAll('.ctags span').length === 12, 'section card tags rendered');
     assert($('#more').querySelectorAll('details').length >= 3, 'FAQ sections rendered');
     assert(T.D && T.D.ar && T.D.en, 'translation dictionaries present');
     assert(w.jid && w.jq, 'onclick id helpers present');
