@@ -39,6 +39,7 @@ w.BPOffice = (ui) => {
   };
   return office;
 };
+w.localStorage.setItem('xamiy', JSON.stringify({ users: { 'a@b.co': { pw: 'x', name: 'Ali', plan: 'free', cur: 'USD', secs: ['personal', 'businesspro'], setup: 1, sec: 'personal' } }, sess: 'a@b.co', d: {}, p: { lang: 'ar', theme: 'dark', color: '#6c8cff', font: 'Cairo', bg: 'aurora', mo: 'slide', speed: 1, hover: 1, sound: 1 } }));
 w.eval(read('assets/js/business-pro.js'));
 
 const $ = (s) => d.querySelector(s);
@@ -88,6 +89,30 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
 
   click('go', 'dash');
   assert($('.side') && $('[data-id="builder"]') && $('.widgets .widget'));
+
+  // multiple companies/stores under the same main account, with switcher
+  const firstId = comp().id;
+  const sessCo = () => JSON.parse(w.sessionStorage.getItem('xamiy-business-pro-session')).company;
+  assert(comp().ownerEmail === 'a@b.co', 'company linked to main account');
+  assert(comp().kind === 'company', 'company kind stored');
+  click('coswitch');
+  await until(() => $('[data-a="coreg"]'), 'company switcher');
+  click('coreg');
+  submit({ name: 'متجر ثانٍ', industry: 'retail', address: 'أزمير', size: '2', kind: 'store' });
+  await until(() => $('[name=phone]'), 'store step 2');
+  submit({ phone: '+90 556', email: 'a@b.co', about: 'متجر' });
+  await until(() => $('[name=code]'), 'store step 3');
+  submit({ owner: 'Ali', code: 'Abcd123!x', code2: 'Abcd123!x', agree: true });
+  await until(() => $('code.key'), 'store welcome');
+  assert(db().companies.length === 2, 'two businesses under one account');
+  assert(db().companies[1].kind === 'store' && db().companies[1].ownerEmail === 'a@b.co', 'store linked to same account');
+  click('go', 'dash');
+  assert(sessCo() === db().companies[1].id, 'session on second business');
+  click('coswitch');
+  await until(() => $('[data-a="coset"]'), 'switcher list');
+  click('coset', firstId);
+  await until(() => sessCo() === firstId, 'back on first company');
+  ok('multiple companies/stores, company switcher, main-account linking');
   // every business type builds three consistent, linked templates
   const tpl = w.BPTemplates; let seq = 0;
   assert(tpl.types.length >= 50);

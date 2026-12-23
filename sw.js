@@ -1,5 +1,5 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v15';
+const VERSION = 'xamiy-v16';
 const CORE = [
   './',
   './index.html',

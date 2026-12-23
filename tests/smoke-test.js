@@ -133,7 +133,7 @@ const assert = (cond, msg) => {
   const bridge = document.createElement('script');
   bridge.textContent =
     'window.__T={get D(){return D},get S(){return S},get SEC(){return SEC},Dt,ym,localDateISO,tl,tth,' +
-    'get cur(){return cur},get settingsPage(){return settingsPage},set settingsPage(v){settingsPage=v}};';
+    'get cur(){return cur},get settingsPage(){return settingsPage},set settingsPage(v){settingsPage=v},get U(){return U},mySecs,sec,secData,bizList,links,save};';
   document.body.appendChild(bridge);
 
   const w = window;
@@ -188,10 +188,52 @@ const assert = (cond, msg) => {
     assert(!$('#plan').hidden, 'plan overlay should open');
     setVal('#pn', 'Smoke Tester');
     setVal('#pc', 'USD');
+    assert($('#sc-businesspro'), 'fourth section choice rendered');
+    $('#sc-business').click();
     w.fin();
+    assert(T.U().secs.join(',') === 'personal,business', 'chosen sections stored: ' + T.U().secs);
+    assert(T.U().setup === 1, 'setup flag stored');
     assert(!$('#app').hidden, 'app should be open');
     assert($('#land').hidden, 'landing hidden after login');
     assert($('#side').children.length > 3, 'sidebar rendered');
+  });
+
+  await step('disabled section is refused', async () => {
+    w.setSec('advanced');
+    assert(T.sec() === 'personal', 'advanced not enabled, still on ' + T.sec());
+  });
+
+  await step('link editor copies transactions between sections (deduped)', async () => {
+    w.nav('link');
+    assert($('#lkKind'), 'link editor rendered');
+    setVal('#lkFrom', 'personal'); setVal('#lkTo', 'business'); setVal('#lkKind', 'copyTx'); setVal('#lkMode', 'manual');
+    w.linkAdd();
+    const rule = T.links()[T.links().length - 1];
+    assert(rule && rule.kind === 'copyTx', 'rule stored');
+    T.secData('personal').tx.push({ id: 424242, t: 'i', a: 77, c: 'salary', n: 'link-src', d: '1/1/2026', m: '2026-01' });
+    T.save();
+    const kb = T.secData('business'), before = kb.tx.length;
+    w.linkRunBtn(rule.id);
+    assert(kb.tx.length === before + 1 && kb.tx.some((x) => x.lk === rule.id + ':424242'), 'transaction copied once with marker');
+    w.linkRunBtn(rule.id);
+    assert(kb.tx.length === before + 1, 'second run deduped');
+    w.nav('dash');
+  });
+
+  await step('multiple businesses/stores with separate data', async () => {
+    w.nav('cust');
+    assert($('#bzName'), 'customize page rendered');
+    setVal('#bzName', 'Store X'); setVal('#bzKind', 'store');
+    w.bizAdd();
+    const biz = T.U().bizs[T.U().bizs.length - 1];
+    assert(biz && biz.kind === 'store', 'store registered');
+    w.setSec('business');
+    w.bizSet(biz.id);
+    assert(T.Dt().tx.length === 0, 'new store starts empty');
+    w.bizSet('main');
+    assert(T.Dt().tx.some((x) => x.n === 'link-src'), 'main business data preserved');
+    w.setSec('personal');
+    w.nav('dash');
   });
 
   await step('collect section keys', () => {

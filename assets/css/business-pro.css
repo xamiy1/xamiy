@@ -564,3 +564,6 @@ html.noscroll .side,html.noscroll .bar{visibility:hidden}
 .bp-agree{display:flex;gap:.55rem;align-items:flex-start;font-size:.88rem;color:var(--mu);line-height:1.7;cursor:pointer}
 .bp-agree input{width:20px;height:20px;flex:none;margin:.15rem 0 0;accent-color:var(--a);cursor:pointer}
 .bp-agree a{color:var(--a);font-weight:700}
+
+/* unified account gate */
+.panel.gate{margin:1.2rem auto;max-width:760px}
