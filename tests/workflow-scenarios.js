@@ -195,14 +195,14 @@ try { if (typeof gt !== 'undefined') __d('gt', () => gt); } catch (e) {}
   const em = `wfuzz-${Date.now()}@test.dev`;
   w.auth('signup');
   setVal('#em', em);
-  setVal('#pw', 'secret123');
+  setVal('#pw', 'Secret123!');
   await w.sub();
   setVal('#pn', 'Workflow Fuzzer');
   setVal('#pc', 'USD');
   try { H.pl = 'pro'; } catch (e) { /* readonly or missing */ }
   w.fin();
 
-  const creds = { em, pw: 'secret123' };
+  const creds = { em, pw: 'Secret123!' };
   return { w, H, $, setVal, tryVal, pageErrors, creds, document };
 }
 

@@ -172,7 +172,7 @@ const assert = (cond, msg) => {
     w.auth('signup');
     assert(!$('#ov').hidden, 'auth overlay open');
     setVal('#em', 'smoke@test.dev');
-    setVal('#pw', 'secret123');
+    setVal('#pw', 'Secret123!');
     await w.sub();
     assert(!$('#plan').hidden, 'plan overlay should open');
     setVal('#pn', 'Smoke Tester');

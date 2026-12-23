@@ -539,3 +539,27 @@ body.pos-quick-open,body.inventory-scan-open{overflow:hidden}
 .xtip.out p{opacity:0}
 .xtip small{display:block;margin-top:.3rem;font-size:.68rem;opacity:.6}
 @media(prefers-reduced-motion:reduce){.xtip p{transition:none}}
+
+/* ---------- password field, strength meter, requirements, lockout ---------- */
+.pwwrap{position:relative}
+.pwwrap input{padding-inline-end:2.9rem}
+.pweye{position:absolute;top:50%;inset-inline-end:.4rem;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border-radius:10px;color:var(--mu);background:transparent;border:0;cursor:pointer}
+.pweye:hover{color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent)}
+.pwpanel{margin-top:.4rem}
+.pwbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--b) 60%,transparent);overflow:hidden}
+.pwbar i{display:block;height:100%;width:6%;border-radius:99px;background:#ef4444;transition:width .35s ease,background .35s ease}
+.pwlab{display:flex;justify-content:space-between;gap:.5rem;font-size:.75rem;color:var(--mu);margin-top:.3rem}
+.pwlab #pwlabtxt{font-weight:700}
+.pwreq{list-style:none;margin:.45rem 0 .15rem;padding:0;display:grid;gap:.3rem}
+.pwreq li{display:flex;align-items:center;gap:.55rem;font-size:.83rem;color:#8a93a7;transition:color .25s}
+.pwck{flex:none;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--mu) 25%,transparent);color:transparent;transition:background .25s,color .25s,box-shadow .25s}
+.pwck svg{opacity:0;transform:scale(.4);transition:opacity .25s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+.pwreq li.ok{color:#22c55e;font-weight:600}
+.pwreq li.ok .pwck{background:linear-gradient(135deg,#2ee06f,#16a34a);color:#fff;box-shadow:0 2px 10px #22c55e70}
+.pwreq li.ok .pwck svg{opacity:1;transform:scale(1)}
+.lockmsg{background:#ef44441a;border:1px solid #ef444466;color:#f87171;border-radius:12px;padding:.55rem .8rem;font-size:.85rem;margin:.55rem 0}
+.lockmsg.info{background:color-mix(in srgb,var(--a) 12%,transparent);border-color:color-mix(in srgb,var(--a) 45%,transparent);color:var(--tx)}
+.codemail{margin:.7rem 0;border:1px dashed color-mix(in srgb,var(--a) 55%,transparent);background:color-mix(in srgb,var(--a) 8%,transparent);border-radius:14px;padding:.8rem;text-align:center}
+.codemail .cmhead{display:flex;align-items:center;justify-content:center;gap:.4rem;font-size:.8rem;color:var(--a);font-weight:700}
+.codemail b{display:block;font-size:1.7rem;letter-spacing:.35em;margin:.35rem 0;color:var(--tx)}
+.codemail small{display:block;color:var(--mu);font-size:.75rem;line-height:1.5}

@@ -32,7 +32,7 @@ function newAccessKey() {
   return raw.match(/.{4}/g).join('-');
 }
 const normKey = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
-const validCode = (s) => /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{6}$/.test(s);
+const validCode = (s) => typeof s === 'string' && s.length >= 9 && /[A-Z]/.test(s) && /[a-z]/.test(s) && /[^A-Za-z0-9]/.test(s) && !/\s/.test(s);
 async function setEmployeeKey(company, emp, code) {
   const key = newAccessKey();
   emp.keyHash = await derive(normKey(key), company.salt);

@@ -98,7 +98,7 @@ try { if (typeof t !== 'undefined') Object.defineProperty(window.__H, 't', { get
   // signup (same flow as smoke test)
   w.auth('signup');
   $('#em').value = 'toast-' + Date.now() + '@test.dev';
-  $('#pw').value = 'secret123';
+  $('#pw').value = 'Secret123!';
   await w.sub();
   $('#pn').value = 'Toast Tester';
   $('#pc').value = 'USD';
