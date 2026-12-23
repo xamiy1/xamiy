@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
-const { webcrypto } = require('crypto');
+const { webcrypto, createHash } = require('crypto');
 const { JSDOM } = require('jsdom');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -39,7 +39,7 @@ w.BPOffice = (ui) => {
   };
   return office;
 };
-w.localStorage.setItem('xamiy', JSON.stringify({ users: { 'a@b.co': { pw: 'x', name: 'Ali', plan: 'free', cur: 'USD', secs: ['personal', 'businesspro'], setup: 1, sec: 'personal' } }, sess: 'a@b.co', d: {}, p: { lang: 'ar', theme: 'dark', color: '#6c8cff', font: 'Cairo', bg: 'aurora', mo: 'slide', speed: 1, hover: 1, sound: 1 } }));
+w.localStorage.setItem('xamiy', JSON.stringify({ users: { 'a@b.co': { pw: createHash('sha256').update('Secret123!').digest('hex'), name: 'Ali', plan: 'free', cur: 'USD', secs: ['personal', 'businesspro'], setup: 1, sec: 'personal' } }, sess: 'a@b.co', d: {}, p: { lang: 'ar', theme: 'dark', color: '#6c8cff', font: 'Cairo', bg: 'aurora', mo: 'slide', speed: 1, hover: 1, sound: 1 } }));
 w.eval(read('assets/js/business-pro.js'));
 
 const $ = (s) => d.querySelector(s);
@@ -113,6 +113,24 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   click('coset', firstId);
   await until(() => sessCo() === firstId, 'back on first company');
   ok('multiple companies/stores, company switcher, main-account linking');
+  click('coswitch');
+  await until(() => $('[data-a="coquick"]'), 'quick create entry');
+  click('coquick');
+  await until(() => $('[name=pass]'), 'quick form');
+  submit({ name: 'شركة سريعة', kind: 'company', industry: 'retail', pass: 'WrongPass1!' });
+  await until(() => $('.err').textContent, 'wrong account password rejected');
+  submit({ name: 'شركة سريعة', kind: 'company', industry: 'retail', pass: 'Secret123!' });
+  await until(() => $('code.key'), 'quick welcome');
+  assert(db().companies.length === 3, 'quick-created third business');
+  const qc = db().companies[2];
+  assert(qc.ownerEmail === 'a@b.co' && qc.email === 'a@b.co' && qc.kind === 'company', 'quick business linked to main account');
+  click('go', 'dash');
+  assert(sessCo() === qc.id, 'session on quick-created company');
+  click('coswitch');
+  await until(() => $('[data-a="coset"]'), 'switcher after quick');
+  click('coset', firstId);
+  await until(() => sessCo() === firstId, 'back to first company after quick');
+  ok('quick create from main account (password-derived owner code)');
   // every business type builds three consistent, linked templates
   const tpl = w.BPTemplates; let seq = 0;
   assert(tpl.types.length >= 50);

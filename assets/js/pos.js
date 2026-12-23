@@ -60,7 +60,7 @@
   const sale={id,number,createdAt,customer,lines,subtotal,discountPercent:c.discount,discountAmount,taxPercent:c.tax,taxAmount,total:c.total,paymentMethod:method,amountReceived:roundMoney(received),change:roundMoney(Math.max(0,received-c.total))};
   x.posSales.push(sale);x.nextPosSaleNo=number+1;x.posCart=[];
   x.tx=x.tx||[];x.tx.push({id:Date.now()+1,t:'i',c:'sales',a:sale.total,n:'POS #'+number+(customer?' · '+customer:''),d:new Date().toLocaleDateString(S.p.lang),m:ym(new Date()),extraNote:'POS sale'});
-  window.posCheckoutBusy=false;save();toast(tr('posDone'));if(window.posQuickMode&&window.closeQuickSale)closeQuickSale();else nav('pos');
+  window.posCheckoutBusy=false;save();try{runAutoLinks()}catch(e){}toast(tr('posDone'));if(window.posQuickMode&&window.closeQuickSale)closeQuickSale();else nav('pos');
  };
  window.posPrintReceipt=id=>{
   const s=d().posSales.find(q=>String(q.id)===String(id));if(!s)return;
