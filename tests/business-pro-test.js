@@ -14,13 +14,31 @@ w.addEventListener('error', (e) => errors.push(e.message));
 Object.defineProperty(w, 'crypto', { value: webcrypto });
 w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
 w.scrollTo = () => {};
+// jsdom has no canvas or speech: a recording stand-in runs the real drawing code and catches its errors.
+const gradient = { addColorStop: () => {} };
+const context = new Proxy({}, { get: (o, k) => (k in o ? o[k] : /Gradient$/.test(String(k)) ? () => gradient : () => {}), set: (o, k, v) => ((o[k] = v), true) });
+w.HTMLCanvasElement.prototype.getContext = () => context;
+const spoken = [];
+w.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+w.speechSynthesis = { speak: (u) => spoken.push(u), cancel: () => {}, getVoices: () => [{ lang: 'en-GB' }] };
 w.eval(read('assets/js/business-pro-catalog.js'));
 w.eval(read('assets/js/business-pro-core.js'));
 w.eval(read('assets/js/business-pro-templates.js'));
 w.eval(read('assets/js/business-pro-editor.js'));
 w.eval(read('assets/js/business-pro-stats.js'));
 w.eval(read('assets/js/business-pro-contact.js'));
+w.eval(read('assets/js/business-pro-scene.js'));
 w.eval(read('assets/js/business-pro-office.js'));
+const create = w.BPOffice;
+w.BPOffice = (ui) => {
+  const office = create(ui);
+  w.BPTestSeats = (ids) => {
+    ids.forEach((id) => office.place(id, 0, 0));
+    const seats = [...office.layout().seats.values()];
+    assert(seats.every((a, i) => seats.every((b, j) => i === j || Math.abs(a.x - b.x) >= 1.8 || Math.abs(a.z - b.z) >= 1.3)), 'desks overlap');
+  };
+  return office;
+};
 w.eval(read('assets/js/business-pro.js'));
 
 const $ = (s) => d.querySelector(s);
@@ -257,33 +275,87 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   noEmoji();
   ok('statistics, profit, money sources, night shifts');
 
-  // XCompany 2D: exterior, desks, camera close-up, shift and character
+  // XCompany 2D: angles, close-up with greeting, computer screen, offices, moving desks, brand, building
   click('go', 'office');
   const active = () => comp().employees.filter((e) => e.active);
-  assert.strictEqual(d.querySelectorAll('#office .desk').length, active().length);
-  const wide = $('#office').getAttribute('viewBox');
-  $(`#office .desk[data-id="${manager.id}"]`).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  assert($('.closeup h2') && $('.closeup .job') && $('#shift-left').textContent && $('.closeup [data-a="msgNew"]'));
-  await until(() => $('#office').getAttribute('viewBox') !== wide && $('#office').getAttribute('viewBox').endsWith('304 266'), 'camera reaches the desk');
+  const person = () => comp().employees.find((e) => e.id === manager.id);
+  const stage = () => $('#office-frame');
+  assert(stage() && d.querySelectorAll('.roster .hud-chip').length === active().length);
+  assert.strictEqual(d.querySelectorAll('.angles .hud-chip').length, 6);
+  for (let i = 0; i < 6; i++) { click('officeAngle', String(i)); assert.strictEqual(stage().dataset.cam, String(i + 1)); await sleep(70); }
+  click('officeAngle', '0'); await sleep(1600);
+  const canvas = () => $('#office-canvas');
+  const pointer = (type, x, y) => canvas().dispatchEvent(new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+  // find a figure or desk by tapping across the picture
+  let spot = null;
+  for (let y = 120; y < 520 && !spot; y += 14) for (let x = 80; x < 900 && !spot; x += 14) { pointer('click', x, y); if ($('.closeup')) spot = { x, y }; }
+  assert(spot, 'tapping the scene reaches an employee');
+  click('officeFocus', ''); click('officeFocus', manager.id);
+  assert(stage().dataset.mode === 'focus' && $('#office-frame .closeup h2') && $('#office-frame .closeup .job') && $('#shift-left').textContent && $('#office-frame .closeup [data-a="msgNew"]'), 'card is inside the video frame');
+  assert($('.greet b').textContent.includes('Ali') && spoken.at(-1).text.includes(person().name), 'spoken greeting');
+  assert.strictEqual(spoken.at(-1).lang, 'en-GB');
+  click('officeScreen', manager.id);
+  assert($('#office-frame .pc') && $('.pcco').textContent === comp().name && /not a live feed|وليس بثاً/.test($('.pcnote').textContent));
+  click('officeScreen', ''); assert(!$('.pc') && $('.closeup'));
   click('officeShift', manager.id); submit({ start: '00:00', end: '23:59', company: false });
-  await until(() => comp().employees.find((e) => e.id === manager.id).shift?.end === '23:59', 'shift saved');
+  await until(() => person().shift?.end === '23:59', 'shift saved');
   click('officeLook', manager.id); submit({ hair: 'hijab', glasses: true });
-  await until(() => comp().employees.find((e) => e.id === manager.id).look?.hair === 'hijab', 'character saved');
+  await until(() => person().look?.hair === 'hijab', 'character saved');
+  // a second office, and moving people and desks
+  click('officeFocus', '');
+  click('officeAdd'); submit({ name: 'Design room' });
+  await until(() => comp().offices.length === 2 && d.querySelectorAll('.offices [data-a="officeRoom"]').length === 2, 'office added');
+  const [first, second] = comp().offices;
+  click('officeRoom', first.id); click('officeFocus', manager.id);
+  const select = $('.closeup select[data-move]'); select.value = second.id; select.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.strictEqual(person().seat.o, second.id);
+  assert.strictEqual(d.querySelectorAll('.roster .hud-chip').length, 1);
+  click('officeArrange'); await sleep(1600);
+  let moved = false;
+  for (let y = 100; y < 520 && !moved; y += 16) for (let x = 100; x < 880 && !moved; x += 16) {
+    pointer('pointerdown', x, y); pointer('pointermove', x + 90, y + 30); pointer('pointerup', x + 90, y + 30);
+    moved = Number.isFinite(person().seat.x) && Math.abs(person().seat.x) + Math.abs(person().seat.z) > 0.5;
+  }
+  assert(moved, 'a desk can be dragged to a new place');
+  const before2 = person().seat.x;
+  click('officeFocus', manager.id);
+  stage().dispatchEvent(new w.KeyboardEvent('keydown', { key: before2 > 0 ? 'ArrowLeft' : 'ArrowRight', bubbles: true }));
+  assert.notStrictEqual(person().seat.x, before2, 'arrow keys move the desk');
+  click('officeArrange');
+  click('officeEdit', second.id); submit({ remove: true });
+  await until(() => comp().offices.length === 1, 'office removed');
+  assert(!person().seat && d.querySelectorAll('.roster .hud-chip').length === active().length);
+  // two desks can never be placed on top of each other
+  click('officeAngle', '0');
+  w.BPTestSeats(active().map((e) => e.id));
+  // full screen: falls back where the browser has no element full screen, and survives a data change
+  const frameNode = stage();
+  click('officeFull'); assert(frameNode.classList.contains('faux-full'));
+  w.dispatchEvent(new w.StorageEvent('storage', { key: 'xamiy-business-pro-v1' }));
+  assert(stage() === frameNode && frameNode.classList.contains('faux-full'), 'the frame is kept in full screen');
+  click('officeFull'); assert(!frameNode.classList.contains('faux-full'));
+  click('officeBrand'); submit({ ar: 'أزياء', en: 'Modern <b>Fashion</b>', fontAr: 'Lalezar', fontEn: 'Bebas Neue' });
+  await until(() => comp().brand?.en === 'Modern <b>Fashion</b>', 'brand saved');
+  click('officeFocus', manager.id); click('officeScreen', manager.id);
+  assert($('.pcco').textContent === 'Modern <b>Fashion</b>' && !$('.pcco b') && $('.pcco').style.fontFamily.includes('Bebas'));
+  click('officeScreen', ''); click('officeVoice');
   noEmoji();
-  click('officeTab', 'out'); click('officeStyle', 'factory'); click('officeColor', '#22c55e');
-  assert($('.street') && comp().exterior.style === 'factory' && comp().exterior.color === '#22c55e');
-  for (const id of ['tower', 'modern', 'classic', 'shop', 'campus']) { click('officeStyle', id); assert($('.street text')); }
-  // a tampered colour (e.g. from an edited backup) never reaches the page as markup
-  const evil = db(); evil.companies[0].exterior.color = '"><image href=x>'; evil.companies[0].employees[0].look = { shirt: '"><image href=y>', hair: 'constructor' };
+  click('officeTab', 'out');
+  assert.strictEqual(d.querySelectorAll('.angles .hud-chip').length, 6);
+  for (const id of ['tower', 'modern', 'classic', 'factory', 'shop', 'campus']) { click('officeStyle', id); for (let i = 0; i < 6; i++) { click('officeAngle', String(i)); await sleep(60); } }
+  click('officeColor', '#22c55e');
+  assert(comp().exterior.style === 'campus' && comp().exterior.color === '#22c55e');
+  // tampered values (e.g. from an edited backup) never reach the page as markup
+  const evil = db(); evil.companies[0].exterior.color = '"><image href=x>'; evil.companies[0].employees[0].look = { shirt: '"><image href=y>', hair: 'constructor' }; evil.companies[0].brand.fontAr = '"><image href=z>';
   w.localStorage.setItem('xamiy-business-pro-v1', JSON.stringify(evil));
   w.dispatchEvent(new w.StorageEvent('storage', { key: 'xamiy-business-pro-v1' }));
+  click('officeTab', 'in'); click('officeFocus', manager.id);
   assert(!$('#bp image'));
-  click('officeTab', 'in');
-  assert(!$('#bp image'));
-  ok('office view, cinematic close-up, hours left, building styles');
+  await sleep(200);
+  ok('office: 6 angles, in-frame card, greeting, computer screen, offices, dragging, full screen, brand, buildings');
 
   // XContact: normal and important messages
-  const send = async (text, important) => { click('go', 'office'); if (!$('.closeup')) $(`#office .desk[data-id="${manager.id}"]`).dispatchEvent(new w.MouseEvent('click', { bubbles: true })); click('msgNew', manager.id); submit({ text, important }); await until(() => comp().messages?.some((m) => m.text === text), 'message sent'); };
+  const send = async (text, important) => { click('go', 'office'); if (!$('.closeup')) click('officeFocus', manager.id); click('msgNew', manager.id); submit({ text, important }); await until(() => comp().messages?.some((m) => m.text === text), 'message sent'); };
   await send('راجع <b>المخزون</b>', false);
   await send('اجتماع عاجل <img src=x>', true);
   click('logout'); await loginEmployee(manager.key);

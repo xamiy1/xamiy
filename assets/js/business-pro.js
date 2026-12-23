@@ -72,7 +72,9 @@ const PATHS = {
   box: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
   next: 'M5 5l9 7-9 7zM19 5v14',
   mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
-  camera: 'M3 7h13v10H3zM16 10l5-3v10l-5-3M7 11h.01'
+  camera: 'M3 7h13v10H3zM16 10l5-3v10l-5-3M7 11h.01',
+  volume: 'M4 9h4l5-5v16l-5-5H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
+  mute: 'M4 9h4l5-5v16l-5-5H4zM17 9l5 6M22 9l-5 6'
 };
 const I = (name, size = 20) => `<svg class="i i-${name}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 
@@ -703,6 +705,9 @@ function render() {
   if (session && !inside.includes(view.name)) view = { name: 'dash' };
   if (session && ['builder', 'templates', 'flows', 'staff', 'profile', 'stats', 'office'].includes(view.name) && !isOwner()) view = { name: 'dash' };
   applyUI();
+  if (view.name !== 'office') office.leavePage();
+  // In full screen the video frame must stay in the page, so only its overlay is rebuilt.
+  else if (office.isFull()) { office.sync(); contact.check(); return; }
   const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
   app.innerHTML = screens[view.name]();
   const page = [view.name, view.dept, view.name === 'tool' ? view.tool : ''].join();
@@ -710,6 +715,8 @@ function render() {
   lastPage = page;
   if (view.name === 'builder') editor.mount(app);
   if (view.name === 'office') office.mount(app);
+  // Money tips also accompany account creation.
+  if (view.name === 'register' || view.name === 'welcome') window.XTips?.attach(app.querySelector('main .panel'), LANG);
   contact.check();
   heartbeat();
 }
@@ -782,7 +789,7 @@ function restore(file) {
       const d = JSON.parse(reader.result);
       c = d.app === 'xamiy-business-pro' && d.company;
       const tools = c.depts.flatMap((x) => x.tools);
-      ok = c.id === co().id && c.codeHash === co().codeHash && [...c.depts, ...c.employees, ...tools, ...tools.flatMap((t) => [...t.rows, ...(t.flow || [])]), ...(c.messages || [])].every(safe)
+      ok = c.id === co().id && c.codeHash === co().codeHash && [...c.depts, ...c.employees, ...tools, ...tools.flatMap((t) => [...t.rows, ...(t.flow || [])]), ...(c.messages || []), ...(c.offices || [])].every(safe)
         && tools.every((t) => t.fields.every((f) => /^\w+$/.test(f.k)));
     } catch (e) {}
     if (!ok) return toast(T('الملف لا يخص هذه الشركة أو تالف', 'This file is damaged or belongs to another company'), true);
@@ -879,7 +886,7 @@ const ownerActions = {
 const renameDept = (id) => nameModal(T('اسم القسم', 'Section name'), dept(id).name, (name) => { dept(id).name = name; save(); render(); });
 const editor = window.BPEditor({ T, L, esc, I, btn, ibtn, modal, closeModal, fail, data, field, select, check, confirmBox, nameModal, toast, save, render, go, pageHead, COLORS, uid, C, co, catalogModal, renameDept, isNum, signers, ruleText, typeName: (k) => TYPE_NAMES()[k] || k });
 Object.assign(ownerActions, editor.actions, { renameDept });
-const shared = { T, L, esc, I, btn, ibtn, modal, closeModal, fail, data, field, area, select, check, save, render, pageHead, empty, when, fmt, uid, toast, C, co, me, isOwner, allTools, plain, COLORS };
+const shared = { T, L, esc, I, btn, ibtn, modal, closeModal, fail, data, field, area, select, check, confirmBox, nameModal, save, render, pageHead, empty, when, fmt, uid, toast, C, co, me, isOwner, allTools, plain, COLORS };
 const contact = window.BPContact(shared);
 const office = window.BPOffice(shared);
 const stats = window.BPStats(Object.assign({ messageSummary: () => contact.summary() }, shared));
