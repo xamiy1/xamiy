@@ -1,5 +1,5 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v9';
+const VERSION = 'xamiy-v10';
 const CORE = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const CORE = [
   './assets/js/business-pro-editor.js',
   './assets/js/business-pro-stats.js',
   './assets/js/business-pro-contact.js',
+  './assets/js/business-pro-scene.js',
   './assets/js/business-pro-office.js',
   './assets/js/business-pro.js',
   './icons/icon-192.png',
@@ -32,7 +33,7 @@ const CORE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(VERSION)
-      .then((cache) => Promise.allSettled(CORE.map((url) => cache.add(url))))
+      .then((cache) => Promise.allSettled(CORE.map((url) => cache.add(new Request(url, { cache: 'reload' })))))
       .then(() => self.skipWaiting())
   );
 });
