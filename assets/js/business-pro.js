@@ -35,6 +35,7 @@ const PATHS = {
   flow: 'M4 3h6v6H4zM14 15h6v6h-6zM7 9v5a4 4 0 0 0 4 4h3',
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3.5a4 4 0 0 1 0 7.5M18 14a5 5 0 0 1 4 5v2',
   building: 'M4 21V3h11v18M15 9h5v12M2 21h20M8 7h3M8 11h3M8 15h3',
+  store: 'M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9M9 20v-6h6v6',
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4',
   logout: 'M10 4H4v16h6M15 8l4 4-4 4M19 12H9',
   menu: 'M4 6h16M4 12h16M4 18h16',
@@ -99,6 +100,10 @@ function save() {
   catch (e) { toast(T('تعذر الحفظ: مساحة المتصفح ممتلئة', 'Could not save: browser storage is full'), true); return false; }
 }
 const co = () => DB.companies.find((c) => c.id === session?.company);
+/* ---------- unified XAMİY account (main site) ---------- */
+function mainAccount() { try { const d = JSON.parse(localStorage.getItem('xamiy')); if (d && d.sess && d.users && d.users[d.sess]) return { email: d.sess, user: d.users[d.sess] }; } catch (e) {} return null; }
+function entitledMain(u) { if (!u) return false; if (Array.isArray(u.secs)) return u.secs.includes('businesspro'); return !!(u.setup || u.plan); }
+function ownedCompanies(email) { const em = String(email || '').toLowerCase(); return DB.companies.filter((c) => (c.ownerEmail || '').toLowerCase() === em || (c.email || '').toLowerCase() === em); }
 const me = () => co()?.employees.find((e) => e.id === session?.employee);
 const isOwner = () => session?.role === 'owner';
 const userId = () => (isOwner() ? 'owner' : session.employee);
@@ -283,6 +288,15 @@ const go = (name, extra) => { view = Object.assign({ name }, extra); drawer = fa
 const brand = '<a href="/" class="logo">XAMİY <em>Business Pro</em></a>';
 const publicHeader = (right) => `<header class="top">${brand}<div class="actions">${right}${btn(I('globe', 17) + (LANG === 'ar' ? 'EN' : 'ع'), 'lang', '', 'ghost')}</div></header>`;
 
+function bpQuickBlock() {
+  if (session) return '';
+  const ma = mainAccount();
+  if (!ma) return `<section class="panel gate"><h3>${T('حساب XAMİY أولاً', 'XAMİY account first')}</h3><p>${T('أنشئ حسابك في الموقع الرئيسي مجاناً ثم فعّل قسم Business Pro، وبعدها تدخل هنا مباشرة — ويمكنك امتلاك أكثر من شركة ومتجر تحت الحساب نفسه.', 'Create your free account on the main site, enable the Business Pro section, then come straight here — you can own several companies and stores under one account.')}</p><div class="actions center"><a class="btn primary" href="/?auth=signup">${T('إنشاء حساب XAMİY مجاناً', 'Create a free XAMİY account')}</a></div></section>`;
+  if (!entitledMain(ma.user)) return `<section class="panel gate"><p>${T('حسابك الحالي لا يشمل قسم Business Pro بعد. فعّله من «تخصيص الأقسام» في حسابك ثم عد إلى هنا.', 'Your account does not include the Business Pro section yet. Enable it under “Customize sections” in your account, then come back here.')}</p><div class="actions center"><a class="btn primary" href="/">${T('فتح حسابي في XAMİY', 'Open my XAMİY account')}</a></div></section>`;
+  const owned = ownedCompanies(ma.email);
+  if (!owned.length) return `<section class="doors"><button class="door" data-a="go" data-id="register">${I('building', 28)}<span><b>${T('أنشئ شركتك أو متجرك الأول', 'Create your first company or store')}</b><small>${T('بحساب XAMİY نفسه', 'With your XAMİY account')}</small></span>${I('arrow', 18)}</button></section>`;
+  return `<section class="doors">${owned.map((c) => `<button class="door" data-a="bpQuick" data-id="${c.id}">${I(c.kind === 'store' ? 'store' : 'building', 28)}<span><b>${esc(c.name)}</b><small>${T('دخول بحساب XAMİY — ', 'Enter with your XAMİY account — ')}${c.kind === 'store' ? T('متجر', 'Store') : T('شركة', 'Company')}</small></span>${I('arrow', 18)}</button>`).join('')}<button class="door" data-a="go" data-id="register">${I('plus', 28)}<span><b>${T('شركة أو متجر جديد', 'New company or store')}</b><small>${T('أضف نشاطاً آخر إلى حسابك', 'Add another business to your account')}</small></span>${I('arrow', 18)}</button></section>`;
+}
 function home() {
   const feature = (icon, title, text) => `<article class="feature">${I(icon, 24)}<h3>${title}</h3><p>${text}</p></article>`;
   return publicHeader(`<a class="btn ghost" href="/">${T('الرئيسية', 'Home')}</a>`) + `<main class="wrap">
@@ -291,6 +305,7 @@ function home() {
     <p>${T('ابنِ الأقسام، اربط الأدوات، وحدّد من يوقّع على كل عملية قبل اعتمادها.', 'Build departments, link tools and decide who signs each operation before it counts.')}</p>
     <div class="actions center">${btn(T('إنشاء شركة', 'Create a company') + I('arrow', 18), 'go', 'register', 'light lg')}</div>
     <div class="stats"><div><b>${fmt(CAT.templates.length)}</b><span>${T('قالب أداة', 'tool templates')}</span></div><div><b>${CAT.industries.length - 1}</b><span>${T('مجال عمل', 'industries')}</span></div><div><b>${CAT.variants.length}</b><span>${T('طرق استخدام', 'ways to use')}</span></div></div></section>
+  ${bpQuickBlock()}
   <section class="doors">
     <button class="door" data-a="go" data-id="owner">${I('building', 28)}<span><b>${T('دخول المالك', 'Owner login')}</b><small>${T('بالبريد ورمز الأمان', 'Email and security code')}</small></span>${I('arrow', 18)}</button>
     <button class="door" data-a="go" data-id="employee">${I('key', 28)}<span><b>${T('دخول الموظف', 'Employee login')}</b><small>${T('بمفتاح المرور', 'With your access key')}</small></span>${I('arrow', 18)}</button>
@@ -319,17 +334,21 @@ function authScreen(kind) {
 }
 
 const industryOptions = () => CAT.industries.map((i) => [i.id, L(i)]);
-const companyFields = (c) => field(T('اسم الشركة', 'Company name'), 'name', 'required maxlength="80"', c.name) +
+const companyFields = (c) => select(T('نوع النشاط', 'Business type'), 'kind', [['company', T('شركة', 'Company')], ['store', T('متجر', 'Store')]], c.kind || 'company') + field(T('اسم الشركة', 'Company name'), 'name', 'required maxlength="80"', c.name) +
   select(T('مجال العمل', 'Industry'), 'industry', industryOptions(), c.industry) +
   field(T('العنوان', 'Address'), 'address', 'required maxlength="160"', c.address) +
   field(T('عدد الموظفين', 'Number of employees'), 'size', 'type="number" min="1" max="1000000" required', c.size);
 const contactFields = (c) => field(T('هاتف التواصل', 'Contact phone'), 'phone', 'type="tel" required maxlength="30" dir="ltr"', c.phone) +
-  field(T('البريد الإلكتروني', 'Email'), 'email', 'type="email" required maxlength="120" dir="ltr"', c.email) +
+  field(T('البريد الإلكتروني', 'Email'), 'email', 'type="email" required maxlength="120" dir="ltr"', mainAccount()?.email || c.email) +
   field(T('الموقع أو حساب التواصل (اختياري)', 'Website or social account (optional)'), 'web', 'maxlength="160" dir="ltr"', c.web) +
   area(T('لمحة بسيطة عن الشركة', 'Short description'), 'about', c.about, 'maxlength="600" required');
 
 let draft = {};
 function register() {
+  const ma = mainAccount();
+  const gatePanel = (title, text, href, cta) => publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('user', 30)}</span><h2>${title}</h2><p>${text}</p><div class="actions center"><a class="btn primary" href="${href}">${cta}</a><a class="btn ghost" href="/">${T('الموقع الرئيسي', 'Main site')}</a></div></section></main>`;
+  if (!ma) return gatePanel(T('أنشئ حساب XAMİY أولاً', 'Create a XAMİY account first'), T('يجب إنشاء حساب في الموقع الرئيسي وتفعيل قسم Business Pro قبل إنشاء شركة أو متجر، ليبقى كل شيء تحت حساب واحد ويمكنك امتلاك أكثر من نشاط.', 'Create an account on the main site and enable the Business Pro section before creating a company or store, so everything stays under one account and you can own several businesses.'), '/?auth=signup', T('إنشاء حسابي المجاني', 'Create my free account'));
+  if (!entitledMain(ma.user)) return gatePanel(T('فعّل Business Pro في حسابك', 'Enable Business Pro in your account'), T('حسابك الحالي لا يشمل قسم Business Pro بعد. فعّله من «تخصيص الأقسام» في حسابك ثم عد هنا لإنشاء شركتك أو متجرك.', 'Your account does not include the Business Pro section yet. Enable it under “Customize sections” in your account, then come back to create your company or store.'), '/', T('فتح حسابي وتفعيل Business Pro', 'Open my account and enable Business Pro'));
   const step = view.step || 1;
   const steps = [T('الشركة', 'Company'), T('التواصل', 'Contact'), T('المالك والأمان', 'Owner & security')];
   const groups = [companyFields(draft), contactFields(draft),
@@ -374,7 +393,7 @@ function shell(body) {
       <div class="cocard" title="${esc(c.name)}"><span class="avatar">${esc([...c.name][0] || 'X')}</span><div><b>${esc(c.name)}</b><small>${esc(L(CAT.industries.find((i) => i.id === c.industry) || { ar: c.industry }))}</small></div></div>
       <nav>${main.map(item).join('')}
         ${manage.length ? `<div class="sep">${T('إدارة النظام', 'Manage')}</div>${manage.map(item).join('')}` : ''}
-        <div class="sep">${T('الأقسام', 'Departments')}</div>
+        ${isOwner() ? `<button class="nav" data-a="coswitch">${I('building')}<span>${T('تبديل الشركة / إضافة نشاط', 'Switch company / add business')}</span></button>` : ''}<div class="sep">${T('الأقسام', 'Departments')}</div>
         ${myDepts().map((d) => `<button class="nav ${view.dept === d.id ? 'on' : ''}" data-a="dept" data-id="${d.id}" title="${esc(d.name)}">${I('folder')}<span>${esc(d.name)}</span></button>`).join('') || `<p class="muted small">${T('لا توجد أقسام بعد', 'No departments yet')}</p>`}
       </nav>
       <div class="sidefoot">${item(['settings', 'gear', T('المظهر والإعدادات', 'Appearance')])}<button class="nav" data-a="logout" title="${T('تسجيل الخروج', 'Log out')}">${I('out')}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div>
@@ -821,13 +840,15 @@ const forms = {
   async register(form) {
     Object.assign(draft, data(form));
     const step = view.step || 1;
-    if (step === 2 && DB.companies.some((c) => c.email.toLowerCase() === draft.email.toLowerCase())) return fail(form, T('يوجد حساب بهذا البريد', 'An account with this email already exists'));
+    const ma = mainAccount();
+    if (step === 2 && ma) draft.email = ma.email;
+    if (step === 2 && DB.companies.some((c) => c.email.toLowerCase() === draft.email.toLowerCase() && (c.ownerEmail || '').toLowerCase() !== (ma ? ma.email.toLowerCase() : ''))) return fail(form, T('يوجد حساب بهذا البريد', 'An account with this email already exists'));
     if (step < 3) return go('register', { step: step + 1 });
     if (draft.agree !== 'on') return fail(form, T('يجب الموافقة على سياسة الخصوصية أولاً لإنشاء الشركة', 'Please agree to the Privacy Policy first to create the company'));
     if (!C.validCode(draft.code)) return fail(form, T('رمز الأمان: 9 أحرف على الأقل، مع حرف كبير وحرف صغير ورمز', 'Security code: at least 9 characters with an uppercase, a lowercase and a symbol'));
     if (draft.code.toUpperCase() !== String(draft.code2).toUpperCase()) return fail(form, T('الرمزان غير متطابقين', 'The codes do not match'));
     const { code, code2, agree, ...profile } = draft;
-    const c = Object.assign(profile, { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, created: today() });
+    const c = Object.assign(profile, { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, ownerEmail: (mainAccount() || {}).email || '', created: today() });
     c.codeHash = await C.derive(code.toUpperCase(), c.salt);
     const { key } = await addEmployee(c, T('الموظف الأول', 'First employee'), '', code.toUpperCase());
     DB = C.load(); DB.companies.push(c);
@@ -846,6 +867,8 @@ const forms = {
     if (st.verify) { bpVerifyModal(email); return; }
     if (!c || !(await checkCode(c, d.code))) return fail(form, c ? bpLockFail(email) : T('البريد أو رمز الأمان غير صحيح', 'Wrong email or security code'));
     bpLockClear(email);
+    const ma = mainAccount();
+    if (ma && ma.email.toLowerCase() === email && !c.ownerEmail) { c.ownerEmail = ma.email; save(); }
     setSession({ company: c.id, role: 'owner' }); go('dash');
   },
   async employee(form) {
@@ -900,9 +923,13 @@ const actions = {
   prev: () => { const form = app.querySelector('form'); if (form) Object.assign(draft, data(form)); go('register', { step: view.step - 1 }); },
   lang: () => { const f = app.querySelector('form[data-f="register"]'); if (f) Object.assign(draft, data(f)); LANG = LANG === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('xamiy-bp-lang', LANG); } catch (e) {} render(); },
   close: () => closeModal(),
+  bpQuick: (id) => { const ma = mainAccount(), c = DB.companies.find((x) => x.id === id); if (!ma || !c || !ownedCompanies(ma.email).some((x) => x.id === id)) return; if (!c.ownerEmail) { c.ownerEmail = ma.email; save(); } setSession({ company: c.id, role: 'owner' }); go('dash'); },
   copy: (text) => navigator.clipboard?.writeText(text).then(() => toast(T('تم النسخ', 'Copied'))).catch(() => toast(T('تعذر النسخ، انسخه يدوياً', 'Copy failed, copy it manually'), true))
 };
 const memberActions = {
+  coswitch: () => { if (!isOwner()) return; const list = ownedCompanies(mainAccount()?.email || co().email); if (!list.some((c) => c.id === co().id)) list.unshift(co()); modal(T('شركاتي ومتاجري', 'My companies and stores'), `<div class="wide stack">${list.map((c) => `<button type="button" class="btn ${c.id === co().id ? 'primary' : 'ghost'} block" data-a="coset" data-id="${c.id}">${esc(c.name)} — ${c.kind === 'store' ? T('متجر', 'Store') : T('شركة', 'Company')}${c.id === co().id ? ' ✓' : ''}</button>`).join('')}<button type="button" class="btn primary block" data-a="coreg">${T('إنشاء شركة أو متجر جديد', 'Create a new company or store')}</button></div>`, null); },
+  coset: (id) => { if (!isOwner()) return; closeModal(); setSession({ company: id, role: 'owner' }); go('dash'); },
+  coreg: () => { if (!isOwner()) return; closeModal(); setSession(null); go('register'); },
   sideToggle: () => toggleSide(),
   drawer: () => { drawer = !drawer; app.querySelector('.shell')?.classList.toggle('open', drawer); },
   logout: () => { if (!isOwner()) office.leave(session.employee); setSession(null); closeModal(); contact.clear(); stats.reset(); go('home'); },
