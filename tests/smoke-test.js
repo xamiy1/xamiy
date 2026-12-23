@@ -133,7 +133,7 @@ const assert = (cond, msg) => {
   const bridge = document.createElement('script');
   bridge.textContent =
     'window.__T={get D(){return D},get S(){return S},get SEC(){return SEC},Dt,ym,localDateISO,tl,tth,' +
-    'get cur(){return cur},get settingsPage(){return settingsPage},set settingsPage(v){settingsPage=v},get U(){return U},mySecs,sec,secData,bizList,links,save};';
+    'get cur(){return cur},get settingsPage(){return settingsPage},set settingsPage(v){settingsPage=v},get U(){return U},mySecs,sec,secData,bizList,links,save,secToolsList,openSection};';
   document.body.appendChild(bridge);
 
   const w = window;
@@ -175,7 +175,7 @@ const assert = (cond, msg) => {
     assert(T.D.ar.backHint === 'اضغط للعودة' && T.D.en.backHint === 'Tap to go back', 'backHint missing');
   });
 
-  await step('signup -> plan -> app', async () => {
+  await step('signup integrated (sections in form) -> app', async () => {
     w.auth('signup');
     assert(!$('#ov').hidden, 'auth overlay open');
     setVal('#em', 'smoke@test.dev');
@@ -184,18 +184,45 @@ const assert = (cond, msg) => {
     assert($('#plan').hidden, 'signup blocked without privacy agreement');
     assert($('#agree'), 'privacy agreement checkbox rendered');
     $('#agree').checked = true;
+    setVal('#suName', 'Smoke Tester');
+    assert($('#su-businesspro'), 'fourth section choice rendered inside signup form');
+    $('#su-business').click();
     await w.sub();
-    assert(!$('#plan').hidden, 'plan overlay should open');
-    setVal('#pn', 'Smoke Tester');
-    setVal('#pc', 'USD');
-    assert($('#sc-businesspro'), 'fourth section choice rendered');
-    $('#sc-business').click();
-    w.fin();
+    assert($('#plan').hidden, 'no separate chooser step after integrated signup');
     assert(T.U().secs.join(',') === 'personal,business', 'chosen sections stored: ' + T.U().secs);
-    assert(T.U().setup === 1, 'setup flag stored');
+    assert(T.U().setup === 1 && T.U().name === 'Smoke Tester', 'setup + name stored from signup form');
     assert(!$('#app').hidden, 'app should be open');
     assert($('#land').hidden, 'landing hidden after login');
     assert($('#side').children.length > 3, 'sidebar rendered');
+  });
+
+  await step('tool library: add tool from another section, reorder, reset', async () => {
+    w.nav('cust');
+    assert(T.secToolsList('personal').includes('inventory') === false, 'inventory not in personal by default');
+    w.custToggleTool('personal', 'inventory', true);
+    assert(T.secToolsList('personal').includes('inventory'), 'inventory added to personal from library');
+    w.toolMove('personal', 'inventory', -1);
+    assert((T.S.users[T.S.sess].toolOrder.personal || []).length >= 2, 'sidebar order stored');
+    w.custResetTools('personal');
+    w.nav('dash');
+    assert(T.secToolsList('personal').includes('inventory') === false, 'reset restored section defaults');
+  });
+
+  await step('link board renders and inventory copies between sections', async () => {
+    const kp = T.secData('personal'), kb = T.secData('business');
+    kp.inventory = kp.inventory || [];
+    kp.inventory.push({ id: 'lk-item-1', name: 'Linked Item', qty: 3 });
+    T.save();
+    w.nav('link');
+    assert($('#lkBoard') && $('#lkNS-s-personal') && $('#lkNT-s-business'), 'visual board nodes rendered');
+    setVal('#lkFrom', 'personal'); setVal('#lkTo', 'business'); setVal('#lkKind', 'copyInv'); setVal('#lkMode', 'manual');
+    w.linkAdd();
+    const rule = T.links()[T.links().length - 1];
+    assert(rule.kind === 'copyInv', 'inventory rule stored');
+    w.linkRunBtn(rule.id);
+    assert((kb.inventory || []).some((x) => x.lk === rule.id + ':lk-item-1'), 'inventory item copied');
+    kp.inventory = kp.inventory.filter((x) => x.id !== 'lk-item-1'); T.save();
+    w.nav('dash');
   });
 
   await step('disabled section is refused', async () => {
@@ -474,6 +501,29 @@ const assert = (cond, msg) => {
     w.nav('acc');
     assert($('#backupFile'), 'backup file input present');
     assert($('#main').innerHTML.includes('downloadBackup'), 'export button present');
+  });
+
+  await step('landing section button opens signup with intent and login honors it', async () => {
+    w.logout();
+    w.openSection('advanced');
+    assert(!$('#ov').hidden, 'signup opened for logged-out visitor');
+    assert($('#su-advanced').classList.contains('on'), 'advanced preselected in signup form');
+    $('#ov').hidden = true;
+    w.auth('login');
+    setVal('#em', 'smoke@test.dev'); setVal('#pw', 'Secret123!');
+    await w.sub();
+    assert(!$('#app').hidden, 'app reopened after login');
+    assert(T.sec() === 'advanced', 'intent section opened after login, sec=' + T.sec());
+    w.setSec('personal');
+  });
+
+  await step('legacy account without setup still gets the chooser', async () => {
+    T.S.users['legacy@test.dev'] = { pw: 'x', name: 'Legacy', plan: 'free', cur: 'USD' };
+    w.enter('legacy@test.dev');
+    assert(!$('#plan').hidden, 'chooser shown for legacy account');
+    w.pick('business');
+    w.fin();
+    assert(T.U().setup === 1 && T.U().secs.includes('business'), 'legacy sections stored');
   });
 
   await step('logout returns to landing', () => {

@@ -291,11 +291,11 @@ const publicHeader = (right) => `<header class="top">${brand}<div class="actions
 function bpQuickBlock() {
   if (session) return '';
   const ma = mainAccount();
-  if (!ma) return `<section class="panel gate"><h3>${T('حساب XAMİY أولاً', 'XAMİY account first')}</h3><p>${T('أنشئ حسابك في الموقع الرئيسي مجاناً ثم فعّل قسم Business Pro، وبعدها تدخل هنا مباشرة — ويمكنك امتلاك أكثر من شركة ومتجر تحت الحساب نفسه.', 'Create your free account on the main site, enable the Business Pro section, then come straight here — you can own several companies and stores under one account.')}</p><div class="actions center"><a class="btn primary" href="/?auth=signup">${T('إنشاء حساب XAMİY مجاناً', 'Create a free XAMİY account')}</a></div></section>`;
+  if (!ma) return `<section class="panel gate"><h3>${T('حساب XAMİY أولاً', 'XAMİY account first')}</h3><p>${T('أنشئ حسابك في الموقع الرئيسي مجاناً ثم فعّل قسم Business Pro، وبعدها تدخل هنا مباشرة — ويمكنك امتلاك أكثر من شركة ومتجر تحت الحساب نفسه.', 'Create your free account on the main site, enable the Business Pro section, then come straight here — you can own several companies and stores under one account.')}</p><div class="actions center"><a class="btn primary" href="/?auth=signup&go=bp&sec=businesspro">${T('إنشاء حساب XAMİY مجاناً', 'Create a free XAMİY account')}</a></div></section>`;
   if (!entitledMain(ma.user)) return `<section class="panel gate"><p>${T('حسابك الحالي لا يشمل قسم Business Pro بعد. فعّله من «تخصيص الأقسام» في حسابك ثم عد إلى هنا.', 'Your account does not include the Business Pro section yet. Enable it under “Customize sections” in your account, then come back here.')}</p><div class="actions center"><a class="btn primary" href="/">${T('فتح حسابي في XAMİY', 'Open my XAMİY account')}</a></div></section>`;
   const owned = ownedCompanies(ma.email);
-  if (!owned.length) return `<section class="doors"><button class="door" data-a="go" data-id="register">${I('building', 28)}<span><b>${T('أنشئ شركتك أو متجرك الأول', 'Create your first company or store')}</b><small>${T('بحساب XAMİY نفسه', 'With your XAMİY account')}</small></span>${I('arrow', 18)}</button></section>`;
-  return `<section class="doors">${owned.map((c) => `<button class="door" data-a="bpQuick" data-id="${c.id}">${I(c.kind === 'store' ? 'store' : 'building', 28)}<span><b>${esc(c.name)}</b><small>${T('دخول بحساب XAMİY — ', 'Enter with your XAMİY account — ')}${c.kind === 'store' ? T('متجر', 'Store') : T('شركة', 'Company')}</small></span>${I('arrow', 18)}</button>`).join('')}<button class="door" data-a="go" data-id="register">${I('plus', 28)}<span><b>${T('شركة أو متجر جديد', 'New company or store')}</b><small>${T('أضف نشاطاً آخر إلى حسابك', 'Add another business to your account')}</small></span>${I('arrow', 18)}</button></section>`;
+  if (!owned.length) return `<section class="doors"><button class="door" data-a="go" data-id="quick">${I('building', 28)}<span><b>${T('أنشئ شركتك أو متجرك الأول', 'Create your first company or store')}</b><small>${T('بحساب XAMİY نفسه', 'With your XAMİY account')}</small></span>${I('arrow', 18)}</button></section>`;
+  return `<section class="doors">${owned.map((c) => `<button class="door" data-a="bpQuick" data-id="${c.id}">${I(c.kind === 'store' ? 'store' : 'building', 28)}<span><b>${esc(c.name)}</b><small>${T('دخول بحساب XAMİY — ', 'Enter with your XAMİY account — ')}${c.kind === 'store' ? T('متجر', 'Store') : T('شركة', 'Company')}</small></span>${I('arrow', 18)}</button>`).join('')}<button class="door" data-a="go" data-id="quick">${I('plus', 28)}<span><b>${T('شركة أو متجر جديد', 'New company or store')}</b><small>${T('أضف نشاطاً آخر إلى حسابك', 'Add another business to your account')}</small></span>${I('arrow', 18)}</button></section>`;
 }
 function home() {
   const feature = (icon, title, text) => `<article class="feature">${I(icon, 24)}<h3>${title}</h3><p>${text}</p></article>`;
@@ -344,10 +344,15 @@ const contactFields = (c) => field(T('هاتف التواصل', 'Contact phone')
   area(T('لمحة بسيطة عن الشركة', 'Short description'), 'about', c.about, 'maxlength="600" required');
 
 let draft = {};
+function quickCreate() {
+  const ma = mainAccount();
+  if (!ma || !entitledMain(ma.user)) return register();
+  return publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><form class="panel authform" data-f="quick"><span class="bigicon">${I('building', 30)}</span><h2>${T('إنشاء سريع: شركة أو متجر جديد', 'Quick create: new company or store')}</h2><p class="muted">${T('تحت حساب XAMİY نفسه: الاسم والنوع والمجال فقط، ثم كلمة مرور حسابك مرة واحدة لتوليد رمز أمان الشركة.', 'Under your XAMİY account: name, type and industry only, then your account password once to generate the company security code.')}</p><div class="stack">${field(T('اسم الشركة أو المتجر', 'Company or store name'), 'name', 'required maxlength="80"') + select(T('نوع النشاط', 'Business type'), 'kind', [['company', T('شركة', 'Company')], ['store', T('متجر', 'Store')]]) + select(T('مجال العمل', 'Industry'), 'industry', industryOptions()) + field(T('كلمة مرور حساب XAMİY', 'Your XAMİY account password'), 'pass', 'type="password" required dir="ltr" autocomplete="current-password"')}</div><p class="err" role="alert"></p><div class="actions"><button class="btn primary">${T('إنشاء النشاط', 'Create business')}</button>${btn(T('المعالج الكامل', 'Full wizard'), 'go', 'register', 'ghost')}</div></form></main>`;
+}
 function register() {
   const ma = mainAccount();
   const gatePanel = (title, text, href, cta) => publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('user', 30)}</span><h2>${title}</h2><p>${text}</p><div class="actions center"><a class="btn primary" href="${href}">${cta}</a><a class="btn ghost" href="/">${T('الموقع الرئيسي', 'Main site')}</a></div></section></main>`;
-  if (!ma) return gatePanel(T('أنشئ حساب XAMİY أولاً', 'Create a XAMİY account first'), T('يجب إنشاء حساب في الموقع الرئيسي وتفعيل قسم Business Pro قبل إنشاء شركة أو متجر، ليبقى كل شيء تحت حساب واحد ويمكنك امتلاك أكثر من نشاط.', 'Create an account on the main site and enable the Business Pro section before creating a company or store, so everything stays under one account and you can own several businesses.'), '/?auth=signup', T('إنشاء حسابي المجاني', 'Create my free account'));
+  if (!ma) return gatePanel(T('أنشئ حساب XAMİY أولاً', 'Create a XAMİY account first'), T('يجب إنشاء حساب في الموقع الرئيسي وتفعيل قسم Business Pro قبل إنشاء شركة أو متجر، ليبقى كل شيء تحت حساب واحد ويمكنك امتلاك أكثر من نشاط.', 'Create an account on the main site and enable the Business Pro section before creating a company or store, so everything stays under one account and you can own several businesses.'), '/?auth=signup&go=bp&sec=businesspro', T('إنشاء حسابي المجاني', 'Create my free account'));
   if (!entitledMain(ma.user)) return gatePanel(T('فعّل Business Pro في حسابك', 'Enable Business Pro in your account'), T('حسابك الحالي لا يشمل قسم Business Pro بعد. فعّله من «تخصيص الأقسام» في حسابك ثم عد هنا لإنشاء شركتك أو متجرك.', 'Your account does not include the Business Pro section yet. Enable it under “Customize sections” in your account, then come back to create your company or store.'), '/', T('فتح حسابي وتفعيل Business Pro', 'Open my account and enable Business Pro'));
   const step = view.step || 1;
   const steps = [T('الشركة', 'Company'), T('التواصل', 'Contact'), T('المالك والأمان', 'Owner & security')];
@@ -814,7 +819,7 @@ function render() {
   if (view.name !== 'office') office.leavePage();
   // In full screen the video frame must stay in the page, so only its overlay is rebuilt.
   else if (office.isFull()) { office.sync(); contact.check(); return; }
-  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
+  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
   app.innerHTML = screens[view.name]();
   pwEyes(app);
   if (view.name === 'register' && view.step === 3) { const codeInput = app.querySelector('[name=code]'); if (codeInput) { const meter = () => bpPwMeter(codeInput); codeInput.addEventListener('input', meter); meter(); } }
@@ -883,6 +888,23 @@ const forms = {
     }
     fail(form, T('مفتاح المرور غير صحيح أو موقوف', 'The access key is wrong or disabled'));
   },
+  async quick(form) {
+    const d = data(form), ma = mainAccount();
+    if (!ma || !entitledMain(ma.user)) return fail(form, T('فعّل Business Pro في حسابك أولاً', 'Enable Business Pro in your account first'));
+    if (!C.validCode(d.pass)) return fail(form, T('كلمة مرور الحساب لا تستوفي متطلبات رمز الأمان (٩ أحرف مع كبير وصغير ورمز)', 'Your account password does not meet the security-code policy (9+ chars with upper, lower and symbol)'));
+    let ph;
+    try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(d.pass)); ph = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return fail(form, T('تعذر التحقق، حاول مجدداً', 'Verification failed, try again')); }
+    if (!ma.user.pw || ph !== ma.user.pw) return fail(form, T('كلمة مرور الحساب غير صحيحة', 'Wrong account password'));
+    const code = d.pass.toUpperCase();
+    DB = C.load();
+    const c = { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, ownerEmail: ma.email, email: ma.email, name: d.name, kind: d.kind || 'company', industry: d.industry || 'retail', address: '', size: '1', phone: '', web: '', about: '', created: today() };
+    c.codeHash = await C.derive(code, c.salt);
+    const { key } = await addEmployee(c, T('الموظف الأول', 'First employee'), '', code);
+    DB.companies.push(c);
+    if (!save()) return;
+    setSession({ company: c.id, role: 'owner' });
+    go('welcome', { key });
+  },
   profile(form) {
     const d = data(form);
     if (DB.companies.some((c) => c.id !== co().id && c.email.toLowerCase() === d.email.toLowerCase())) return fail(form, T('البريد مستخدم لشركة أخرى', 'Email is used by another company'));
@@ -927,8 +949,9 @@ const actions = {
   copy: (text) => navigator.clipboard?.writeText(text).then(() => toast(T('تم النسخ', 'Copied'))).catch(() => toast(T('تعذر النسخ، انسخه يدوياً', 'Copy failed, copy it manually'), true))
 };
 const memberActions = {
-  coswitch: () => { if (!isOwner()) return; const list = ownedCompanies(mainAccount()?.email || co().email); if (!list.some((c) => c.id === co().id)) list.unshift(co()); modal(T('شركاتي ومتاجري', 'My companies and stores'), `<div class="wide stack">${list.map((c) => `<button type="button" class="btn ${c.id === co().id ? 'primary' : 'ghost'} block" data-a="coset" data-id="${c.id}">${esc(c.name)} — ${c.kind === 'store' ? T('متجر', 'Store') : T('شركة', 'Company')}${c.id === co().id ? ' ✓' : ''}</button>`).join('')}<button type="button" class="btn primary block" data-a="coreg">${T('إنشاء شركة أو متجر جديد', 'Create a new company or store')}</button></div>`, null); },
+  coswitch: () => { if (!isOwner()) return; const list = ownedCompanies(mainAccount()?.email || co().email); if (!list.some((c) => c.id === co().id)) list.unshift(co()); modal(T('شركاتي ومتاجري', 'My companies and stores'), `<div class="wide stack">${list.map((c) => `<button type="button" class="btn ${c.id === co().id ? 'primary' : 'ghost'} block" data-a="coset" data-id="${c.id}">${esc(c.name)} — ${c.kind === 'store' ? T('متجر', 'Store') : T('شركة', 'Company')}${c.id === co().id ? ' ✓' : ''}</button>`).join('')}<button type="button" class="btn primary block" data-a="coquick">${T('إنشاء سريع بنفس الحساب', 'Quick create with this account')}</button><button type="button" class="btn primary block" data-a="coreg">${T('إنشاء شركة أو متجر جديد', 'Create a new company or store')}</button></div>`, null); },
   coset: (id) => { if (!isOwner()) return; closeModal(); setSession({ company: id, role: 'owner' }); go('dash'); },
+  coquick: () => { if (!isOwner()) return; closeModal(); setSession(null); go('quick'); },
   coreg: () => { if (!isOwner()) return; closeModal(); setSession(null); go('register'); },
   sideToggle: () => toggleSide(),
   drawer: () => { drawer = !drawer; app.querySelector('.shell')?.classList.toggle('open', drawer); },
@@ -1092,7 +1115,7 @@ window.addEventListener('storage', (e) => {
 
 if (!window.crypto?.subtle) app.innerHTML = '<p class="notice">Web Crypto غير متاح. افتح الموقع عبر HTTPS.</p>';
 else {
-  const wanted = { '#register': 'register', '#login': 'login' }[location.hash];
+  const wanted = { '#register': 'register', '#login': 'login', '#quick': 'quick' }[location.hash];
   if (wanted) { view = { name: wanted }; history.replaceState(null, '', location.pathname); }
   render();
 }
