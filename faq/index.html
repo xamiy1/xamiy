@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>الأسئلة الشائعة — XAMİY</title>
+<meta name="description" content="كل الأسئلة والأجوبة عن منصة XAMİY: الحساب والأمان، القسم الشخصي والتجاري والمتقدم، نظام Business Pro، التخصيص، النسخ الاحتياطي والأجهزة.">
+<meta name="robots" content="index,follow">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="/icons/icon-96.png">
+<style>
+:root{--a:#6c8cff;--a2:#c45cff;--bg:#0a0b10;--c:#14161f;--b:#262a38;--tx:#eef0f7;--mu:#9aa0b4}
+@media(prefers-color-scheme:light){:root{--bg:#f4f5fa;--c:#fff;--b:#dfe3ee;--tx:#14161f;--mu:#667}}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,var(--a) 22%,transparent),transparent),var(--bg);color:var(--tx);font-family:'Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 5%;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
+.logo{font-weight:900;font-size:1.35rem;letter-spacing:.04em;text-decoration:none;background:linear-gradient(90deg,var(--tx),var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}
+.top nav{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.top nav a,.top nav button{color:var(--tx);text-decoration:none;font:inherit;font-weight:700;font-size:.9rem;padding:.45rem 1rem;border:1px solid var(--b);border-radius:12px;background:color-mix(in srgb,var(--c) 70%,transparent);cursor:pointer}
+.top nav a:hover,.top nav button:hover{border-color:var(--a);color:var(--a)}
+main{max-width:880px;margin:0 auto;padding:2.5rem 5% 4rem}
+h1{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-bottom:.4rem}
+.sub{color:var(--mu);margin-bottom:1.6rem}
+.chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:2rem}
+.chips a{color:var(--tx);text-decoration:none;font-size:.88rem;font-weight:700;padding:.4rem 1rem;border:1px solid var(--b);border-radius:99px;background:color-mix(in srgb,var(--c) 80%,transparent)}
+.chips a:hover{border-color:var(--a);color:var(--a)}
+.cat{font-size:1.4rem;font-weight:900;margin:2.2rem 0 .8rem;scroll-margin-top:90px}
+details{background:color-mix(in srgb,var(--c) 88%,transparent);border:1px solid var(--b);border-radius:16px;padding:1rem 1.3rem;margin-bottom:.6rem}
+details[open]{border-color:var(--a)}
+summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+summary::after{content:"+";color:var(--a);font-size:1.5rem;line-height:1;flex:none;transition:transform .3s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--mu);margin-top:.6rem}
+details b{color:var(--tx)}
+.foot{text-align:center;color:var(--mu);font-size:.9rem;padding:2rem 5% 3rem;border-top:1px solid var(--b)}
+.foot a{color:var(--a);text-decoration:none;font-weight:700}
+@media(max-width:560px){details{padding:.9rem 1rem}.top nav a,.top nav button{padding:.4rem .7rem;font-size:.82rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+<a class="logo" href="/">XAMİY</a>
+<nav>
+<a href="/" id="navHome">الرئيسية</a>
+<a href="/privacy/" id="navPriv">سياسة الخصوصية</a>
+<button type="button" id="langBtn" aria-label="Language">EN</button>
+</nav>
+</header>
+<main>
+<h1 id="h1"></h1>
+<p class="sub" id="sub"></p>
+<div class="chips" id="chips"></div>
+<div id="body"></div>
+</main>
+<footer class="foot"><b class="logo">XAMİY</b><br><span id="footNote"></span></footer>
+<script>
+(function(){
+"use strict";
+var F={
+ar:{title:"الأسئلة الشائعة — XAMİY",home:"الرئيسية",priv:"سياسة الخصوصية",h1:"الأسئلة الشائعة",sub:"شرح كامل لكل ميزات XAMİY: الحساب والأمان، الأقسام الثلاثة، نظام Business Pro، التخصيص والأجهزة.",foot:"لم تجد جوابك؟ راجع سياسة الخصوصية أو عد إلى الصفحة الرئيسية.",cats:[
+{t:"الحساب والأمان",items:[
+["كيف أنشئ حسابي؟","اضغط «تسجيل» في أعلى الصفحة أو من البطاقة الأولى، أدخل بريداً إلكترونياً وكلمة مرور تستوفي المتطلبات، ضع علامة الموافقة على سياسة الخصوصية وشروط الاستخدام (بدونها لا يُنشأ الحساب)، ثم اختر الخطة (مجاني أو احترافي) واسمك وعملتك، وستدخل إلى لوحة التحكم فوراً."],
+["ما متطلبات كلمة المرور؟","٩ أحرف على الأقل، تتضمن حرفاً كبيراً واحداً على الأقل وحرفاً صغيراً واحداً على الأقل ورمزاً واحداً على الأقل (مثل ! أو @). أثناء الكتابة يظهر شريط قوة ملوّن يتدرج من الأحمر إلى البرتقالي إلى الأصفر إلى الأخضر، وقائمة متطلبات تصبح كل بند مستوفى فيها أخضر مع علامة صح. زر العين بجانب الحقل لإظهار كلمة المرور أو إخفائها."],
+["هل الحساب مجاني؟","الحساب العادي مجاني بالكامل، وجميع أدوات الأقسام الأساسية تعمل فور إنشائه. أما الحساب الاحترافي فأدواته متقدمة وسعره سيُعلن قريباً كما هو موضح عند اختياره."],
+["نسيت كلمة المرور، ماذا أفعل؟","اضغط «هل نسيت كلمة السر؟» في نافذة الدخول وأدخل بريدك لطلب الاستعادة. في هذه النسخة التجريبية (دون خادم بريد حقيقي) تصلك رسالة توضيحية داخل الموقع بأنه سيتم إرسال رابط الاستعادة إن كان البريد مسجلاً."],
+["ماذا يحدث إن أدخلت كلمة مرور خاطئة عدة مرات؟","بعد ٣ محاولات خاطئة يُقفل الحساب لمدة ٣ دقائق مع عدّاد تنازلي. إن تكرر الخطأ ٣ مرات أخرى بعد فتح الحساب يُقفل لمدة ٣٠ دقيقة. وبعدها يجب إثبات هويتك برمز أمان من ٦ أرقام يُرسل إلى بريدك الإلكتروني (في هذه النسخة التجريبية يظهر داخل الموقع بدلاً من البريد لعدم وجود خادم بريد)، وهو صالح لمدة ١٠ دقائق ولمحاولات محدودة."],
+["أين تُحفظ بياناتي وكلمة مروري؟","كل شيء يُحفظ محلياً على جهازك داخل متصفحك فقط: بياناتك المالية وسجلاتك وإعداداتك، وكلمة المرور تُحفظ بصمتها المشفرة (SHA-256) لا بنصها الصريح. لا توجد خوادم تجمع بياناتك ولا مزامنة سحابية في هذه النسخة. اقرأ التفاصيل في صفحة سياسة الخصوصية."],
+["هل يمكن الدخول بجوجل أو فيسبوك أو إكس؟","نعم، توجد أزرار دخول عبر جوجل وفيسبوك وإكس تنشئ جلسة محلية على جهازك بنفس آلية الحساب العادي، مع ضرورة الموافقة على سياسة الخصوصية عند التسجيل بها."],
+["كيف أبدّل القسم أو الحساب أو أصفّر البيانات؟","من صفحة «حسابي» يمكنك تبديل القسم (لكل قسم بياناته المنفصلة تماماً)، ومن الإعدادات أو حسابك يمكنك تبديل الحساب، وتصفير بيانات القسم الحالي فقط بعد تأكيد صريح. محو بيانات الموقع من المتصفح يحذف كل شيء نهائياً."]
+]},
+{t:"القسم الشخصي للأفراد",items:[
+["ما القسم الشخصي؟","مساحة الأفراد لإدارة حياتهم المالية: تسجيل الدخل والمصاريف بفئات، ميزانيات شهرية بحد لكل فئة مع تنبيه قبل التجاوز، أهداف ادخار مع شريط تقدم حي وإيداعات، حسابات وأصول وديون لعرض صافي ثروتك في رقم واحد، وحاسبة للقروض (القسط الشهري) والقيمة المستقبلية والفائدة المركبة."],
+["ما المعاملات المتكررة؟","جدولة دخل أو مصروف يتكرر تلقائياً: يومي أو أسبوعي أو شهري أو سنوي، من تاريخ بداية اختياري وتاريخ نهاية اختياري، مع إيقاف مؤقت أو استئناف أو حذف الجدول في أي وقت. تُنشأ المعاملة تلقائياً عند وصول تاريخ الاستحقاق."],
+["هل توجد تقارير وتصدير؟","نعم: تقارير مصاريف حسب الفئة وملخص آخر ٦ أشهر، وتصدير البيانات إلى CSV أو طباعتها بصيغة PDF بنقرة واحدة، إضافة إلى بحث في سجلاتك."]
+]},
+{t:"القسم التجاري للمتاجر",items:[
+["ما القسم التجاري؟","أدوات متكاملة للمتاجر والمحال في مكان واحد: مبيعات ومشتريات وعملاء وموظفون ومصاريف وضرائب وفواتير، مع مخزون كامل ونقطة بيع (POS)."],
+["كيف يعمل المخزون والباركود؟","أضف منتجات بأسماء وكميات وأسعار، واربط كل منتج بباركود لمسحه أو إدخاله عند البيع والجرد، مع تنبيهات عند انخفاض المخزون وتعديل وحذف المنتجات من صفحة الجرد."],
+["كيف تعمل نقطة البيع POS؟","اختر المنتجات لابنِ سلة البيع، احسب الإجمالي والضريبة، أكّد العملية لتصدر إيصالاً وتسجيل بيع يخصم من المخزون ويظهر في سجل المبيعات."],
+["كيف أتعامل مع الفواتير والضرائب؟","أنشئ فواتير للعملاء باحتساب ضريبة القيمة المضافة، وعلّم كل فاتورة مسددة أو غير مسددة، وتابع إجمالي الفواتير والمستحق، إضافة إلى حساب ضريبة المبيعات والمشتريات المستحقة في صفحة الضرائب."]
+]},
+{t:"القسم المتقدم للشركات",items:[
+["ما القسم المتقدم؟","منظومة الشركات: تنظيم الموظفين ومناصبهم ورواتبهم الشهرية، ساعات العمل الرسمية والإضافية (بأجر مرة ونصف) وخصم ساعات النقصان وفق إعدادات ساعات عملك، الحضور والإجازات، الأصول وإهلاكها، والشؤون المالية والضرائب والفواتير بشكل مخصص."],
+["كيف تُحسب الرواتب والحضور؟","تحدد من الإعدادات ساعات الدوام الرسمي اليومي وأجر الساعة الإضافية وأيام العمل الشهرية؛ تُسجل ساعات العمل الفعلية في الحضور فيُحتسب الإضافي ويُخصم النقصان تلقائياً من الراتب. سجلات الحضور القديمة بلا تاريخ تُراجَع يدوياً قبل احتساب إضافيها."]
+]},
+{t:"نظام Business Pro",items:[
+["ما Business Pro؟","نظام شركة كامل يعمل على جهازك: أنشئ شركتك واختر قالباً جاهزاً من مئات القوالب حسب نوع نشاطك (متاجر، مطاعم، شركات خدمات...)، ثم ابنِ أقساماً وأدوات مترابطة بمسارات اعتماد وتوقيع، وشاركها مع موظفيك بصلاحيات مختلفة."],
+["كيف تعمل الصلاحيات والتوقيعات؟","المدير يقرر لكل موظف صلاحياته ويمنحه مفتاح دخول خاصاً به؛ العمليات تمر بخطوات توقيع متسلسلة فلا تثبت نهائياً إلا بعد اعتماد كل موقّع، ويمكن رفضها في أي خطوة. الموظف الذي لم يُمنح مفتاحاً أو صلاحية يبقى بلا أي صلاحية تنفيذية."],
+["ما رمز أمان المالك؟","هو كلمة سر الشركة وإثبات ملكيتك، ويخضع لنفس سياسة الموقع: ٩ أحرف على الأقل مع حرف كبير وحرف صغير ورمز، مع عداد قوة وعين إظهار. وبعد ٣ إدخالات خاطئة يُقفل الدخول ٣ دقائق ثم ٣٠ دقيقة ثم حماية برمز بريدي، ولا يمكن استرجاع الرمز إن نسيته، فاحفظه جيداً."],
+["ما مكتب الشركة المرئي XCompany 2D؟","عرض مرئي تفاعلي لمقرات شركتك وموظفيك: حتى ٦ غرف، كل غرفة تستوعب حتى ٦ موظفين نشطين، والغرف الإضافية تُوضع بجانب الرئيسية مع أبواب ولوحات بأسمائها. اسحب الموظفين ورتّبهم، وفعّل ملء الشاشة لعرض المكتب كاملاً."],
+["ما XContact؟","صندوق رسائل وشريط إشعارات داخل Business Pro: استقبل رسائل العمل والتنبيهات، اقبلها أو تجاهلها أو أغلقها بنقرة، وتعمل عبر التبويبات المختلفة على جهازك."]
+]},
+{t:"التخصيص والأجهزة والنسخ الاحتياطي",items:[
+["كيف أخصص الموقع؟","من الإعدادات: اللغة (عربي/English باتجاه RTL/LTR)، الثيم الليلي أو النهاري، ١٠ ألوان للثيم، خطوط متعددة، خلفيات جاهزة (شفق، شبكة، نقاط، موجات، زجاج ضبابي) وصور، نمط الحركة وسرعتها، تأثير المرور على البطاقات، أصوات اللعبة، وإشعارات المتصفح لأنواع محددة (دخل، مصروف، انخفاض مخزون، إجازات)."],
+["هل يعمل على كل أجهزتي؟","نعم، أي جهاز بمتصفح حديث: هاتف وآيباد وحاسوب وساعة ذكية وشاشات تلفاز، بتصميم متجاوب يتكيف مع كل المقاسات من الشاشات الصغيرة جداً إلى الكبيرة جداً."],
+["هل يمكن تثبيته كتطبيق؟","نعم، XAMİY تطبيق ويب تقدمي (PWA): من قائمة متصفحك اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق». بعد أول تحميل يعمل دون اتصال بالإنترنت من النسخة المحفوظة على جهازك."],
+["كيف أنسخ بياناتي احتياطياً؟","من الإعدادات صدّر نسخة احتياطية من بيانات أقسامك وإعدادات عرضك (دون كلمات المرور وبيانات الدخول) ونزّلها ملفاً على جهازك، واستعد أي نسخة سابقة بعد تأكيد صريح، فالاستعادة تستبدل البيانات الحالية."],
+["ما العملات المدعومة؟","أكثر من ١٥٠ عملة عالمية؛ اختر عملة حسابك عند التسجيل أو من الإعدادات وتُعرض كل المبالغ بها، ويعرض شريط الصفحة الأولى رموز العملات المتحركة مثل $ و€ و₺."],
+["ما لعبة XAMİY Circulation؟","لعبة محاكاة للأسهم والعملات الرقمية والفوركس والسلع برصيد افتراضي ١٠٠ ألف: اشترِ وبِعْ وتعلّم حركة السوق بلا مخاطرة. أسعارها محاكاة عشوائية واقعية وليست أسعاراً حية، وليست منصة تداول حقيقي ولا نصيحة مالية."],
+["أين أجد سياسة الخصوصية؟","في رابط أسفل الصفحة الأولى، وفي خانة الموافقة التي تظهر عند إنشاء أي حساب جديد. الموافقة عليها إلزامية قبل إنشاء الحساب في الموقع الرئيسي وفي Business Pro."]
+]}
+]},
+en:{title:"FAQ — XAMİY",home:"Home",priv:"Privacy Policy",h1:"Frequently Asked Questions",sub:"A complete guide to every XAMİY feature: accounts and security, the three sections, Business Pro, customization and devices.",foot:"Did not find your answer? See the Privacy Policy or return to the home page.",cats:[
+{t:"Account and security",items:[
+["How do I create an account?","Tap Sign up at the top of the page or on the first card, enter an email and a password that meets the requirements, tick your agreement to the Privacy Policy and Terms of Use (no account is created without it), then choose your plan (Free or Pro), your name and currency, and you land on the dashboard right away."],
+["What are the password requirements?","At least 9 characters including at least one uppercase letter, one lowercase letter and one symbol (such as ! or @). While typing, a strength bar shifts from red to orange to yellow to green, and each met requirement turns green with a check mark. The eye button shows or hides the password."],
+["Is the account free?","The standard account is completely free and all core section tools work immediately. The Pro account has advanced tools and its price will be announced soon, as shown when you select it."],
+["I forgot my password. What now?","Tap Forgot password on the sign-in window and enter your email to request recovery. In this demo version (with no real mail server) you get an in-site message that a reset link will be sent if the email is registered."],
+["What happens after several wrong password attempts?","After 3 wrong attempts the account locks for 3 minutes with a countdown. If you fail 3 more times after it reopens, it locks for 30 minutes. After that you must prove your identity with a 6-digit security code sent to your email (shown inside the site in this demo version because there is no mail server), valid for 10 minutes and a limited number of tries."],
+["Where are my data and password stored?","Everything is stored locally on your device inside your browser only: your financial data, records and settings, while your password is stored only as a SHA-256 hash, never in plain text. There are no servers collecting your data and no cloud sync in this version. Details are on the Privacy Policy page."],
+["Can I sign in with Google, Facebook or X?","Yes, there are sign-in buttons for Google, Facebook and X that create a local session on your device just like a standard account, with Privacy Policy agreement still required when signing up with them."],
+["How do I switch section or account, or reset data?","From My Account you can switch sections (each section has fully separate data), and from Settings or your account you can switch accounts and reset only the current section data after an explicit confirmation. Clearing the site data in your browser deletes everything permanently."]
+]},
+{t:"Personal section for individuals",items:[
+["What is the Personal section?","The individuals workspace for running your financial life: income and expenses by category, monthly budgets with a limit per category and alerts before going over, savings goals with a live progress bar and deposits, accounts, assets and debts showing your net worth in one number, and calculators for loans (monthly payment), future value and compound interest."],
+["What are recurring transactions?","Scheduling an income or expense that repeats automatically: daily, weekly, monthly or yearly, from an optional start date to an optional end date, with pause, resume or delete at any time. The transaction is created automatically when its due date arrives."],
+["Are there reports and export?","Yes: spending-by-category reports and a last-6-months summary, plus one-click CSV export or PDF printing, and search across your records."]
+]},
+{t:"Business section for shops",items:[
+["What is the Business section?","Complete tools for shops and stores in one place: sales, purchases, customers, staff, expenses, taxes and invoices, with full inventory and point of sale (POS)."],
+["How do inventory and barcodes work?","Add products with names, quantities and prices, link each product to a barcode scanned or typed at sale and stocktake time, get low-stock alerts, and edit or delete products from the Inventory page."],
+["How does POS work?","Pick products to build a cart, compute the total and tax, confirm the sale to issue a receipt and record a sale that deducts from stock and appears in your sales history."],
+["How do invoices and taxes work?","Create customer invoices with VAT computed, mark each invoice paid or unpaid, follow invoice totals and outstanding amounts, and compute output tax (sales) and input tax (purchases) due on the Taxes page."]
+]},
+{t:"Advanced section for companies",items:[
+["What is the Advanced section?","The company suite: staff organization and roles, monthly salaries, official work hours, overtime paid at time-and-a-half, and shortage deductions based on your work-hours settings, plus attendance, leave, assets and depreciation, and tailored finances, taxes and invoices."],
+["How are payroll and attendance computed?","You set official daily hours, the overtime hourly rate and monthly work days in Settings; actual hours logged in Attendance compute overtime and deduct shortages from salary automatically. Legacy attendance records without a date are reviewed manually before their overtime counts."]
+]},
+{t:"Business Pro system",items:[
+["What is Business Pro?","A complete company system running on your device: create your company and pick a ready template from hundreds of templates by business type (shops, restaurants, service companies...), then build linked departments and tools with approval and signature flows, and share them with employees under different permissions."],
+["How do permissions and signatures work?","The manager decides each employee permissions and issues their own sign-in key; operations pass through sequential signature steps and only become final after every signer approves, and can be rejected at any step. An employee issued no key or permission has no execution rights at all."],
+["What is the owner security code?","It is your company password and proof of ownership, under the same site policy: at least 9 characters with an uppercase, a lowercase and a symbol, with a strength meter and a show/hide eye. After 3 wrong entries sign-in locks for 3 minutes, then 30 minutes, then email-code protection. It cannot be recovered if lost, so keep it safe."],
+["What is the XCompany 2D office?","An interactive visual office for your company and staff: up to 6 rooms, each holding up to 6 active employees, with extra rooms placed next to the main room behind doorways and name plates. Drag and arrange employees, and go full screen to view the whole office."],
+["What is XContact?","An inbox and notification bar inside Business Pro: receive work messages and alerts, and accept, ignore or dismiss them with one tap, across browser tabs on your device."]
+]},
+{t:"Customization, devices and backups",items:[
+["How do I personalize the site?","In Settings: language (Arabic/English with RTL/LTR), dark or light theme, 10 theme colors, multiple fonts, ready backgrounds (aurora, grid, dots, waves, frosted glass) and photos, motion style and speed, card hover effects, game sounds, and optional browser notifications for selected events (income, expense, low stock, leave)."],
+["Does it work on all my devices?","Yes, any device with a modern browser: phone, tablet, desktop, smartwatch and TV screens, with a responsive design that adapts to every size from very small screens to very large ones."],
+["Can I install it as an app?","Yes, XAMİY is a progressive web app (PWA): from your browser menu choose Add to Home screen or Install app. After the first load it works offline from the copy stored on your device."],
+["How do I back up my data?","In Settings export a backup of your section data and display preferences (never passwords or sign-in data) and download the file to your device, then restore any earlier backup after an explicit confirmation, since restoring replaces current data."],
+["Which currencies are supported?","More than 150 world currencies; pick your account currency at signup or in Settings and every amount is shown in it, while the home page ticker displays moving currency symbols such as $, € and ₺."],
+["What is the XAMİY Circulation game?","A simulation game of stocks, crypto, forex and commodities on a virtual 100K balance: buy, sell and learn market movement risk-free. Its prices are realistic random simulations, not live quotes, and it is neither a real trading platform nor financial advice."],
+["Where is the Privacy Policy?","Via the link at the bottom of the home page, and in the agreement checkbox shown when creating any new account. Agreeing to it is required before creating an account on the main site and in Business Pro."]
+]}
+]}};
+function lang(){try{var v=localStorage.getItem("xamiy-page-lang");if(v)return v;var s=JSON.parse(localStorage.getItem("xamiy")||"{}");return s&&s.p&&s.p.lang==="en"?"en":"ar"}catch(e){return "ar"}}
+var L=lang();
+function render(){
+var t=F[L],h=document.documentElement;
+h.lang=L;h.dir=L==="ar"?"rtl":"ltr";document.title=t.title;
+document.getElementById("h1").textContent=t.h1;
+document.getElementById("sub").textContent=t.sub;
+document.getElementById("navHome").textContent=t.home;
+document.getElementById("navPriv").textContent=t.priv;
+document.getElementById("footNote").textContent=t.foot;
+document.getElementById("langBtn").textContent=L==="ar"?"EN":"عربي";
+document.getElementById("chips").innerHTML=t.cats.map(function(c,i){return "<a href=\"#c"+i+"\">"+c.t+"</a>"}).join("");
+document.getElementById("body").innerHTML=t.cats.map(function(c,i){
+var x="<h2 class=\"cat\" id=\"c"+i+"\">"+c.t+"</h2>";
+c.items.forEach(function(it){x+="<details><summary><span>"+it[0]+"</span></summary><p>"+it[1]+"</p></details>"});
+return x}).join("");
+}
+document.getElementById("langBtn").addEventListener("click",function(){L=L==="ar"?"en":"ar";try{localStorage.setItem("xamiy-page-lang",L)}catch(e){}render()});
+render();
+})();
+</script>
+</body>
+</html>

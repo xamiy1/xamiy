@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>سياسة الخصوصية وشروط الاستخدام — XAMİY</title>
+<meta name="description" content="سياسة الخصوصية وشروط استخدام منصة XAMİY: كيف تحفظ بياناتك محلياً على جهازك، وكيف تحمى كلمة المرور، وحقوقك ومسؤولياتك.">
+<meta name="robots" content="index,follow">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="/icons/icon-96.png">
+<style>
+:root{--a:#6c8cff;--a2:#c45cff;--bg:#0a0b10;--c:#14161f;--b:#262a38;--tx:#eef0f7;--mu:#9aa0b4}
+@media(prefers-color-scheme:light){:root{--bg:#f4f5fa;--c:#fff;--b:#dfe3ee;--tx:#14161f;--mu:#667}}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,var(--a) 22%,transparent),transparent),var(--bg);color:var(--tx);font-family:'Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 5%;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
+.logo{font-weight:900;font-size:1.35rem;letter-spacing:.04em;text-decoration:none;background:linear-gradient(90deg,var(--tx),var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}
+.top nav{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.top nav a,.top nav button{color:var(--tx);text-decoration:none;font:inherit;font-weight:700;font-size:.9rem;padding:.45rem 1rem;border:1px solid var(--b);border-radius:12px;background:color-mix(in srgb,var(--c) 70%,transparent);cursor:pointer}
+.top nav a:hover,.top nav button:hover{border-color:var(--a);color:var(--a)}
+main{max-width:880px;margin:0 auto;padding:2.5rem 5% 4rem}
+h1{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-bottom:.4rem}
+.upd{color:var(--mu);margin-bottom:2rem;font-size:.95rem}
+.sec{background:color-mix(in srgb,var(--c) 88%,transparent);border:1px solid var(--b);border-radius:20px;padding:1.6rem;margin-bottom:1.1rem}
+.sec h2{font-size:1.25rem;margin-bottom:.6rem;background:linear-gradient(90deg,var(--a),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sec p{color:var(--mu);margin-bottom:.6rem}
+.sec ul{color:var(--mu);padding-inline-start:1.3rem}
+.sec li{margin-bottom:.35rem}
+.sec b{color:var(--tx)}
+.foot{text-align:center;color:var(--mu);font-size:.9rem;padding:2rem 5% 3rem;border-top:1px solid var(--b)}
+.foot a{color:var(--a);text-decoration:none;font-weight:700}
+@media(max-width:560px){.sec{padding:1.2rem}.top nav a,.top nav button{padding:.4rem .7rem;font-size:.82rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+<a class="logo" href="/">XAMİY</a>
+<nav>
+<a href="/" id="navHome">الرئيسية</a>
+<a href="/faq/" id="navFaq">الأسئلة الشائعة</a>
+<button type="button" id="langBtn" aria-label="Language">EN</button>
+</nav>
+</header>
+<main>
+<h1 id="h1"></h1>
+<p class="upd" id="upd"></p>
+<div id="body"></div>
+</main>
+<footer class="foot"><b class="logo">XAMİY</b><br><span id="footNote"></span></footer>
+<script>
+(function(){
+"use strict";
+var P={
+ar:{title:"سياسة الخصوصية وشروط الاستخدام — XAMİY",home:"الرئيسية",faq:"الأسئلة الشائعة",h1:"سياسة الخصوصية وشروط الاستخدام",updated:"آخر تحديث: ديسمبر 2026",foot:"نظام مالي للجيل القادم · حقوقك محفوظة على جهازك.",sections:[
+{h:"١. مقدمة",ps:["XAMİY منصة لإدارة المال والأعمال للأفراد والمتاجر والشركات: ميزانيات ومعاملات وأهداف ومخزون ونقطة بيع وفواتير وموظفون ورواتب وتقارير، إضافة إلى نظام Business Pro لإدارة الشركات. تحكم هذه الصفحة كيفية تعامل الموقع مع بياناتك، وبموافقتك عليها عند إنشاء الحساب يصبح استخدامك للموقع خاضعاً لها."]},
+{h:"٢. البيانات التي تُحفظ على جهازك",ps:["في هذه النسخة تُحفظ بياناتك محلياً داخل متصفحك على جهازك فقط (Local Storage)، وتشمل:"],ul:["بيانات حسابك: بريدك الإلكتروني واسمك وعملتك المفضلة وإعدادات اللغة والمظهر والحركة.","كلمة المرور: لا تُحفظ أبداً بنصها الصريح، بل تُحفظ بصمتها المشفرة (SHA-256) فقط، ولا يمكن استرجاع النص الأصلي منها.","بيانات استخدامك: معاملاتك وميزانياتك وأهدافك وحساباتك ومخزونك وفواتيرك وموظفوك ورواتبك وتقاريرك في الأقسام الثلاثة (شخصي، تجاري، متقدم).","في Business Pro: بيانات شركتك وأقسامها وأدواتها وموظفيها وصلاحياتهم وسجلاتهم، مع حفظ بصمات رموز الأمان ومفاتيح دخول الموظفين بصورة مشفرة دون حفظ الرموز بنصها الصريح."]},
+{h:"٣. أين تذهب بياناتك؟",ps:["لا توجد في هذه النسخة خوادم تجمع بياناتك، ولا مزامنة سحابية، ولا نرسل معاملاتك أو أموالك أو سجلاتك إلى أي طرف ثالث. البيانات التي تدخلها تبقى على جهازك، ومن يملك الوصول إلى جهازك غير المقفل قد يطلّع عليها، لذا لا تشارك جهازك مع من لا تثق به."],ul:["النسخة الاحتياطية: عند تصديرها تُنزَّل ملفاً على جهازك أنت، وأنت وحدك مسؤول عن حفظه ومشاركته. النسخة الاحتياطية لا تتضمن كلمات المرور ولا بيانات تسجيل الدخول.","حذف البيانات: تصفير بياناتك من داخل الموقع، أو مسح بيانات الموقع من متصفحك، يزيل بياناتك المحلية نهائياً."]},
+{h:"٤. رمز الأمان عبر البريد الإلكتروني",ps:["بعد تكرار محاولات تسجيل الدخول الخاطئة يُقفل حسابك مؤقتاً، وبعد انتهاء القفل مجدداً قد يُطلب منك إثبات هويتك برمز أمان من ٦ أرقام. في الخدمة الفعلية يُرسل هذا الرمز إلى بريدك الإلكتروني؛ أما في هذه النسخة التجريبية (دون خادم بريد حقيقي) فيظهر الرمز على جهازك داخل الموقع بدلاً من إرساله إلى عنوان حقيقي، ولا يُرسل أي بريد فعلي."]},
+{h:"٥. الإعلانات وملفات تعريف الارتباط",ps:["قد يعرض الموقع إعلانات من Google AdSense. قد تستخدم Google وشركاؤها ملفات تعريف ارتباط أو تقنيات مشابهة لعرض إعلانات مناسبة وقياس أدائها وفق سياساتهم الخاصة. يمكنك التحكم بملفات تعريف الارتباط أو حذفها من إعدادات متصفحك في أي وقت، ولا يؤثر ذلك على عمل حسابك المحلي."]},
+{h:"٦. مسؤوليتك عن أمان جهازك وحسابك",ps:["لأن بياناتك على جهازك فأنت مسؤول عن حماية جهازك ورمز الأمان الخاص بك. اختر كلمة مرور قوية (٩ أحرف على الأقل تتضمن حرفاً كبيراً وحرفاً صغيراً ورمزاً)، ولا تشاركها مع أحد، وأغلق المتصفح عند الابتعاد عن جهازك. لا يمكننا استعادة بيانات محلية حُذفت من جهازك أو كلمات مرور نُسيت، لأننا لا نحتفظ بنسخة منها أصلاً."]},
+{h:"٧. موافقتك وتعديلات السياسة",ps:["عند إنشاء حسابك تضع علامة موافقة صريحة على هذه السياسة وشروط الاستخدام، ولا يُنشأ الحساب دونها. قد نحدّث هذه الصفحة عند إضافة ميزات جديدة أو تغيير كيفية التعامل مع البيانات، وسيُعلن عن التعديلات بنشر النسخة المحدثة هنا مع تحديث التاريخ. استمرارك في استخدام الموقع بعد التعديل يعني قبولك النسخة المحدثة."]},
+{h:"٨. أسئلة؟",ps:["لأي استفسار حول ميزات الموقع راجع صفحة الأسئلة الشائعة الشاملة، ولأي موضوع يتعلق بخصوصيتك راسلنا عبر وسائل التواصل الرسمية المعلنة على الموقع. شكراً لثقتك بـ XAMİY."]}
+]},
+en:{title:"Privacy Policy and Terms of Use — XAMİY",home:"Home",faq:"FAQ",h1:"Privacy Policy and Terms of Use",updated:"Last updated: December 2026",foot:"Finance for the next generation · Your data stays on your device.",sections:[
+{h:"1. Introduction",ps:["XAMİY is a platform for managing money and business for individuals, shops and companies: budgets, transactions, goals, inventory, point of sale, invoices, staff, payroll and reports, plus the Business Pro company system. This page governs how the site handles your data, and by agreeing to it when you create an account you accept these terms for your use of the site."]},
+{h:"2. Data stored on your device",ps:["In this version your data is stored locally inside your browser on your device only (Local Storage), including:"],ul:["Account data: your email, name, preferred currency, and language, appearance and motion settings.","Password: never stored in plain text. Only its SHA-256 hash is stored, and the original text cannot be recovered from it.","Usage data: your transactions, budgets, goals, accounts, inventory, invoices, staff, payroll and reports across the three sections (Personal, Business, Advanced).","In Business Pro: your company data, departments, tools, employees, permissions and records, with security-code and employee-key fingerprints stored in hashed form — never in plain text."]},
+{h:"3. Where does your data go?",ps:["This version has no servers collecting your data and no cloud sync. We do not send your transactions, money or records to any third party. Everything you enter stays on your device, so anyone with access to your unlocked device could see it — do not share your device with people you do not trust."],ul:["Backup: when you export it, the file downloads to your own device and you alone are responsible for keeping and sharing it. Backups never include passwords or sign-in data.","Deleting data: resetting your data inside the site, or clearing this site data in your browser, permanently removes your local data."]},
+{h:"4. Email security codes",ps:["After repeated wrong sign-in attempts your account is temporarily locked, and after a further lockout you may need to prove your identity with a 6-digit security code. In the live service this code is emailed to you; in this demo version (with no real mail server) the code is shown on your device inside the site instead, and no real email is ever sent."]},
+{h:"5. Advertising and cookies",ps:["The site may show Google AdSense ads. Google and its partners may use cookies or similar technologies to serve and measure ads under their own policies. You can control or delete cookies in your browser settings at any time; doing so does not affect your local account."]},
+{h:"6. Your responsibility for device and account security",ps:["Because your data lives on your device, you are responsible for protecting your device and your security code. Choose a strong password (at least 9 characters including an uppercase letter, a lowercase letter and a symbol), never share it, and close the browser when you step away. We cannot recover locally deleted data or forgotten passwords, because we never hold a copy of either."]},
+{h:"7. Your consent and policy changes",ps:["When you create an account you explicitly tick your agreement to this policy and terms of use, and no account is created without it. We may update this page when features are added or data handling changes; updates are published here with a new date. Continuing to use the site after an update means you accept the updated version."]},
+{h:"8. Questions?",ps:["For anything about the site features see the complete FAQ page, and for privacy matters contact us through the official channels announced on the site. Thank you for trusting XAMİY."]}
+]}};
+function lang(){try{var v=localStorage.getItem("xamiy-page-lang");if(v)return v;var s=JSON.parse(localStorage.getItem("xamiy")||"{}");return s&&s.p&&s.p.lang==="en"?"en":"ar"}catch(e){return "ar"}}
+var L=lang();
+function render(){
+var t=P[L],h=document.documentElement;
+h.lang=L;h.dir=L==="ar"?"rtl":"ltr";document.title=t.title;
+document.getElementById("h1").textContent=t.h1;
+document.getElementById("upd").textContent=t.updated;
+document.getElementById("navHome").textContent=t.home;
+document.getElementById("navFaq").textContent=t.faq;
+document.getElementById("footNote").textContent=t.foot;
+document.getElementById("langBtn").textContent=L==="ar"?"EN":"عربي";
+document.getElementById("body").innerHTML=t.sections.map(function(s){
+var x="<section class=\"sec\"><h2>"+s.h+"</h2>";
+(s.ps||[]).forEach(function(p){x+="<p>"+p+"</p>"});
+if(s.ul){x+="<ul>"+s.ul.map(function(i){return "<li>"+i+"</li>"}).join("")+"</ul>"}
+return x+"</section>"}).join("");
+}
+document.getElementById("langBtn").addEventListener("click",function(){L=L==="ar"?"en":"ar";try{localStorage.setItem("xamiy-page-lang",L)}catch(e){}render()});
+render();
+})();
+</script>
+</body>
+</html>

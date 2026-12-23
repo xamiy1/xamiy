@@ -99,6 +99,7 @@ try { if (typeof t !== 'undefined') Object.defineProperty(window.__H, 't', { get
   w.auth('signup');
   $('#em').value = 'toast-' + Date.now() + '@test.dev';
   $('#pw').value = 'Secret123!';
+  $('#agree').checked = true;
   await w.sub();
   $('#pn').value = 'Toast Tester';
   $('#pc').value = 'USD';

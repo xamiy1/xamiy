@@ -561,3 +561,6 @@ html.noscroll .side,html.noscroll .bar{visibility:hidden}
 .codemail-bp .cmhead-bp{display:flex;align-items:center;justify-content:center;gap:.4rem;font-size:.8rem;color:var(--a);font-weight:700}
 .codemail-bp .code{display:block;font-size:1.6rem;letter-spacing:.35em;margin:.35rem 0;color:var(--t)}
 .codemail-bp small{display:block;color:var(--mu);font-size:.75rem;line-height:1.5}
+.bp-agree{display:flex;gap:.55rem;align-items:flex-start;font-size:.88rem;color:var(--mu);line-height:1.7;cursor:pointer}
+.bp-agree input{width:20px;height:20px;flex:none;margin:.15rem 0 0;accent-color:var(--a);cursor:pointer}
+.bp-agree a{color:var(--a);font-weight:700}
