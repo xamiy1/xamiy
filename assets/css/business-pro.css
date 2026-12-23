@@ -354,8 +354,9 @@ html.noscroll .side,html.noscroll .bar{visibility:hidden}
 #office-hud{position:absolute;inset:0;pointer-events:none}
 #office-hud :is(button,select,.glass,.pc){pointer-events:auto}
 .hud{position:absolute;inset-inline:.6rem;display:flex;gap:.4rem}
-.hud-top{top:.6rem;justify-content:space-between;align-items:flex-start;z-index:3;flex-wrap:wrap}
-.hud-bottom{bottom:.6rem;flex-direction:column;align-items:center;z-index:2}
+.hud-top{top:.6rem;justify-content:space-between;align-items:flex-start;z-index:3;flex-wrap:wrap;padding-top:env(safe-area-inset-top,0px)}
+.hud-bottom{bottom:.6rem;flex-direction:column;align-items:center;z-index:2;padding-bottom:env(safe-area-inset-bottom,0px)}
+#office-frame #bp-toast{bottom:calc(4.2rem + env(safe-area-inset-bottom,0px))}
 .tags,.tools,.hud .row{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap}
 .tag{display:flex;align-items:center;gap:.3rem;font:700 .7rem/1 ui-monospace,monospace;background:#0009;border-radius:7px;padding:.45rem .55rem;margin:0}
 .tag.tip{font:600 .8rem/1.5 var(--f);text-align:center}
@@ -425,18 +426,25 @@ html.noscroll .side,html.noscroll .bar{visibility:hidden}
 @media(max-width:640px){
 .studio{height:clamp(520px,80vh,700px);height:clamp(520px,80dvh,700px)}
 .studio.faux-full{height:auto}.studio:fullscreen{height:100dvh}
-.closeup{top:auto;bottom:6.4rem;inset-inline:.5rem;width:auto;max-height:46%;padding:.7rem}
+.closeup{top:auto;bottom:3.4rem;inset-inline:.5rem;width:auto;max-height:50%;padding:.7rem}
 .studio[data-mode=focus] .greet{display:none}
 .angles .btn span{display:none}
 .studio .btn.hud-btn.text{font-size:.7rem;padding:.3rem .45rem}
 .tag[dir=ltr]{display:none}
 .pc{inset:5.6rem .4rem 3.6rem;border-width:6px}
 .pcbody{grid-template-columns:96px minmax(0,1fr)}
-.brandtag{position:static;transform:none;flex:1 0 100%;order:3;max-width:100%;padding:.25rem .8rem}
+.brandtag{position:static;transform:none;flex:0 1 auto;margin-inline:auto;order:3;max-width:92%;padding:.22rem .9rem}
 .brandtag b{font-size:.92rem}
 .brandtag span{display:none}
 }
-@media(min-width:641px){.studio[data-mode=focus] .hud-bottom .roster,.studio[data-mode=focus] .hud-bottom .offices{display:none}}
+/* While the camera is close to one employee the glass card takes the bottom sheet space,
+   so the roster and room chips step aside instead of sliding underneath it. */
+.studio[data-mode=focus] .hud-bottom .roster,.studio[data-mode=focus] .hud-bottom .offices{display:none}
+.studio[data-mode=screen] .brandtag{display:none} /* the computer sidebar already carries the company name */
+.studio[data-mode=focus] .closeup{max-height:calc(100% - 9.5rem)}
+@media(max-width:640px){.studio[data-mode=focus] .closeup{max-height:52%}
+.pcbody nav{padding:.5rem .35rem;font-size:.7rem}
+.mnav{gap:.25rem;padding:.25rem .35rem}}
 .studio[data-mode=screen] .hud-bottom :is(.roster,.offices){display:none}
 
 @keyframes slidein{from{opacity:0;transform:translateY(18px)}}

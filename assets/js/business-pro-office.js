@@ -278,7 +278,7 @@ function goal() {
   if (seat && state.mode === 'focus') {
     const a = ANGLES()[state.angle], yaw = abs(a.yaw) > 1 ? 0 : clamp(a.yaw, -0.32, 0.32);
     const card = min(320, w * 0.42);
-    const rect = narrow ? { x: 8, y: 46, w: w - 16, h: h * 0.42 } : { x: rtl ? card + 16 : 16, y: 52, w: w - card - 32, h: h - 180 };
+    const rect = narrow ? { x: 8, y: 124, w: w - 16, h: h * 0.34 } : { x: rtl ? card + 16 : 16, y: 52, w: w - card - 32, h: h - 180 };
     const points = [[seat.x - 0.55, 1.66, seat.z], [seat.x + 0.8, 1.66, seat.z], [seat.x, 0.72, seat.z + 0.45]];
     return S.fit({ tx: seat.x + 0.08, ty: 1.16, tz: seat.z, yaw, pitch: 0.15, dist: 4.6, f: 1, cx: 0, cy: 0 }, points, rect);
   }
@@ -288,7 +288,7 @@ function goal() {
   points.push([-x, a.pitch > 1 ? 0 : 3, far], [x, a.pitch > 1 ? 0 : 3, far]);
   // On a phone the floor's side edges may be cropped so the desks stay readable.
   const crop = narrow ? 1.14 : 1;
-  return S.fit({ tx: 0, ty: 0.8, tz: 0, yaw: a.yaw, pitch: a.pitch, dist: 30, f: 1, cx: 0, cy: 0 }, points, { x: -w * (crop - 1) / 2 + 6, y: 46, w: w * crop - 12, h: h - (narrow ? 200 : 188) });
+  return S.fit({ tx: 0, ty: 0.8, tz: 0, yaw: a.yaw, pitch: a.pitch, dist: 30, f: 1, cx: 0, cy: 0 }, points, { x: -w * (crop - 1) / 2 + 6, y: narrow ? 124 : 46, w: w * crop - 12, h: h - (narrow ? 280 : 188) });
 }
 const KEYS = ['tx', 'ty', 'tz', 'pitch', 'dist', 'cx', 'cy'];
 function retarget(instant) {
