@@ -37,6 +37,7 @@ async function setEmployeeKey(company, emp, code) {
   const key = newAccessKey();
   emp.keyHash = await derive(normKey(key), company.salt);
   emp.sealed = await seal(key, code, company.salt);
+  delete emp.noKey; // issuing a key turns a code-less employee into a coded one
   return key;
 }
 

@@ -371,7 +371,7 @@ function miniScreen(g, w, h, s, opts) {
 /* ---------- office room ---------- */
 function sky(night, dusk) { return night ? ['#0a1028', '#2a3766'] : dusk ? ['#6668a8', '#f4ae85'] : ['#63b2ee', '#dcf1ff']; }
 function room(ctx, v, o) {
-  const { W, D, night, dusk, brand, sub, fontBrand, fontSub, dir, accent, t, still } = o, x = W / 2, z = D / 2, H = 3.1, cam = v.b.pos;
+  const { W, D, night, dusk, brand, sub, fontBrand, fontSub, dir, accent, t, still, rooms } = o, x = W / 2, z = D / 2, H = 3.1, cam = v.b.pos;
   poly(ctx, v, [[-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z]], '#8d6c52');
   const planks = Math.ceil(W / 0.55);
   for (let i = 0; i < planks; i++) {
@@ -400,6 +400,7 @@ function room(ctx, v, o) {
       const u = gap + i * (1.7 + gap), mid = u + 0.85;
       if (signWall && abs(mid - w.len / 2) < 2.4) continue;
       if (w.door && abs(mid - w.len / 2) < 1.6) continue;
+      if (index === 2 && (rooms || 1) > 1 && abs(mid - w.len / 2) < 1.5) continue; // the doorway to the next room replaces a window here
       const s = quad(u, u + 1.7, 0.95, 2.6, skyLow);
       if (s) {
         quad(u, u + 1.7, 1.8, 2.6, skyTop);
@@ -414,6 +415,18 @@ function room(ctx, v, o) {
       }
     }
     if (w.door) { quad(w.len / 2 - 0.75, w.len / 2 + 0.75, 0, 2.35, '#3a4468', '#8a94b8', 2); line(ctx, v, w.at(w.len / 2, 0), w.at(w.len / 2, 2.35), '#8a94b8', 0.03); }
+    if (index === 2 && (rooms || 1) > 1) { // glass doorway into the adjoining room, with its name plate
+      quad(w.len / 2 - 0.85, w.len / 2 + 0.85, 0, 2.35, '#26315c', accent, 3);
+      quad(w.len / 2 - 0.62, w.len / 2 + 0.62, 0.12, 2.12, '#4a5fa8', null);
+      quad(w.len / 2 - 0.62, w.len / 2 + 0.62, 0.12, 1.15, 'rgba(255,255,255,.16)', null);
+      line(ctx, v, w.at(w.len / 2, 0.12), w.at(w.len / 2, 2.12), '#cfd9ff', 0.035);
+      line(ctx, v, w.at(w.len / 2 - 0.62, 1.15), w.at(w.len / 2 + 0.62, 1.15), 'rgba(255,255,255,.35)', 0.03);
+      if (o.nextRoom) onPlane(ctx, v, w.at(w.len / 2 - 1.05, 2.8), w.right, [0, -1, 0], 2.1, 0.52, (g, gw, gh) => {
+        g.fillStyle = '#141a30'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, gw, gh, 10) : g.rect(0, 0, gw, gh); g.fill();
+        g.fillStyle = accent; g.fillRect(gw * 0.35, gh - 6, gw * 0.3, 3);
+        g.textAlign = 'center'; g.direction = dir; g.fillStyle = '#fff'; g.font = `700 ${gh * 0.42}px ${fontBrand}`; g.fillText(o.nextRoom, gw / 2, gh * 0.6, gw - 16);
+      });
+    }
     if (signWall) {
       onPlane(ctx, v, w.at(w.len / 2 - 2.1, 2.5), w.right, [0, -1, 0], 4.2, 1.15, (g, gw, gh) => {
         g.fillStyle = '#141a30'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, gw, gh, 16) : g.rect(0, 0, gw, gh); g.fill();
@@ -571,7 +584,22 @@ function building(ctx, v, o) {
       part([0, 3, -0.2], () => { F({ x: 0, z: -0.2, w: 4.6, h: 6, d: 3.6, color, cols: 8, rows: 8, base: 1 }); box(ctx, v, 0, 6, -0.2, 5, 0.25, 4, '#e8edf8'); [-2.6, 2.6].forEach((x) => F({ x, z: 0, y: 2, w: 0.8, h: 0.8, d: 1.2, color: '#cfe4ff', cols: 2, rows: 1, base: 0.05 })); door(ctx, v, 0, 1.61, 1.5, 1.2); if (front() > 1.6) signOn(ctx, v, o, 0, 6.55, 1.62, 4.2, 0.85); })
     ]
   };
-  sorted((parts[style] || parts.tower)());
+  const list = (parts[style] || parts.tower)();
+  const extra = Math.min(5, Math.max(0, (o.rooms || 1) - 1));
+  if (extra) { // one annex segment per extra room, attached beside the main building
+    const start = { tower: 3.9, modern: 4.4, classic: 4.6, factory: 6.3, shop: 4.4, campus: 6.6 }[style] || 4.4;
+    const segW = 2.4, cx = start + extra * segW / 2;
+    list.push(part([cx, 1.4, 0.2], () => {
+      box(ctx, v, start - 0.1, 0, 0.2, 0.9, 1.7, 2.2, shade(color, -0.12)); // connector to the main building
+      for (let i = 0; i < extra; i++) {
+        const sx = start + segW * (i + 0.5), sh = 2.5 + (i % 2) * 0.35;
+        F({ x: sx, z: 0.2, w: segW - 0.25, h: sh, d: 3, color: i % 2 ? shade(color, -0.08) : shade(color, 0.06), cols: 2, rows: 2, base: 0.55, seed: 5 + i });
+        box(ctx, v, sx, sh + 0.04, 0.2, segW - 0.15, 0.09, 3.15, (o.currentRoom || 0) === i + 1 ? (o.accent || color) : shade(color, -0.2));
+      }
+      door(ctx, v, start + segW * 0.5, 1.71, 0.9, 1.05);
+    }));
+  }
+  sorted(list);
 }
 function exterior(ctx, v, o, size) {
   const { night, dusk, t, still } = o, [top, low] = sky(night, dusk), { w, h } = size;

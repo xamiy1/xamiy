@@ -324,7 +324,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   click('officeArrange');
   click('officeEdit', second.id); submit({ remove: true });
   await until(() => comp().offices.length === 1, 'office removed');
-  assert(!person().seat && d.querySelectorAll('.roster .hud-chip').length === active().length);
+  assert(person().seat?.o === first.id && !Number.isFinite(person().seat.x) && d.querySelectorAll('.roster .hud-chip').length === active().length, 'people of a deleted room move to a room with space');
   // two desks can never be placed on top of each other
   click('officeAngle', '0');
   w.BPTestSeats(active().map((e) => e.id));
@@ -340,6 +340,51 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   assert($('.pcco').textContent === 'Modern <b>Fashion</b>' && !$('.pcco b') && $('.pcco').style.fontFamily.includes('Bebas'));
   click('officeScreen', ''); click('officeVoice');
   noEmoji();
+  // the company name plate stays professional in both tabs
+  assert($('.brandtag b') && $('.brandtag b').textContent === 'Modern <b>Fashion</b>' && $('.brandtag b').style.fontFamily.includes('Bebas'), 'brand plate inside');
+  click('officeTab', 'out');
+  assert($('.brandtag b') && $('.brandtag b').textContent === 'Modern <b>Fashion</b>', 'brand plate outside');
+  click('officeTab', 'in');
+  // rooms: at most six, six employees each; a code-less employee is roster only
+  const officeOfId = (e) => comp().offices.some((o) => o.id === e.seat?.o) ? e.seat.o : comp().offices[0].id;
+  const inRoom = (rid) => active().filter((e) => officeOfId(e) === rid).length;
+  for (let i = 2; i <= 6; i++) {
+    click('officeAdd'); submit({ name: 'Room ' + i });
+    await until(() => comp().offices.length === i, 'room ' + i);
+  }
+  assert.strictEqual(comp().offices.length, 6, 'six rooms created beside the main room');
+  assert(!d.querySelector('[data-a="officeAdd"]'), 'no seventh room button');
+  const [mainRoom, room2] = comp().offices;
+  const addNoCode = async (name) => {
+    click('go', 'staff'); click('newEmp'); submit({ name, title: 'Clerk', nocode: true });
+    await until(() => comp().employees.some((e) => e.name === name), 'code-less employee ' + name);
+    return comp().employees.find((e) => e.name === name);
+  };
+  while (inRoom(mainRoom.id) < 6) await addNoCode('Filler ' + inRoom(mainRoom.id));
+  const fillers = comp().employees.filter((e) => e.name.startsWith('Filler'));
+  assert(fillers.length && fillers.every((e) => e.noKey && !e.keyHash && !e.sealed && !Object.keys(e.perms).length), 'code-less employees have no key and no permissions');
+  const spill = await addNoCode('Spill');
+  assert.strictEqual(spill.seat.o, room2.id, 'the seventh employee lands in the next room');
+  assert(spill.noKey && !spill.keyHash && !spill.sealed);
+  click('go', 'office'); click('officeRoom', room2.id); click('officeFocus', spill.id);
+  const moveSel = $('.closeup select[data-move]');
+  assert(moveSel && moveSel.querySelector(`option[value="${mainRoom.id}"]`).disabled, 'full room option disabled');
+  moveSel.value = mainRoom.id; moveSel.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.strictEqual(comp().employees.find((e) => e.id === spill.id).seat.o, room2.id, 'move into a full room refused');
+  click('go', 'staff');
+  const coded = comp().employees.filter((e) => !e.noKey);
+  assert.strictEqual(d.querySelectorAll('[data-a="reveal"]').length, coded.length, 'no reveal button without a key');
+  assert.strictEqual(d.querySelectorAll('[data-a="perms"]').length, coded.length, 'no permissions without a code');
+  assert(d.body.textContent.includes('No security code'), 'code-less badge on the card');
+  click('rekey', spill.id); submit({ code: 'ab12cd' });
+  await until(() => { const e = comp().employees.find((x) => x.id === spill.id); return e?.keyHash && !e.noKey; }, 'key issued later');
+  const spillKey = key16();
+  assert(/^X[A-Z2-9]{3}(-[A-Z2-9]{4}){3}$/.test(spillKey), 'issued key looks valid');
+  click('logout'); await loginEmployee(spillKey);
+  await until(() => $('[data-a="logout"]'), 'converted employee signs in');
+  click('logout'); await loginOwner();
+  click('go', 'office');
+  ok('rooms capped at 6x6; code-less employees have no key or permissions until one is issued');
   click('officeTab', 'out');
   assert.strictEqual(d.querySelectorAll('.angles .hud-chip').length, 6);
   for (const id of ['tower', 'modern', 'classic', 'factory', 'shop', 'campus']) { click('officeStyle', id); for (let i = 0; i < 6; i++) { click('officeAngle', String(i)); await sleep(60); } }

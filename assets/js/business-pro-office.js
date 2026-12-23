@@ -2,7 +2,7 @@
    The figures are drawings; only the status dot, shift times and account contents are live data. */
 window.BPOffice = function (ui) {
 'use strict';
-const { T, esc, I, btn, ibtn, modal, closeModal, data, field, select, check, confirmBox, nameModal, save, render, pageHead, empty, when, uid, C, co, COLORS } = ui;
+const { T, esc, I, btn, ibtn, modal, closeModal, data, field, select, check, confirmBox, nameModal, save, render, pageHead, empty, when, uid, C, co, COLORS, toast } = ui;
 const S = window.BPScene;
 const PRESENCE_KEY = 'xamiy-bp-presence', VOICE_KEY = 'xamiy-bp-voice';
 const { PI, max, min, abs, atan2 } = Math;
@@ -44,7 +44,7 @@ function offices() {
   if (!co().offices?.length) { co().offices = [{ id: uid(), name: '' }]; save(); }
   return co().offices;
 }
-const officeName = (o, i = offices().indexOf(o)) => o.name || (i === 0 ? T('المكتب الرئيسي', 'Main office') : T('مكتب ', 'Office ') + (i + 1));
+const officeName = (o, i = offices().indexOf(o)) => o.name || (i === 0 ? T('الغرفة الرئيسية', 'Main room') : T('غرفة ', 'Room ') + (i + 1));
 const officeOf = (e) => (offices().some((o) => o.id === e.seat?.o) ? e.seat.o : offices()[0].id);
 const current = () => offices().find((o) => o.id === state.office) || offices()[0];
 const members = (id = current().id) => staff().filter((e) => officeOf(e) === id);
@@ -97,11 +97,12 @@ function place(id, x, z) {
 }
 function moveToOffice(id, officeId) {
   const e = emp(id);
-  if (!e || !offices().some((o) => o.id === officeId) || officeOf(e) === officeId) return;
+  if (!e || !offices().some((o) => o.id === officeId) || officeOf(e) === officeId) return false;
+  if (members(officeId).length >= 6) { toast(T('هذه الغرفة ممتلئة (الحد ٦ موظفين)', 'This room is full (max 6)')); return false; }
   const from = layout(officeOf(e)); // freeze the desks that stay behind
   from.people.forEach((p) => { const s = from.seats.get(p.id); p.seat = { o: officeOf(p), x: round(s.x), z: round(s.z) }; });
   e.seat = { o: officeId };
-  save();
+  return save();
 }
 
 /* ---------- presence (kept apart from the company data so it never overwrites it) ---------- */
@@ -169,7 +170,7 @@ function speak(text) {
 
 /* ---------- what the employee sees on their computer ---------- */
 function workspaceOf(e) {
-  const level = (t) => max(Number(e.perms?.[t.id]) || 0, C.isSigner(t, e.id) ? 1 : 0);
+  const level = (t) => e.noKey ? 0 : max(Number(e.perms?.[t.id]) || 0, C.isSigner(t, e.id) ? 1 : 0); // no code: no permissions
   const depts = co().depts.map((d) => ({ name: d.name, tools: d.tools.filter(level).map((t) => ({ name: t.name, level: level(t), records: C.doneRows(t).length, waiting: t.rows.filter((r) => { const step = C.nextStep(t, r); return step && C.maySign(step, e.id, level(t)); }).length })) })).filter((d) => d.tools.length);
   const tools = depts.flatMap((d) => d.tools);
   return { depts, tools, pending: tools.reduce((s, t) => s + t.waiting, 0), messages: (co().messages || []).filter((m) => m.to === e.id).slice(-3).reverse() };
@@ -207,7 +208,7 @@ function cardHTML() {
     <div class="shiftbox"><span id="shift-label">${r.label}</span><strong id="shift-left">${r.text}</strong><div class="meter"><i id="shift-bar" style="width:${r.done}%"></i></div><small dir="ltr">${esc(shift.start)} - ${esc(shift.end)}</small></div>
     ${btn(I('mail', 17) + T('أرسل رسالة', 'Send message'), 'msgNew', e.id, 'primary block')}
     <div class="more">${btn(I('camera', 15) + T('شاشة الحاسوب', 'Computer'), 'officeScreen', e.id, 'sm')}${btn(T('شكل المجسم', 'Character'), 'officeLook', e.id, 'sm')}${btn(T('الدوام', 'Shift'), 'officeShift', e.id, 'sm')}</div>
-    ${list.length > 1 ? `<label class="moveto">${T('المكتب', 'Office')}<select data-move="${e.id}">${list.map((o, i) => `<option value="${esc(o.id)}"${o.id === officeOf(e) ? ' selected' : ''}>${esc(officeName(o, i))}</option>`).join('')}</select></label>` : ''}
+    ${list.length > 1 ? `<label class="moveto">${T('الغرفة', 'Room')}<select data-move="${e.id}">${list.map((o, i) => { const n = members(o.id).length, mine = o.id === officeOf(e); return `<option value="${esc(o.id)}"${mine ? ' selected' : ''}${n >= 6 && !mine ? ' disabled' : ''}>${esc(officeName(o, i))} (${n}/6)</option>`; }).join('')}</select></label>` : ''}
   </aside>`;
 }
 function greetHTML() {
@@ -217,14 +218,15 @@ function greetHTML() {
   return `<div class="glass greet" role="status"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><div><b>${esc(g.hello)}</b><p>${esc(g.text)}</p>${problem ? `<small>${problem}</small>` : ''}</div>${ibtn('next', T('إعادة الصوت', 'Play again'), 'officeSay', e.id, 'sm')}</div>`;
 }
 function hudHTML() {
-  const inside = state.tab === 'in', angles = inside ? ANGLES() : OUTSIDE(), list = offices();
+  const inside = state.tab === 'in', angles = inside ? ANGLES() : OUTSIDE(), list = offices(), b = brand();
   return `<div class="hud hud-top"><div class="tags"><span class="tag rec"><i></i>REC</span><span class="tag" id="camid">CAM ${inside ? (state.mode === 'room' ? '0' + (state.angle + 1) : state.mode === 'focus' ? '07' : '08') : '0' + (state.angle + 1)}</span><span class="tag" dir="ltr" id="camtime"></span></div>
-    <div class="tools">${ibtn(voiceOn ? 'volume' : 'mute', voiceOn ? T('كتم صوت الترحيب', 'Mute greeting') : T('تشغيل صوت الترحيب', 'Unmute greeting'), 'officeVoice', '', 'hud-btn ' + (voiceOn ? 'on' : 'muted'))}${btn(T('اسم الشركة', 'Company name'), 'officeBrand', '', 'hud-btn text')}${inside ? btn(state.arrange ? T('تم الترتيب', 'Done') : T('ترتيب المكاتب', 'Arrange desks'), 'officeArrange', '', 'hud-btn text ' + (state.arrange ? 'on' : '')) : ''}${btn(isFull() ? T('خروج من ملء الشاشة', 'Exit full screen') : T('ملء الشاشة', 'Full screen'), 'officeFull', '', 'hud-btn text full')}</div></div>
+    <div class="tools">${ibtn(voiceOn ? 'volume' : 'mute', voiceOn ? T('كتم صوت الترحيب', 'Mute greeting') : T('تشغيل صوت الترحيب', 'Unmute greeting'), 'officeVoice', '', 'hud-btn ' + (voiceOn ? 'on' : 'muted'))}${btn(T('اسم الشركة', 'Company name'), 'officeBrand', '', 'hud-btn text')}${inside ? btn(state.arrange ? T('تم الترتيب', 'Done') : T('ترتيب المكاتب', 'Arrange desks'), 'officeArrange', '', 'hud-btn text ' + (state.arrange ? 'on' : '')) : ''}${btn(isFull() ? T('خروج من ملء الشاشة', 'Exit full screen') : T('ملء الشاشة', 'Full screen'), 'officeFull', '', 'hud-btn text full')}</div>
+    <div class="brandtag"><b style="font-family:${esc(b.font)}">${esc(b.name)}</b>${b.sub ? `<span style="font-family:${esc(b.subFont)}">${esc(b.sub)}</span>` : ''}</div></div>
   ${cardHTML()}${state.mode === 'screen' && emp(state.focus) ? screenHTML(emp(state.focus)) : ''}
   <div class="hud hud-bottom">${greetHTML()}
     ${state.arrange ? `<p class="tag tip">${T('اسحب الموظف مع المكتب إلى أي مكان. بلوحة المفاتيح: اختر الاسم ثم استعمل الأسهم.', 'Drag a desk anywhere. With a keyboard: pick a name, then use the arrow keys.')}</p>` : ''}
     ${inside ? `<div class="row roster">${members().map((e) => chip(`<i class="dot ${online(e.id) ? 'on' : ''}" data-presence="${e.id}"></i>${esc(e.name)}`, 'officeFocus', e.id, state.focus === e.id)).join('')}</div>
-    <div class="row offices">${list.map((o, i) => chip(esc(officeName(o, i)), 'officeRoom', o.id, o.id === current().id)).join('')}${chip('+ ' + T('مكتب', 'Office'), 'officeAdd', '', false)}${ibtn('tool', T('تعديل المكتب', 'Edit office'), 'officeEdit', current().id, 'hud-btn')}</div>` : ''}
+    <div class="row offices">${list.map((o, i) => chip(esc(officeName(o, i)) + (list.length > 1 ? ` <small>${members(o.id).length}/6</small>` : ''), 'officeRoom', o.id, o.id === current().id)).join('')}${list.length < 6 ? chip('+ ' + T('غرفة', 'Room'), 'officeAdd', '', false) : ''}${ibtn('tool', T('تعديل الغرفة', 'Edit room'), 'officeEdit', current().id, 'hud-btn')}</div>` : ''}
     <div class="row angles" role="group" aria-label="${T('زوايا الكاميرا', 'Camera angles')}">${angles.map((a, i) => chip(`<b>${i + 1}</b><span>${a.name}</span>`, 'officeAngle', String(i), state.mode === 'room' && state.angle === i, `aria-label="${esc(a.name)}"`)).join('')}</div>
   </div>`;
 }
@@ -233,7 +235,7 @@ function belowHTML() {
   if (state.tab === 'out') return `<section class="panel designer"><h3>${T('شكل مبنى الشركة', 'Building style')}</h3><div class="actions">${STYLES().map(([id, text]) => btn(text, 'officeStyle', id, 'chipbtn ' + (ex.style === id ? 'on' : ''))).join('')}</div>
     <div class="actions">${COLORS.map((c) => `<button type="button" class="swatch ${ex.color === c ? 'on' : ''}" style="background:${c}" data-a="officeColor" data-id="${c}" aria-label="${c}"></button>`).join('')}</div></section>`;
   if (!staff().length) return empty('users', T('لا يوجد موظفون نشطون بعد.', 'No active employees yet.'), btn(T('إضافة موظف', 'Add employee'), 'go', 'staff', 'primary'));
-  return `<p class="hint">${T('اضغط على أي موظف لتقترب الكاميرا منه ويرحب بك. النقطة الخضراء تعني أنه متصل الآن. المجسمات وحركاتها رسوم للتوضيح.', 'Tap an employee to move the camera closer and be greeted. A green dot means signed in now. The figures and their movements are illustrations.')}</p>`;
+  return `<p class="hint">${T('اضغط على أي موظف لتقترب الكاميرا منه ويرحب بك. النقطة الخضراء تعني أنه متصل الآن. المجسمات وحركاتها رسوم للتوضيح.', 'Tap an employee to move the camera closer and be greeted. A green dot means signed in now. The figures and their movements are illustrations.')} ${T('يمكنك إنشاء غرفة أخرى بجانب الغرفة الرئيسية من زر «+ غرفة» — حتى ٦ غرف، و٦ موظفين في كل غرفة.', 'You can add another room beside the main room with “+ Room” — up to 6 rooms, 6 employees in each.')}</p>`;
 }
 const tabsHTML = () => [['in', T('داخل المكاتب', 'Inside')], ['out', T('مبنى الشركة', 'The building')]].map(([id, text]) => btn(text, 'officeTab', id, 'chipbtn ' + (state.tab === id ? 'on' : ''))).join('');
 
@@ -263,7 +265,8 @@ function goal() {
   if (state.tab === 'out') {
     const a = OUTSIDE()[state.angle], style = exterior().style;
     const half = style === 'campus' ? 7 : 5.6, top = style === 'tower' ? 12.2 : style === 'modern' ? 7.8 : style === 'factory' ? 8.5 : style === 'shop' ? 5 : 7;
-    const points = [[-half, 0, 2.6], [half, 0, 2.6], [-half, 0, -2.6], [half, 0, -2.6], [-half * 0.7, top, 0], [half * 0.7, top, 0], [0, -0.4, 6.4]];
+    const right = half + Math.max(0, offices().length - 1) * 2.4; // annex rooms sit beside the main building
+    const points = [[-half, 0, 2.6], [right, 0, 2.6], [-half, 0, -2.6], [right, 0, -2.6], [-half * 0.7, top, 0], [half * 0.7, top, 0], [0, -0.4, 6.4]];
     return S.fit({ tx: 0, ty: top / 3, tz: 0, yaw: a.yaw, pitch: a.pitch, dist: 34, f: 1, cx: 0, cy: 0 }, points, { x: 8, y: 52, w: w - 16, h: h - 120 });
   }
   const room = layout(), seat = state.focus && room.seats.get(state.focus);
@@ -317,9 +320,9 @@ function draw(now) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   const hour = new Date().getHours(), night = hour < 6 || hour >= 19, dusk = !night && (hour >= 17 || hour < 8);
   const b = brand(), v = S.view(state.cam), t = now;
-  const common = { t, night, dusk, still: still(), brand: b.name, sub: b.sub, fontBrand: b.font, fontSub: b.subFont, font: b.font, dir: dirNow(), accent: hex(co().prefs?.owner?.ui?.color, '#6c8cff') };
+  const common = { t, night, dusk, still: still(), brand: b.name, sub: b.sub, fontBrand: b.font, fontSub: b.subFont, font: b.font, dir: dirNow(), accent: hex(co().prefs?.owner?.ui?.color, '#6c8cff'), rooms: offices().length, currentRoom: offices().indexOf(current()), nextRoom: offices().length > 1 ? officeName(offices()[(offices().indexOf(current()) + 1) % offices().length]) : '' };
   hits = [];
-  if (state.tab === 'out') { S.exterior(ctx, v, Object.assign({}, common, exterior()), size); return; }
+  if (state.tab === 'out') { S.exterior(ctx, v, Object.assign({}, common, exterior(), { rooms: common.rooms, currentRoom: common.currentRoom }), size); return; }
   const bg = ctx.createLinearGradient(0, 0, 0, size.h); bg.addColorStop(0, '#0d1226'); bg.addColorStop(1, '#1a2140');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, size.w, size.h);
   const room = layout();
@@ -497,7 +500,7 @@ function mount(root) {
   canvas.addEventListener('pointercancel', () => { drag = null; redraw(); });
   canvas.addEventListener('click', tap);
   frame.addEventListener('keydown', keys);
-  frame.addEventListener('change', (e) => { if (!e.target.dataset.move) return; moveToOffice(e.target.dataset.move, e.target.value); state.office = e.target.value; sync(); });
+  frame.addEventListener('change', (e) => { if (!e.target.dataset.move) return; if (moveToOffice(e.target.dataset.move, e.target.value)) state.office = e.target.value; sync(); });
   sync(!state.cam);
   if (window.ResizeObserver) new window.ResizeObserver(() => { if (!canvas?.isConnected) return; measure(); retarget(true); redraw(); }).observe(canvas);
   document.fonts?.load?.(`700 20px ${brand().font}`).then(redraw).catch(() => {});
@@ -565,13 +568,18 @@ function editOffice(id) {
   const o = offices().find((x) => x.id === id);
   if (!o) return;
   const first = offices()[0] === o;
-  modal(T('المكتب', 'Office'), field(T('اسم المكتب', 'Office name'), 'name', 'maxlength="30"', officeName(o))
-    + (first ? '' : check(T('احذف هذا المكتب وانقل موظفيه إلى المكتب الأول', 'Delete this office and move its people to the first one'), 'remove', false)), (form) => {
+  modal(T('الغرفة', 'Room'), field(T('اسم الغرفة', 'Room name'), 'name', 'maxlength="30"', officeName(o))
+    + (first ? '' : check(T('احذف هذه الغرفة وانقل موظفيها إلى الغرف ذات الأماكن الشاغرة', 'Delete this room and move its people to rooms with free places'), 'remove', false)), (form) => {
     const d = data(form);
     if (d.remove && !first) {
-      staff().concat(co().employees.filter((e) => !e.active)).forEach((e) => { if (e.seat?.o === o.id) delete e.seat; });
-      co().offices = offices().filter((x) => x !== o);
-      state.office = offices()[0].id;
+      const rest = offices().filter((x) => x !== o);
+      const displaced = co().employees.filter((e) => e.seat?.o === o.id);
+      const activeCount = displaced.filter((e) => e.active).length;
+      const freePlaces = rest.reduce((s, r) => s + Math.max(0, 6 - members(r.id).length), 0);
+      if (freePlaces < activeCount) { toast(T('لا مكان لموظفي هذه الغرفة في الغرف الأخرى. انقل بعضهم أولاً أو أنشئ غرفة جديدة.', 'No room for this room’s people elsewhere. Move some first or create a new room.'), true); return; }
+      displaced.forEach((e) => { const target = rest.find((r) => members(r.id).length < 6) || rest[0]; e.seat = { o: target.id }; });
+      co().offices = rest;
+      state.office = rest[0].id;
     } else o.name = d.name === officeName(o) && !o.name ? '' : d.name;
     save(); done();
   });
@@ -599,8 +607,8 @@ const actions = {
   officeArrange: () => { hush(); state.arrange = !state.arrange; state.mode = 'room'; state.focus = ''; if (state.arrange) state.angle = 3; sync(); },
   officeRoom: (id) => { hush(); Object.assign(state, { office: id, focus: '', mode: 'room' }); sync(true); },
   officeAdd: () => {
-    if (offices().length >= 12) return;
-    nameModal(T('اسم المكتب الجديد', 'New office name'), '', (name) => {
+    if (offices().length >= 6) { toast(T('الحد الأقصى ٦ غرف', 'Maximum 6 rooms')); return; }
+    nameModal(T('اسم الغرفة الجديدة', 'New room name'), '', (name) => {
       const o = { id: uid(), name: name.slice(0, 30) };
       offices().push(o); save(); Object.assign(state, { office: o.id, focus: '', mode: 'room' }); render();
     });
@@ -620,5 +628,5 @@ function unfocus() {
 }
 function leavePage() { hush(); exitFull(); window.clearInterval(ticker); }
 
-return { view, mount, actions, reset, beat, leave, online, unfocus, leavePage, isFull, sync: () => sync(true), place, layout, moveToOffice, focused: () => state.focus || frame?.classList.contains('faux-full') };
+return { view, mount, actions, reset, beat, leave, online, unfocus, leavePage, isFull, sync: () => sync(true), place, layout, moveToOffice, roomList: () => offices().map((o, i) => ({ id: o.id, name: officeName(o, i), count: members(o.id).length })), roomCount: () => offices().length, roomFull: (id) => members(id).length >= 6, focused: () => state.focus || frame?.classList.contains('faux-full') };
 };
