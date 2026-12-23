@@ -107,10 +107,10 @@ const dept = (id) => co().depts.find((d) => d.id === id);
 const emp = (id) => co().employees.find((e) => e.id === id);
 const deptOf = (toolId) => co().depts.find((d) => d.tools.some((t) => t.id === toolId));
 // 0 none, 1 view, 2 add & edit, 3 also delete. Being named in a signature step grants viewing.
-const level = (t) => (isOwner() ? 1 : Math.max(num(me()?.perms?.[t.id]), C.isSigner(t, me()?.id) ? 1 : 0));
+const level = (t) => (isOwner() ? 1 : me()?.noKey ? 0 : Math.max(num(me()?.perms?.[t.id]), C.isSigner(t, me()?.id) ? 1 : 0));
 const myDepts = () => co().depts.filter((d) => isOwner() || d.tools.some((t) => level(t)));
 const myTools = () => allTools().filter((t) => level(t));
-const canSign = (t, row) => { const s = C.nextStep(t, row); return !!s && !isOwner() && C.maySign(s, me().id, level(t)); };
+const canSign = (t, row) => { const s = C.nextStep(t, row); return !!s && !isOwner() && !me()?.noKey && C.maySign(s, me().id, level(t)); };
 const canCreate = (t) => !isOwner() && (C.flowOf(t).length ? C.maySign(C.flowOf(t)[0], me().id, level(t)) : level(t) >= 2);
 const canEdit = (t) => !isOwner() && !C.flowOf(t).length && level(t) >= 2;
 const pending = () => (isOwner() ? allTools().flatMap((t) => t.rows.filter((r) => C.nextStep(t, r)).map((r) => ({ t, r })))
@@ -638,7 +638,7 @@ function stepModal(toolId, stepId) {
   const inputs = t.fields.filter((f) => !C.COMPUTED.includes(f.type));
   modal((old ? T('تعديل خطوة', 'Edit step') : T('خطوة توقيع جديدة', 'New signature step')) + ' — ' + esc(t.name),
     field(T('اسم الخطوة', 'Step name'), 'name', 'required maxlength="60" placeholder="' + T('مثال: موافقة المحاسب', 'e.g. Accountant approval') + '"', old?.name) +
-    `<fieldset class="wide"><legend>${T('من يوقّع؟ (بلا اختيار: أي موظف لديه صلاحية الإضافة)', 'Who signs? (none selected: anyone with add access)')}</legend>${co().employees.map((e) => check(esc(e.name) + (e.title ? ` <small>${esc(e.title)}</small>` : ''), 'who_' + e.id, old?.who.includes(e.id))).join('') || `<p class="muted">${T('لا يوجد موظفون', 'No employees')}</p>`}</fieldset>` +
+    `<fieldset class="wide"><legend>${T('من يوقّع؟ (بلا اختيار: أي موظف لديه صلاحية الإضافة)', 'Who signs? (none selected: anyone with add access)')}</legend>${co().employees.filter((e) => !e.noKey).map((e) => check(esc(e.name) + (e.title ? ` <small>${esc(e.title)}</small>` : ''), 'who_' + e.id, old?.who.includes(e.id))).join('') || `<p class="muted">${T('لا يوجد موظفون لديهم مفتاح', 'No employees with a key')}</p>`}</fieldset>` +
     `<fieldset class="wide"><legend>${T('الحقول التي يملؤها في هذه الخطوة', 'Fields filled at this step')}</legend>${inputs.map((f) => check(esc(L(f)), 'fld_' + f.k, old?.fields.includes(f.k))).join('')}</fieldset><p class="muted wide">${T('الحقول غير المحددة في أي خطوة تُملأ في الخطوة الأولى.', 'Fields not assigned to any step are filled in the first one.')}</p>`,
     (form) => {
       const d = data(form);
@@ -654,13 +654,19 @@ function stepModal(toolId, stepId) {
 
 /* ---------- owner: employees and company ---------- */
 function staffView() {
-  return shell(pageHead(T('الموظفون', 'Employees'), T('لكل موظف مفتاح خاص وصلاحيات مستقلة.', 'Each employee has a personal key and separate permissions.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary'))
-    + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}</small></div>${e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
-      <code class="key sm">X•••-••••-••••-••••</code><p class="muted">${allTools().filter((t) => e.perms[t.id] || C.isSigner(t, e.id)).length} ${T('أداة متاحة', 'tools available')}</p>
-      <div class="actions">${btn(I('lock', 15) + T('الصلاحيات', 'Permissions'), 'perms', e.id, 'sm primary')}${btn(I('key', 15) + T('إظهار المفتاح', 'Reveal key'), 'reveal', e.id, 'sm')}${btn(T('مفتاح جديد', 'New key'), 'rekey', e.id, 'sm')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div></article>`).join('')}</div>`);
+  return shell(pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary'))
+    + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}</small></div>${e.noKey ? `<span class="badge bad">${T('بدون رمز أمان', 'No security code')}</span>` : e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
+      ${e.noKey ? `<p class="muted">${T('موظف فقط: بلا مفتاح دخول وبلا أي صلاحيات.', 'Employee only: no access key and no permissions.')}</p>`
+        + `<div class="actions">${btn(I('key', 15) + T('إصدار مفتاح له لاحقاً', 'Issue a key later'), 'rekey', e.id, 'sm primary')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`
+        : `<code class="key sm">X•••-••••-••••-••••</code><p class="muted">${allTools().filter((t) => e.perms[t.id] || C.isSigner(t, e.id)).length} ${T('أداة متاحة', 'tools available')}</p>
+      <div class="actions">${btn(I('lock', 15) + T('الصلاحيات', 'Permissions'), 'perms', e.id, 'sm primary')}${btn(I('key', 15) + T('إظهار المفتاح', 'Reveal key'), 'reveal', e.id, 'sm')}${btn(T('مفتاح جديد', 'New key'), 'rekey', e.id, 'sm')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`}</article>`).join('')}</div>`);
 }
 const showKey = (e, key) => modal(T('مفتاح مرور', 'Access key') + ' — ' + esc(e.name), `<div class="wide center"><code class="key">${esc(key)}</code><div class="actions center">${btn(T('نسخ', 'Copy'), 'copy', key, 'primary')}</div></div>`, null);
 function permsModal(e) {
+  if (e.noKey) { // no code means no permissions: the employee is only listed in the company
+    modal(T('صلاحيات', 'Permissions') + ' — ' + esc(e.name), `<p class="wide">${T('هذا الموظف أُنشئ بلا رمز أمان، لذلك لا صلاحيات له إطلاقاً — هو موظف فقط. لإعطائه صلاحيات، أصدر له مفتاحاً أولاً من زر «إصدار مفتاح له لاحقاً» في بطاقته.', 'This employee was created without a security code, so they have no permissions at all — employee only. To grant permissions, issue them a key first with the “Issue a key later” button on their card.')}</p>`, null);
+    return;
+  }
   const levels = [['0', T('مخفية', 'Hidden')], ['1', T('عرض فقط', 'View')], ['2', T('إضافة وتعديل', 'Add & edit')], ['3', T('تحكم كامل (مع الحذف)', 'Full (with delete)')]];
   const body = co().depts.map((d) => `<fieldset class="wide"><legend>${esc(d.name)}</legend>${select(T('الكل في هذا القسم', 'All in this department'), '_all', [['', '—'], ...levels], '', 'data-all')}
     ${d.tools.map((t) => select(esc(t.name), t.id, levels, String(e.perms[t.id] || 0))).join('') || '<p class="muted">—</p>'}</fieldset>`).join('');
@@ -671,9 +677,22 @@ function permsModal(e) {
     save(); closeModal(); render(); toast(T('حُفظت الصلاحيات', 'Permissions saved'));
   });
 }
-async function addEmployee(company, name, title, code) {
-  const e = { id: uid(), name, title, perms: {}, active: true };
-  const key = await C.setEmployeeKey(company, e, code);
+/* Rooms hold at most 6 active employees each (up to 6 rooms); the office screen mirrors these counts. */
+const ROOM_MAX = 6;
+function companyOffices(company) {
+  if (!company.offices?.length) company.offices = [{ id: uid(), name: '' }];
+  return company.offices;
+}
+function roomOf(company, e) { return companyOffices(company).some((o) => o.id === e.seat?.o) ? e.seat.o : companyOffices(company)[0].id; }
+const roomLoad = (company, id) => company.employees.filter((x) => x.active && roomOf(company, x) === id).length;
+const freeRoom = (company) => companyOffices(company).find((o) => roomLoad(company, o.id) < ROOM_MAX);
+async function addEmployee(company, name, title, code, officeId = '') {
+  const chosen = companyOffices(company).find((o) => o.id === officeId);
+  const room = (chosen && roomLoad(company, chosen.id) < ROOM_MAX) ? chosen : freeRoom(company);
+  if (!room) throw new Error(T('كل الغرف ممتلئة (٦ موظفين في كل غرفة). أنشئ غرفة جديدة أولاً.', 'All rooms are full (6 employees per room). Create a new room first.'));
+  const e = { id: uid(), name, title, perms: {}, active: true, seat: { o: room.id } };
+  let key = null;
+  if (code) key = await C.setEmployeeKey(company, e, code); else e.noKey = true; // no code: no key, no permissions — just an employee
   company.employees.push(e);
   return { e, key };
 }
@@ -759,7 +778,7 @@ const forms = {
     if (key.length === 16 && key[0] === 'X') {
       for (const c of DB.companies) {
         const hash = await C.derive(key, c.salt);
-        const e = c.employees.find((x) => x.keyHash === hash && x.active);
+        const e = c.employees.find((x) => x.keyHash && x.keyHash === hash && x.active); // code-less employees have no keyHash and can never sign in
         if (e) { setSession({ company: c.id, role: 'employee', employee: e.id }); return go('dash'); }
       }
     }
@@ -863,18 +882,43 @@ const ownerActions = {
   step: (id, el) => stepModal(id, el.dataset.step),
   stepUp: (id, el) => { const flow = tool(id).flow, i = flow.findIndex((s) => s.id === el.dataset.step); if (i > 0) { flow.splice(i - 1, 0, flow.splice(i, 1)[0]); save(); render(); } },
   stepDel: (id, el) => confirmBox(T('إزالة الخطوة؟ العمليات التي لم يبقَ لها توقيع مطلوب ستُعتمد.', 'Remove the step? Operations with no remaining signature become approved.'), () => { const t = tool(id); t.flow = t.flow.filter((s) => s.id !== el.dataset.step); C.settle(t); save(); render(); }),
-  newEmp: () => modal(T('موظف جديد', 'New employee'), field(T('اسم الموظف', 'Employee name'), 'name', 'required maxlength="80"') + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"') + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" maxlength="6" required dir="ltr" autocomplete="off"'),
-    async (form) => {
-      const d = data(form);
-      if (!(await checkCode(co(), d.code))) return fail(form, T('رمز الأمان غير صحيح', 'Wrong security code'));
-      const { e, key } = await addEmployee(co(), d.name, d.title, d.code.toUpperCase());
-      save(); render(); showKey(e, key);
-    }, T('إنشاء المفتاح', 'Create key')),
-  reveal: (id) => askCode(T('إظهار المفتاح', 'Reveal key'), async (code) => showKey(emp(id), await C.unseal(emp(id).sealed, code, co().salt))),
+  newEmp: () => {
+    const rooms = companyOffices(co()).map((o, i) => [o.id, `${o.name || (i === 0 ? T('الغرفة الرئيسية', 'Main room') : T('غرفة ', 'Room ') + (i + 1))} (${roomLoad(co(), o.id)}/${ROOM_MAX})`]);
+    modal(T('موظف جديد', 'New employee'), field(T('اسم الموظف', 'Employee name'), 'name', 'required maxlength="80"') + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"')
+      + select(T('الغرفة', 'Room'), 'room', rooms, freeRoom(co())?.id || '')
+      + check(T('بدون رمز أمان — موظف فقط بلا صلاحيات ولا مفتاح دخول', 'No security code — employee only, no permissions and no access key'), 'nocode', false)
+      + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" maxlength="6" dir="ltr" autocomplete="off"')
+      + `<p class="muted wide">${T('رمز الأمان هنا هو رمز المدير نفسه: به يُختم مفتاح الموظف. اختر «بدون رمز أمان» لمن لا يحتاج حساباً — يُضاف للسجل والمكتب فقط، ويمكن إصدار مفتاح له لاحقاً.', 'The security code here is the manager’s own code: it seals the employee’s key. Choose “No security code” for anyone who needs no account — they join the roster and the office only, and a key can be issued later.')}</p>`,
+      async (form) => {
+        const d = data(form);
+        if (d.room && roomLoad(co(), d.room) >= ROOM_MAX) return fail(form, T('هذه الغرفة ممتلئة (٦ موظفين). اختر غرفة أخرى أو أنشئ غرفة جديدة من شاشة المكتب.', 'This room is full (6 employees). Choose another room or create a new one from the office screen.'));
+        if (!d.nocode && !(await checkCode(co(), d.code || ''))) return fail(form, T('رمز الأمان غير صحيح', 'Wrong security code'));
+        const { e, key } = await addEmployee(co(), d.name, d.title, d.nocode ? null : d.code.toUpperCase(), d.room);
+        save(); closeModal(); render();
+        if (key) showKey(e, key); else toast(T('أُضيف الموظف بلا رمز أمان: بلا صلاحيات وبلا دخول.', 'Employee added without a security code: no permissions and no access.'));
+      }, T('إنشاء المفتاح', 'Create key'));
+    const form = document.querySelector('#bp-dlg form');
+    const codeEl = form?.querySelector('[name=code]'), noEl = form?.querySelector('[name=nocode]');
+    const syncCode = () => { if (codeEl && noEl) { codeEl.disabled = noEl.checked; codeEl.required = !noEl.checked; } };
+    form?.addEventListener('change', syncCode); syncCode();
+  },
+  reveal: (id) => { const e = emp(id); if (!e?.sealed) return toast(T('هذا الموظف بلا مفتاح (أُنشئ بلا رمز أمان).', 'This employee has no key (created without a security code).'), true); askCode(T('إظهار المفتاح', 'Reveal key'), async (code) => showKey(e, await C.unseal(e.sealed, code, co().salt))); },
   rekey: (id) => askCode(T('إصدار مفتاح جديد (يُلغى القديم)', 'Issue a new key (the old one stops working)'), async (code) => { const key = await C.setEmployeeKey(co(), emp(id), code); save(); render(); showKey(emp(id), key); }),
   perms: (id) => permsModal(emp(id)),
-  toggleEmp: (id) => { emp(id).active = !emp(id).active; save(); render(); },
-  delEmp: (id) => confirmBox(T('حذف الموظف وإلغاء مفتاحه؟', 'Delete the employee and revoke the key?'), () => {
+  toggleEmp: (id) => {
+    const e = emp(id);
+    if (!e) return;
+    if (!e.active) { // re-enabling must respect the 6-per-room cap
+      const here = roomOf(co(), e);
+      if (roomLoad(co(), here) >= ROOM_MAX) {
+        const free = freeRoom(co());
+        if (!free) return toast(T('كل الغرف ممتلئة (٦ موظفين في كل غرفة). أنشئ غرفة جديدة أولاً.', 'All rooms are full (6 employees per room). Create a new room first.'), true);
+        e.seat = { o: free.id };
+      }
+    }
+    e.active = !e.active; save(); render();
+  },
+  delEmp: (id) => confirmBox(emp(id)?.noKey ? T('حذف هذا الموظف؟', 'Delete this employee?') : T('حذف الموظف وإلغاء مفتاحه؟', 'Delete the employee and revoke the key?'), () => {
     co().employees = co().employees.filter((e) => e.id !== id);
     // Never widen a step to "anyone" just because its only signer left: the owner must reassign it.
     allTools().forEach((t) => C.flowOf(t).forEach((s) => { if (s.who.length > 1) s.who = s.who.filter((x) => x !== id); }));

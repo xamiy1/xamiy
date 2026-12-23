@@ -362,6 +362,10 @@ html.noscroll .side,html.noscroll .bar{visibility:hidden}
 .tag.rec i{width:8px;height:8px;border-radius:50%;background:#ef4444;animation:blinkrec 1.2s steps(2,start) infinite}
 @keyframes blinkrec{to{visibility:hidden}}
 .tools{justify-content:flex-end;margin-inline-start:auto}
+.brandtag{position:absolute;top:-.2rem;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;max-width:40vw;background:#0f142acc;border:1px solid #ffffff2e;border-radius:14px;padding:.35rem 1.1rem;backdrop-filter:blur(10px);line-height:1.3;box-shadow:0 4px 18px #0006}
+.brandtag b{display:block;font-size:1.12rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brandtag span{display:block;font-size:.7rem;color:#c6d2ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio .hud-chip small{font-size:.68rem;opacity:.85;font-weight:700}
 .studio .btn.hud-btn,.studio .btn.hud-chip{background:#0f142acc;border:1px solid #ffffff2e;color:#fff;backdrop-filter:blur(10px);font-size:.78rem;padding:.35rem .7rem;min-height:34px}
 .studio .btn.hud-btn.icon{padding:.35rem .5rem}
 .studio .btn.hud-btn.muted{opacity:.6}
@@ -428,6 +432,9 @@ html.noscroll .side,html.noscroll .bar{visibility:hidden}
 .tag[dir=ltr]{display:none}
 .pc{inset:5.6rem .4rem 3.6rem;border-width:6px}
 .pcbody{grid-template-columns:96px minmax(0,1fr)}
+.brandtag{position:static;transform:none;flex:1 0 100%;order:3;max-width:100%;padding:.25rem .8rem}
+.brandtag b{font-size:.92rem}
+.brandtag span{display:none}
 }
 @media(min-width:641px){.studio[data-mode=focus] .hud-bottom .roster,.studio[data-mode=focus] .hud-bottom .offices{display:none}}
 .studio[data-mode=screen] .hud-bottom :is(.roster,.offices){display:none}
