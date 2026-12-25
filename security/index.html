@@ -52,14 +52,14 @@ h1{{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-b
 <li>بعد ٣ محاولات خاطئة يُقفل الدخول مؤقتاً (٣ دقائق، ثم ٣٠ دقيقة، ثم تحقق برمزي) لحماية حسابك من التخمين.</li>
 <li>رمز أمان الشركة في القسم المتقدم يخضع للسياسة نفسها، ولا يمكن استرجاعه عند نسيانه.</li></ul></section>
 <section class="sec"><h2>أين تعيش بياناتك؟</h2><ul>
-<li>في هذه النسخة، كل بياناتك محلية داخل متصفح جهازك فقط: لا خوادم خارجية، ولا مزامنة سحابية، ولا مشاركة مع أطراف ثالثة.</li>
+<li>بياناتك محفوظة محلياً على جهازك وتُزامَن إلى قاعدتنا السحابية (Supabase) عندما تكون مفعّلة، بصلاحيات مقيدة بحسابك وحده (RLS)، ودون مشاركة مع أي طرف ثالث.</li>
 <li>النسخة الاحتياطية اختيارية وبيدك: صدّرها ملفاً واحفظه حيث تثق، واستعدها عند الحاجة بعد تأكيد صريح.</li>
 <li>لأن البيانات محلية، فإن مسح بيانات المتصفح يزيلها نهائياً — احتفظ بنسخة احتياطية من وقت لآخر.</li></ul></section>
 <section class="sec"><h2>ممارسات نوصي بها</h2><ul>
 <li>استخدم كلمة مرور قوية مختلفة عن حساباتك الأخرى، ولا تشارك جهازك مع من لا تثق به.</li>
 <li>فعّل قفل الأرصدة بالأرقام من إعدادات القسم الشخصي عند العمل في أماكن عامة.</li>
 <li>راجع قواعد الربط بين القسمين دورياً للتأكد أن النقل التلقائي مضبوط كما تريد.</li></ul></section>
-<section class="sec" dir="ltr"><h2>Security standards</h2><p>Passwords are stored only as <b>SHA-256</b> hashes with a strict strength policy and lockouts after repeated failures. All data lives locally in your browser — no external servers in this version — with optional backup files under your full control.</p><a class="btn" href="/privacy/">Read the Privacy Policy</a></section>
+<section class="sec" dir="ltr"><h2>Security standards</h2><p>Passwords are stored only as <b>SHA-256</b> hashes with a strict strength policy and lockouts after repeated failures. Your data lives on your device and syncs to our cloud database (Supabase) when enabled, restricted to your account only (RLS), with no sharing with any third party.</p><a class="btn" href="/privacy/">Read the Privacy Policy</a></section>
 </main>
 <footer class="foot">جميع الحقوق محفوظة لموقع XAMİY © 2026 · <a href="/privacy/">سياسة الخصوصية</a> · <a href="/security/">معايير الأمان</a></footer>
 <script>

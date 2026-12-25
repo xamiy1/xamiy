@@ -1,0 +1,289 @@
+/* XAMİY — Supabase cloud sync (Phase 1: Auth + profile/data/BP mirrors).
+   Inert unless window.XAM_SUPA has a url + anonKey and supabase-js loaded.
+   Local storage stays the offline source of truth on this device; cloud
+   rows are mirrors keyed by auth user id with Row Level Security. */
+(function () {
+  'use strict';
+  var BP_KEY = 'xamiy-business-pro-v1';
+  var client = null, clientKey = '', uid = null, email = null;
+  var bpSnapshot = '', lastPush = 0, pushing = false, suppress = false;
+
+  function cfg() { return (typeof window !== 'undefined' && window.XAM_SUPA) || {}; }
+  function enabled() {
+    var c = cfg();
+    return !!(c.url && c.anonKey && window.supabase && typeof window.supabase.createClient === 'function');
+  }
+  function getClient() {
+    if (!enabled()) return null;
+    var c = cfg(), key = c.url + '|' + c.anonKey;
+    if (!client || clientKey !== key) {
+      client = window.supabase.createClient(c.url, c.anonKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+      clientKey = key;
+    }
+    return client;
+  }
+  function syncFlag(em) { return 'xamiy-cloud-synced-' + em; }
+  function markSynced(em, id) { try { localStorage.setItem(syncFlag(em), id); } catch (e) {} }
+  function isSynced(em, id) { try { return localStorage.getItem(syncFlag(em)) === id; } catch (e) { return false; } }
+  function isNetworkErr(e) {
+    var m = String((e && (e.message || e)) || '').toLowerCase();
+    return /fetch|network|failed to fetch|load failed|timeout|unavailable/.test(m);
+  }
+  function cloudErr(e) {
+    var m = String((e && (e.message || e)) || '');
+    if (/invalid login credentials/i.test(m)) return t('cloudBadCred');
+    if (isNetworkErr(e)) return t('cloudNet');
+    return m || t('cloudFail');
+  }
+  function bpDBLocal() {
+    try { return JSON.parse(localStorage.getItem(BP_KEY) || '') || { companies: [] }; }
+    catch (e) { return { companies: [] }; }
+  }
+  function bpOwnedLocal(em) {
+    var low = String(em || '').toLowerCase();
+    return (bpDBLocal().companies || []).filter(function (c) {
+      return c.ownerEmail === em || String(c.email || '').toLowerCase() === low;
+    });
+  }
+  function saveLocal() { suppress = true; try { save(); } catch (e) {} window.__xDirty = 0; suppress = false; }
+
+  async function pushAll(id, em) {
+    var cl = getClient(); if (!cl || !em) return false;
+    try {
+      var u = S.users[em]; if (!u) return false;
+      var now = new Date().toISOString();
+      var pr = await cl.from('profiles').upsert({
+        id: id, email: em, name: u.name || '', cur: u.cur || 'USD',
+        secs: u.secs || null, setup: u.setup ? 1 : 0, sec: u.sec || 'personal',
+        sec_tools: u.secTools || null, tool_order: u.toolOrder || null,
+        sec_cfg: u.secCfg || null, links: u.links || null, bizs: u.bizs || null,
+        cur_biz: u.curBiz || null, updated_at: now
+      }, { onConflict: 'id' });
+      if (pr && pr.error) throw pr.error;
+      var keys = Object.keys(S.d || {}).filter(function (k) { return k === em || k.indexOf(em + ':') === 0; });
+      var rows = keys.map(function (k) { return { user_id: id, bucket: k.slice(em.length), data: S.d[k], updated_at: now }; });
+      if (rows.length) {
+        var ur = await cl.from('user_data').upsert(rows, { onConflict: 'user_id,bucket' });
+        if (ur && ur.error) throw ur.error;
+      }
+      var ex = await cl.from('user_data').select('bucket').eq('user_id', id);
+      var existing = ((ex && ex.data) || []).map(function (r) { return r.bucket; });
+      var mine = {};
+      rows.forEach(function (r) { mine[r.bucket] = 1; });
+      for (var i = 0; i < existing.length; i++) {
+        if (!mine[existing[i]]) {
+          await cl.from('user_data').delete().eq('user_id', id).eq('bucket', existing[i]);
+        }
+      }
+      var owned = bpOwnedLocal(em);
+      if (owned.length) {
+        var br = await cl.from('bp_companies').upsert(owned.map(function (c) {
+          return { id: String(c.id), owner_id: id, owner_email: em, data: c, updated_at: now };
+        }), { onConflict: 'id' });
+        if (br && br.error) throw br.error;
+      }
+      var exb = await cl.from('bp_companies').select('id').eq('owner_id', id);
+      var exIds = ((exb && exb.data) || []).map(function (r) { return String(r.id); });
+      var myIds = {};
+      owned.forEach(function (c) { myIds[String(c.id)] = 1; });
+      for (var j = 0; j < exIds.length; j++) {
+        if (!myIds[exIds[j]]) await cl.from('bp_companies').delete().eq('id', exIds[j]).eq('owner_id', id);
+      }
+      markSynced(em, id);
+      bpSnapshot = localStorage.getItem(BP_KEY) || '';
+      lastPush = Date.now();
+      return true;
+    } catch (e) {
+      try { console.warn('[xamiy-cloud] push failed', e); } catch (_) {}
+      return false;
+    }
+  }
+
+  async function pullAll(id, em, pwHash) {
+    var cl = getClient(); if (!cl || !em) return false;
+    try {
+      var pr = await cl.from('profiles').select('*').eq('id', id).maybeSingle();
+      var row = pr && pr.data;
+      var u = S.users[em];
+      if (!u) {
+        u = S.users[em] = { pw: pwHash || '', name: em.split('@')[0], plan: 'free', cur: 'USD', secs: ['personal'], setup: 1, sec: 'personal' };
+      }
+      if (pwHash) u.pw = pwHash;
+      if (!row) {
+        if (!u.setup) { u.setup = 1; u.secs = u.secs && u.secs.length ? u.secs : ['personal']; }
+        saveLocal();
+        return pushAll(id, em);
+      }
+      if (row.name) u.name = row.name;
+      if (row.cur) u.cur = row.cur;
+      if (Array.isArray(row.secs) && row.secs.length) u.secs = row.secs;
+      if (row.setup) u.setup = row.setup;
+      if (row.sec) u.sec = row.sec;
+      if (row.sec_tools) u.secTools = row.sec_tools;
+      if (row.tool_order) u.toolOrder = row.tool_order;
+      if (row.sec_cfg) u.secCfg = row.sec_cfg;
+      if (row.links) u.links = row.links;
+      if (row.bizs) u.bizs = row.bizs;
+      if (row.cur_biz) u.curBiz = row.cur_biz;
+      u.plan = u.plan || 'free';
+      S.sess = em;
+      var dr = await cl.from('user_data').select('*').eq('user_id', id);
+      ((dr && dr.data) || []).forEach(function (r) { S.d[em + (r.bucket || '')] = r.data; });
+      saveLocal();
+      var br = await cl.from('bp_companies').select('*').eq('owner_id', id);
+      var cloudCos = ((br && br.data) || []).map(function (r) { return r.data; }).filter(Boolean);
+      if (cloudCos.length) {
+        var db = bpDBLocal();
+        var byId = {};
+        (db.companies || []).forEach(function (c) { byId[String(c.id)] = c; });
+        cloudCos.forEach(function (c) { byId[String(c.id)] = c; });
+        db.companies = Object.keys(byId).map(function (k) { return byId[k]; });
+        try { localStorage.setItem(BP_KEY, JSON.stringify(db)); } catch (e) {}
+        bpSnapshot = localStorage.getItem(BP_KEY) || '';
+      }
+      markSynced(em, id);
+      return true;
+    } catch (e) {
+      try { console.warn('[xamiy-cloud] pull failed', e); } catch (_) {}
+      return false;
+    }
+  }
+
+  async function tryAuth(mode, em, password) {
+    var cl = getClient(); if (!cl) return { action: 'fallback' };
+    if (mode === 'signup') {
+      try {
+        if (!(typeof document !== 'undefined' && document.querySelector('#agree') && document.querySelector('#agree').checked)) return { action: 'msg', text: t('agreeReq') };
+        if (typeof pwOk === 'function' && !pwOk(password)) return { action: 'msg', text: t('pwBad') };
+      } catch (e) {}
+      var secs = [];
+      try { secs = ALLSEC4.filter(function (x) { return suSecs.has(x); }); } catch (e) { secs = ['personal']; }
+      if (!secs.length) return { action: 'msg', text: t('secPickReq') };
+      var nm = '';
+      try { nm = ((document.querySelector('#suName') || {}).value || '').trim(); } catch (e) {}
+      var su = await cl.auth.signUp({ email: em, password: password, options: { data: { name: nm, secs: secs } } });
+      if (su.error) return { action: 'msg', text: cloudErr(su.error) };
+      if (!su.data || !su.data.session) return { action: 'msg', text: t('cloudConfirm') };
+      uid = su.data.user.id; email = em;
+      var H = '';
+      try { H = await hash(password); } catch (e) {}
+      S.users[em] = { pw: H, name: nm || em.split('@')[0], plan: 'free', cur: 'USD', secs: secs, setup: 1, sec: secs.find(function (x) { return x !== 'businesspro'; }) || secs[0] };
+      try { if (intentSec == 'businesspro' && secs.indexOf('businesspro') >= 0) intentBp = 1; } catch (e) {}
+      markSynced(em, uid);
+      await pushAll(uid, em);
+      return { action: 'enter' };
+    }
+    if (mode === 'login') {
+      var si = await cl.auth.signInWithPassword({ email: em, password: password });
+      if (si.error) {
+        if (isNetworkErr(si.error)) return { action: 'fallback' };
+        return { action: 'msg', text: cloudErr(si.error) };
+      }
+      uid = si.data.user.id; email = em;
+      var H2 = '';
+      try { H2 = await hash(password); } catch (e) {}
+      var local = S.users[em];
+      if (local && !isSynced(em, uid)) {
+        if (H2) local.pw = H2;
+        markSynced(em, uid);
+        saveLocal();
+        await pushAll(uid, em);
+        return { action: 'enter' };
+      }
+      await pullAll(uid, em, H2);
+      return { action: 'enter' };
+    }
+    return { action: 'fallback' };
+  }
+
+  async function sendReset(em) {
+    var cl = getClient(); if (!cl) return { ok: false, text: t('cloudOff') };
+    try {
+      var r = await cl.auth.resetPasswordForEmail(em, { redirectTo: location.origin + '/?auth=login' });
+      if (r.error) return { ok: false, text: cloudErr(r.error) };
+      return { ok: true, text: t('cloudResetSent') };
+    } catch (e) { return { ok: false, text: cloudErr(e) }; }
+  }
+
+  async function signOut() {
+    var cl = getClient(); uid = null; email = null;
+    if (cl) { try { await cl.auth.signOut(); } catch (e) {} }
+  }
+
+  async function pushNow() {
+    var cl = getClient(); if (!cl) return false;
+    try {
+      if (!uid) {
+        var ses = await cl.auth.getSession();
+        var usr = ses && ses.data && ses.data.session && ses.data.session.user;
+        if (usr) { uid = usr.id; email = usr.email; }
+      }
+    } catch (e) {}
+    if (!uid || !S.sess) return false;
+    pushing = true;
+    try { return await pushAll(uid, S.sess); } finally { pushing = false; }
+  }
+
+  async function pullNow() {
+    var cl = getClient(); if (!cl || !uid || !S.sess) return false;
+    var ok = await pullAll(uid, S.sess, '');
+    if (ok) { try { refresh(); } catch (e) {} }
+    return ok;
+  }
+
+  async function syncNow() {
+    if (!enabled()) { try { toast(t('cloudOff'), true); } catch (e) {} return false; }
+    if (!uid) { try { toast(t('cloudFail'), true); } catch (e) {} return false; }
+    return pushNow();
+  }
+
+  function loop() {
+    setInterval(function () {
+      try {
+        if (!enabled() || pushing || !uid || typeof S === 'undefined' || !S.sess) return;
+        var bpRaw = '';
+        try { bpRaw = localStorage.getItem(BP_KEY) || ''; } catch (e) {}
+        var bpChanged = bpRaw !== bpSnapshot;
+        if ((window.__xDirty || bpChanged) && Date.now() - lastPush > 1500) {
+          window.__xDirty = 0;
+          pushNow();
+        }
+      } catch (e) {}
+    }, 2500);
+    try {
+      window.addEventListener('online', function () { window.__xDirty = 1; });
+    } catch (e) {}
+  }
+
+  async function init() {
+    try { bpSnapshot = localStorage.getItem(BP_KEY) || ''; } catch (e) {}
+    loop();
+    var cl = getClient(); if (!cl) return;
+    try {
+      var ses = await cl.auth.getSession();
+      var usr = ses && ses.data && ses.data.session && ses.data.session.user;
+      if (usr && typeof S !== 'undefined' && S.sess === usr.email) {
+        uid = usr.id; email = usr.email;
+        if (!window.__xDirty) await pullAll(uid, usr.email, '');
+        else await pushAll(uid, usr.email);
+        try { if (typeof refresh === 'function') refresh(); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  window.XCloud = {
+    enabled: enabled,
+    tryAuth: tryAuth,
+    sendReset: sendReset,
+    signOut: signOut,
+    pushNow: pushNow,
+    pullNow: pullNow,
+    syncNow: syncNow,
+    get uid() { return uid; }
+  };
+  if (typeof document !== 'undefined' && document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { init(); });
+  } else { init(); }
+})();
