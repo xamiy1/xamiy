@@ -1,9 +1,10 @@
 /* XAMİY — Supabase project config (public values, safe to commit).
-   Create a free project at https://supabase.com, run supabase/schema.sql,
-   then paste your Project URL and anon public key below. The anon key is
-   designed for browsers and is protected by Row Level Security policies.
-   NEVER put the service_role key here. Leave empty to keep the site local-only. */
+   Project "xamiy" configured 2026-12-25 via the Supabase connector:
+   schema applied as migration xamiy_schema_v1, Auth site URL set to
+   https://xamiy.com. The key below is the legacy anon (publishable) key —
+   designed for browsers and protected by Row Level Security policies.
+   NEVER put the service_role / secret key here. */
 window.XAM_SUPA = window.XAM_SUPA || {
-  url: '',
-  anonKey: ''
+  url: 'https://xpjrqwyqmgphjrgbtaro.supabase.co',
+  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwanJxd3lxbWdwaGpyZ2J0YXJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNTU4MjMsImV4cCI6MjExMzczMTgyM30.BSEsqhQ2WQUypc-JWfN5SFZLmAcpvx1jVnlzHoAHxvQ'
 };
