@@ -311,20 +311,39 @@
 
   function showGisFallback(finish) {
     try {
+      var cancel = function () {
+        var w = document.getElementById('gisFbWrap');
+        if (w) w.remove();
+        finish({ fallback: false, ok: false, cancelled: true });
+      };
       var wrap = document.getElementById('gisFbWrap');
       if (!wrap) {
+        var st = document.getElementById('gisFbStyle');
+        if (!st) {
+          st = document.createElement('style');
+          st.id = 'gisFbStyle';
+          st.textContent = '@keyframes gfIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}#gisFbCard{animation:gfIn .22s ease-out}';
+          document.head.appendChild(st);
+        }
         wrap = document.createElement('div');
         wrap.id = 'gisFbWrap';
-        wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
-        wrap.innerHTML = '<div id="gisFbCard" style="background:#fff;border-radius:12px;padding:16px 12px;max-width:86vw"></div>';
+        wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+        wrap.innerHTML =
+          '<div id="gisFbCard" role="dialog" aria-modal="true" style="position:relative;background:var(--c,#14161f);color:var(--tx,#eef0f7);border:1px solid var(--b,#262a38);border-radius:18px;padding:26px 20px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 55px rgba(0,0,0,.5)">' +
+          '<button id="gisFbX" type="button" aria-label="close" style="position:absolute;top:10px;inset-inline-end:10px;width:32px;height:32px;border-radius:50%;border:1px solid var(--b,#262a38);background:transparent;color:var(--tx,#eef0f7);font-size:14px;cursor:pointer;line-height:1">✕</button>' +
+          '<div style="display:flex;justify-content:center;margin-bottom:12px"><span style="width:46px;height:46px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;color:#4285F4;font-size:24px;box-shadow:0 4px 14px rgba(0,0,0,.25)">G</span></div>' +
+          '<h3 style="margin:0 0 6px;font-size:17px;font-weight:700">' + t('gisT') + '</h3>' +
+          '<p style="margin:0 0 16px;font-size:13px;opacity:.72;line-height:1.6">' + t('gisD') + '</p>' +
+          '<div id="gisFbBtn" style="display:flex;justify-content:center;min-height:44px"></div></div>';
         document.body.appendChild(wrap);
-        wrap.addEventListener('click', function (e) {
-          if (e.target === wrap) { wrap.remove(); finish({ fallback: false, ok: false, cancelled: true }); }
-        });
+        wrap.addEventListener('click', function (e) { if (e.target === wrap) cancel(); });
+        var xBtn = wrap.querySelector('#gisFbX');
+        if (xBtn) xBtn.addEventListener('click', cancel);
       }
-      var card = wrap.querySelector('#gisFbCard');
-      card.innerHTML = '';
-      window.google.accounts.id.renderButton(card, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', width: 280 });
+      var slot = wrap.querySelector('#gisFbBtn');
+      slot.innerHTML = '';
+      var bw = Math.max(200, Math.min(280, (document.documentElement.clientWidth || 360) - 96));
+      window.google.accounts.id.renderButton(slot, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', width: bw });
     } catch (e) { finish({ fallback: false, ok: false, text: t('gisFail') }); }
   }
 
