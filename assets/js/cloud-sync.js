@@ -179,7 +179,28 @@
       var si = await cl.auth.signInWithPassword({ email: em, password: password });
       if (si.error) {
         if (isNetworkErr(si.error)) return { action: 'fallback' };
-        return { action: 'msg', text: cloudErr(si.error) };
+        // Cloud rejected the credentials. If they are valid for the LOCAL
+        // account (e.g. account created before cloud sync, or cloud account
+        // not confirmed yet), never lock the user out: auto-provision the
+        // cloud account with the same password and migrate, or fall back
+        // to the normal local login.
+        var local2 = S.users[em];
+        var H3 = '';
+        try { H3 = await hash(password); } catch (e) {}
+        var localOk = !!(local2 && H3 && local2.pw && local2.pw === H3);
+        if (!localOk) return { action: 'msg', text: cloudErr(si.error) };
+        try {
+          var su2 = await cl.auth.signUp({ email: em, password: password, options: { data: { name: local2.name || em.split('@')[0] } } });
+          if (su2 && !su2.error && su2.data && su2.data.session && su2.data.user) {
+            uid = su2.data.user.id; email = em;
+            local2.pw = H3;
+            markSynced(em, uid);
+            saveLocal();
+            await pushAll(uid, em);
+            return { action: 'enter' };
+          }
+        } catch (e) {}
+        return { action: 'fallback' };
       }
       uid = si.data.user.id; email = em;
       var H2 = '';
