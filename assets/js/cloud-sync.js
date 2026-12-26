@@ -325,12 +325,12 @@
       var card = wrap.querySelector('#gisFbCard');
       card.innerHTML = '';
       window.google.accounts.id.renderButton(card, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', width: 280 });
-    } catch (e) { finish({ fallback: true }); }
+    } catch (e) { finish({ fallback: false, ok: false, text: t('gisFail') }); }
   }
 
   async function gisGoogle() {
-    var cl = getClient(); if (!cl || !cfg().googleClientId) return { fallback: true };
-    try { if (!(await loadGIS())) return { fallback: true }; } catch (e) { return { fallback: true }; }
+    var cl = getClient(); if (!cl || !cfg().googleClientId) return { fallback: false, ok: false, text: t('gisFail') };
+    try { if (!(await loadGIS())) return { fallback: false, ok: false, text: t('gisFail') }; } catch (e) { return { fallback: false, ok: false, text: t('gisFail') }; }
     var raw = '';
     try {
       var arr = new Uint8Array(16);
@@ -368,9 +368,9 @@
             var displayed = false;
             try { displayed = !!(n && n.isDisplayed && n.isDisplayed()); } catch (e) {}
             if (!displayed) showGisFallback(finish);
-          } catch (e) { finish({ fallback: true }); }
+          } catch (e) { finish({ fallback: false, ok: false, text: t('gisFail') }); }
         });
-      } catch (e) { finish({ fallback: true }); }
+      } catch (e) { finish({ fallback: false, ok: false, text: t('gisFail') }); }
     });
   }
 
