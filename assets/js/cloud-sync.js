@@ -228,8 +228,76 @@
     } catch (e) { return { ok: false, text: cloudErr(e) }; }
   }
 
+  async function social(p) {
+    var cl = getClient(); if (!cl) return { ok: false, text: t('cloudOff') };
+    var provider = p === 'x' ? 'twitter' : p;
+    try {
+      var r = await cl.auth.signInWithOAuth({ provider: provider, redirectTo: location.origin + '/' });
+      if (r && r.error) return { ok: false, text: isNetworkErr(r.error) ? t('cloudNet') : t('socFail') };
+      return { ok: true };
+    } catch (e) { return { ok: false, text: isNetworkErr(e) ? t('cloudNet') : t('socFail') }; }
+  }
+
+  async function sendLoginLink(em) {
+    var cl = getClient(); if (!cl) return { ok: false, text: t('cloudOff') };
+    try {
+      var r = await cl.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/' } });
+      if (r && r.error) return { ok: false, text: cloudErr(r.error) };
+      return { ok: true };
+    } catch (e) { return { ok: false, text: cloudErr(e) }; }
+  }
+
+  async function verifyCode(em, code) {
+    var cl = getClient(); if (!cl) return { ok: false };
+    try {
+      var r = await cl.auth.verifyOtp({ email: em, token: code, type: 'email' });
+      if (r && !r.error && r.data && r.data.session && r.data.user) {
+        uid = r.data.user.id; email = r.data.user.email || em;
+        return { ok: true };
+      }
+    } catch (e) {}
+    return { ok: false };
+  }
+
+  async function updatePassword(pw) {
+    var cl = getClient(); if (!cl) return { ok: false, text: t('cloudOff') };
+    try {
+      var r = await cl.auth.updateUser({ password: pw });
+      if (r && r.error) return { ok: false, text: cloudErr(r.error) };
+      return { ok: true };
+    } catch (e) { return { ok: false, text: cloudErr(e) }; }
+  }
+
+  var enteredFor = '';
+  async function enterWithSession(user) {
+    var cl = getClient(); if (!cl) return false;
+    var usr = user;
+    if (!usr) {
+      try {
+        var ses = await cl.auth.getSession();
+        usr = ses && ses.data && ses.data.session && ses.data.session.user;
+      } catch (e) {}
+    }
+    if (!usr || !usr.email || typeof S === 'undefined') return false;
+    uid = usr.id; email = usr.email;
+    var em = String(usr.email).toLowerCase();
+    if (enteredFor === em + '|' + uid && S.sess === em) return true;
+    enteredFor = em + '|' + uid;
+    if (!S.users[em]) {
+      var md = usr.user_metadata || {};
+      var nm = md.full_name || md.name || md.preferred_username || em.split('@')[0];
+      S.users[em] = { pw: '', name: nm, plan: 'free', cur: 'USD', secs: ['personal'], setup: 1, sec: 'personal' };
+    }
+    S.sess = em;
+    saveLocal();
+    await pullAll(uid, em, '');
+    try { if (typeof ov !== 'undefined') ov.hidden = true; } catch (e) {}
+    try { if (typeof refresh === 'function') refresh(); } catch (e) {}
+    return true;
+  }
+
   async function signOut() {
-    var cl = getClient(); uid = null; email = null;
+    var cl = getClient(); uid = null; email = null; enteredFor = '';
     if (cl) { try { await cl.auth.signOut(); } catch (e) {} }
   }
 
@@ -283,6 +351,22 @@
     loop();
     var cl = getClient(); if (!cl) return;
     try {
+      cl.auth.onAuthStateChange(function (ev, sess) {
+        try {
+          var usr = sess && sess.user;
+          if (usr) { uid = usr.id; email = usr.email; }
+          if (ev === 'PASSWORD_RECOVERY') {
+            if (typeof window !== 'undefined' && window.xOnRecovery) window.xOnRecovery();
+            return;
+          }
+          if (usr && usr.email && typeof S !== 'undefined' && !S.sess && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION')) {
+            var u0 = usr;
+            setTimeout(function () { try { if (typeof S !== 'undefined' && !S.sess) enterWithSession(u0); } catch (e) {} }, 700);
+          }
+        } catch (e) {}
+      });
+    } catch (e) {}
+    try {
       var ses = await cl.auth.getSession();
       var usr = ses && ses.data && ses.data.session && ses.data.session.user;
       if (usr && typeof S !== 'undefined' && S.sess === usr.email) {
@@ -302,6 +386,12 @@
     pushNow: pushNow,
     pullNow: pullNow,
     syncNow: syncNow,
+    social: social,
+    sendLoginLink: sendLoginLink,
+    verifyCode: verifyCode,
+    updatePassword: updatePassword,
+    enterWithSession: enterWithSession,
+    sessionEmail: function () { return email; },
     get uid() { return uid; }
   };
   if (typeof document !== 'undefined' && document.readyState === 'loading') {
