@@ -37,6 +37,71 @@
     if (isNetworkErr(e)) return t('cloudNet');
     return m || t('cloudFail');
   }
+  var loginLoadN = 0;
+  function showLoginLoading() {
+    try {
+      loginLoadN++;
+      if (document.getElementById('loginLoadWrap')) return;
+      var st = document.getElementById('loginLoadStyle');
+      if (!st) {
+        st = document.createElement('style');
+        st.id = 'loginLoadStyle';
+        st.textContent = '@keyframes lxSpin{to{transform:rotate(360deg)}}@keyframes lxIn{from{opacity:0}to{opacity:1}}#loginLoadWrap{animation:lxIn .18s ease-out}';
+        document.head.appendChild(st);
+      }
+      var w = document.createElement('div');
+      w.id = 'loginLoadWrap';
+      w.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
+      w.innerHTML = '<div role="status" aria-live="polite" style="background:var(--c,#14161f);color:var(--tx,#eef0f7);border:1px solid var(--b,#262a38);border-radius:18px;padding:26px 28px;max-width:330px;width:100%;text-align:center;box-shadow:0 20px 55px rgba(0,0,0,.5)">' +
+        '<div style="width:46px;height:46px;margin:0 auto 14px;border-radius:50%;border:3px solid var(--b,#262a38);border-top-color:#1d9e57;animation:lxSpin .8s linear infinite"></div>' +
+        '<div style="font-size:15px;font-weight:700;line-height:1.6">' + t('loginBusy') + '</div></div>';
+      document.body.appendChild(w);
+    } catch (e) {}
+  }
+  function hideLoginLoading(force) {
+    try {
+      if (force) loginLoadN = 0; else loginLoadN = Math.max(0, loginLoadN - 1);
+      if (loginLoadN === 0) {
+        var w = document.getElementById('loginLoadWrap');
+        if (w) w.remove();
+      }
+    } catch (e) {}
+  }
+  function toastOk() { try { toast(t('loginOk')); } catch (e) {} }
+
+  function regKey(em) { return 'xamiy-auth-method:' + em; }
+  function regGet(em) { try { return localStorage.getItem(regKey(em)); } catch (e) { return null; } }
+  function regSet(em, v) { try { localStorage.setItem(regKey(em), v); } catch (e) {} }
+  function providersOf(user) {
+    var out = [];
+    try { (user.identities || []).forEach(function (idn) { if (idn && idn.provider) out.push(idn.provider); }); } catch (e) {}
+    return out;
+  }
+  function identityOf(user, provider) {
+    try {
+      var list = user.identities || [];
+      for (var i = 0; i < list.length; i++) if (list[i].provider === provider) return list[i];
+    } catch (e) {}
+    return null;
+  }
+  function justLinked(user, freshProvider, otherProvider) {
+    var fresh = identityOf(user, freshProvider), other = identityOf(user, otherProvider);
+    if (!fresh || !other) return null;
+    var f = Date.parse(fresh.created_at || ''), o = Date.parse(other.created_at || '');
+    if (!f || !o) return null;
+    if (Date.now() - f < 120000 && o < f - 1000) return fresh;
+    return null;
+  }
+  var pendingHint = '';
+  async function blockByMethod(em, key, identity) {
+    var cl = getClient();
+    try { if (identity && cl && cl.auth.unlinkIdentity) await cl.auth.unlinkIdentity(identity); } catch (e) {}
+    try { if (cl) await cl.auth.signOut(); } catch (e) {}
+    uid = null; email = null; enteredFor = '';
+    try { toast(t(key), true); } catch (e) {}
+    return false;
+  }
+
   function bpDBLocal() {
     try { return JSON.parse(localStorage.getItem(BP_KEY) || '') || { companies: [] }; }
     catch (e) { return { companies: [] }; }
@@ -59,7 +124,7 @@
         secs: u.secs || null, setup: u.setup ? 1 : 0, sec: u.sec || 'personal',
         sec_tools: u.secTools || null, tool_order: u.toolOrder || null,
         sec_cfg: u.secCfg || null, links: u.links || null, bizs: u.bizs || null,
-        cur_biz: u.curBiz || null, updated_at: now
+        cur_biz: u.curBiz || null, sec9: u.sec9 || null, updated_at: now
       }, { onConflict: 'id' });
       if (pr && pr.error) throw pr.error;
       var keys = Object.keys(S.d || {}).filter(function (k) { return k === em || k.indexOf(em + ':') === 0; });
@@ -127,6 +192,7 @@
       if (row.links) u.links = row.links;
       if (row.bizs) u.bizs = row.bizs;
       if (row.cur_biz) u.curBiz = row.cur_biz;
+      if (row.sec9) u.sec9 = row.sec9;
       u.plan = u.plan || 'free';
       S.sess = em;
       var dr = await cl.from('user_data').select('*').eq('user_id', id);
@@ -163,6 +229,10 @@
       if (!secs.length) return { action: 'msg', text: t('secPickReq') };
       var nm = '';
       try { nm = ((document.querySelector('#suName') || {}).value || '').trim(); } catch (e) {}
+      if (regGet(em) === 'google') return { action: 'msg', text: t('authByGoogle'), noCount: true };
+      var s9 = '';
+      try { s9 = ((document.querySelector('#suSec9') || {}).value || '').replace(/\D/g, ''); } catch (e) {}
+      if (s9 && s9.length !== 9) return { action: 'msg', text: t('sec9Bad') };
       var su = await cl.auth.signUp({ email: em, password: password, options: { data: { name: nm, secs: secs } } });
       if (su.error) return { action: 'msg', text: cloudErr(su.error) };
       if (!su.data || !su.data.session) return { action: 'msg', text: t('cloudConfirm') };
@@ -171,8 +241,13 @@
       try { H = await hash(password); } catch (e) {}
       S.users[em] = { pw: H, name: nm || em.split('@')[0], plan: 'free', cur: 'USD', secs: secs, setup: 1, sec: secs.find(function (x) { return x !== 'businesspro'; }) || secs[0] };
       try { if (intentSec == 'businesspro' && secs.indexOf('businesspro') >= 0) intentBp = 1; } catch (e) {}
+      if (s9) { try { S.users[em].sec9 = await hash('sec9:' + s9); } catch (e) {} }
+      regSet(em, 'password');
       markSynced(em, uid);
+      showLoginLoading();
       await pushAll(uid, em);
+      hideLoginLoading(true);
+      toastOk();
       return { action: 'enter' };
     }
     if (mode === 'login') {
@@ -189,31 +264,55 @@
         try { H3 = await hash(password); } catch (e) {}
         var localOk = !!(local2 && H3 && local2.pw && local2.pw === H3);
         if (!localOk) return { action: 'msg', text: cloudErr(si.error) };
+        if (regGet(em) === 'google') return { action: 'msg', text: t('authByGoogle'), noCount: true };
         try {
           var su2 = await cl.auth.signUp({ email: em, password: password, options: { data: { name: local2.name || em.split('@')[0] } } });
           if (su2 && !su2.error && su2.data && su2.data.session && su2.data.user) {
             uid = su2.data.user.id; email = em;
             local2.pw = H3;
+            try { if (local2.lock) delete local2.lock; } catch (e) {}
+            var provs2 = providersOf(su2.data.user);
+            regSet(em, provs2.indexOf('google') >= 0 ? 'both' : 'password');
             markSynced(em, uid);
             saveLocal();
+            showLoginLoading();
             await pushAll(uid, em);
+            hideLoginLoading(true);
+            toastOk();
             return { action: 'enter' };
           }
         } catch (e) {}
         return { action: 'fallback' };
       }
       uid = si.data.user.id; email = em;
+      var provsL = providersOf(si.data.user);
+      var hasGL = provsL.indexOf('google') >= 0, hasEL = provsL.indexOf('email') >= 0;
+      var regL = regGet(em);
+      if (regL === 'google' && !hasGL && hasEL) {
+        try { await cl.auth.signOut(); } catch (e) {}
+        uid = null; email = null;
+        return { action: 'msg', text: t('authByGoogle'), noCount: true };
+      }
+      if (hasGL && hasEL) regSet(em, 'both');
+      else if (hasEL) regSet(em, 'password');
+      else if (hasGL) regSet(em, 'google');
+      try { var lu0 = S.users[em]; if (lu0 && lu0.lock) delete lu0.lock; } catch (e) {}
       var H2 = '';
       try { H2 = await hash(password); } catch (e) {}
       var local = S.users[em];
+      showLoginLoading();
       if (local && !isSynced(em, uid)) {
         if (H2) local.pw = H2;
         markSynced(em, uid);
         saveLocal();
         await pushAll(uid, em);
+        hideLoginLoading(true);
+        toastOk();
         return { action: 'enter' };
       }
       await pullAll(uid, em, H2);
+      hideLoginLoading(true);
+      toastOk();
       return { action: 'enter' };
     }
     return { action: 'fallback' };
@@ -253,10 +352,20 @@
       var r = await cl.auth.verifyOtp({ email: em, token: code, type: 'email' });
       if (r && !r.error && r.data && r.data.session && r.data.user) {
         uid = r.data.user.id; email = r.data.user.email || em;
+        pendingHint = 'otp';
         return { ok: true };
       }
     } catch (e) {}
     return { ok: false };
+  }
+
+  async function checkEmail(em) {
+    var cl = getClient(); if (!cl || !em) return null;
+    try {
+      var r = await cl.rpc('email_registered', { p_email: em });
+      if (r && r.error) return null;
+      return !!r.data;
+    } catch (e) { return null; }
   }
 
   async function updatePassword(pw) {
@@ -264,13 +373,15 @@
     try {
       var r = await cl.auth.updateUser({ password: pw });
       if (r && r.error) return { ok: false, text: cloudErr(r.error) };
+      pendingHint = 'password';
       return { ok: true };
     } catch (e) { return { ok: false, text: cloudErr(e) }; }
   }
 
   var enteredFor = '';
-  async function enterWithSession(user) {
+  async function enterWithSession(user, hint, alreadyShown) {
     var cl = getClient(); if (!cl) return false;
+    if (!alreadyShown) showLoginLoading();
     var usr = user;
     if (!usr) {
       try {
@@ -278,11 +389,33 @@
         usr = ses && ses.data && ses.data.session && ses.data.session.user;
       } catch (e) {}
     }
-    if (!usr || !usr.email || typeof S === 'undefined') return false;
+    if (!usr || !usr.email || typeof S === 'undefined') { hideLoginLoading(true); return false; }
     uid = usr.id; email = usr.email;
     var em = String(usr.email).toLowerCase();
-    if (enteredFor === em + '|' + uid && S.sess === em) return true;
+    var hintUse = hint || pendingHint || '';
+    pendingHint = '';
+    var provs = providersOf(usr);
+    var hasG = provs.indexOf('google') >= 0, hasE = provs.indexOf('email') >= 0;
+    var serverMethod = hasG && hasE ? 'both' : hasG ? 'google' : hasE ? 'password' : '';
+    var reg = regGet(em);
+    if (reg !== 'both') {
+      if (hintUse === 'google' && hasG && hasE) {
+        var jg = justLinked(usr, 'google', 'email');
+        if (jg) { hideLoginLoading(true); return await blockByMethod(em, 'authByPw', jg); }
+      }
+      if (hintUse === 'otp' && hasG && hasE) {
+        var je = justLinked(usr, 'email', 'google');
+        if (je) { hideLoginLoading(true); return await blockByMethod(em, 'authByGoogle', je); }
+      }
+      if (serverMethod === 'google' && reg === 'password') { hideLoginLoading(true); return await blockByMethod(em, 'authByPw', null); }
+      if (serverMethod === 'password' && reg === 'google') { hideLoginLoading(true); return await blockByMethod(em, 'authByGoogle', null); }
+    }
+    if (serverMethod) regSet(em, serverMethod);
+    else if (hintUse === 'google') regSet(em, reg || 'google');
+    else if (hintUse) regSet(em, reg || 'password');
+    if (enteredFor === em + '|' + uid && S.sess === em) { hideLoginLoading(true); return true; }
     enteredFor = em + '|' + uid;
+    try { if (S.users[em] && S.users[em].lock) delete S.users[em].lock; } catch (e) {}
     if (!S.users[em]) {
       var md = usr.user_metadata || {};
       var nm = md.full_name || md.name || md.preferred_username || em.split('@')[0];
@@ -291,6 +424,8 @@
     S.sess = em;
     saveLocal();
     await pullAll(uid, em, '');
+    hideLoginLoading(true);
+    toastOk();
     // Route into the app exactly like password login does (enter -> afterEnter
     // -> openApp). refresh() alone cannot leave the landing page because it
     // only re-renders when #app is already visible.
@@ -378,12 +513,13 @@
           callback: async function (resp) {
             try { var w0 = document.getElementById('gisFbWrap'); if (w0) w0.remove(); } catch (e) {}
             try {
+              showLoginLoading();
               var r = await cl.auth.signInWithIdToken({ provider: 'google', token: resp.credential, nonce: raw });
-              if (r && r.error) return finish({ fallback: false, ok: false, text: t('socFail') });
+              if (r && r.error) { hideLoginLoading(true); return finish({ fallback: false, ok: false, text: t('socFail') }); }
               uid = r.data.user.id; email = r.data.user.email;
-              await enterWithSession(r.data.user);
+              await enterWithSession(r.data.user, 'google', true);
               finish({ fallback: false, ok: true });
-            } catch (e) { finish({ fallback: false, ok: false, text: t('socFail') }); }
+            } catch (e) { hideLoginLoading(true); finish({ fallback: false, ok: false, text: t('socFail') }); }
           }
         });
         window.google.accounts.id.prompt(function (n) {
@@ -483,6 +619,7 @@
     enabled: enabled,
     tryAuth: tryAuth,
     sendReset: sendReset,
+    checkEmail: checkEmail,
     signOut: signOut,
     pushNow: pushNow,
     pullNow: pullNow,
