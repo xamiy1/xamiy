@@ -309,6 +309,25 @@
     });
   }
 
+  function showGisFallback(finish) {
+    try {
+      var wrap = document.getElementById('gisFbWrap');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'gisFbWrap';
+        wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+        wrap.innerHTML = '<div id="gisFbCard" style="background:#fff;border-radius:12px;padding:16px 12px;max-width:86vw"></div>';
+        document.body.appendChild(wrap);
+        wrap.addEventListener('click', function (e) {
+          if (e.target === wrap) { wrap.remove(); finish({ fallback: false, ok: false, cancelled: true }); }
+        });
+      }
+      var card = wrap.querySelector('#gisFbCard');
+      card.innerHTML = '';
+      window.google.accounts.id.renderButton(card, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', width: 280 });
+    } catch (e) { finish({ fallback: true }); }
+  }
+
   async function gisGoogle() {
     var cl = getClient(); if (!cl || !cfg().googleClientId) return { fallback: true };
     try { if (!(await loadGIS())) return { fallback: true }; } catch (e) { return { fallback: true }; }
@@ -334,6 +353,7 @@
           nonce: hashed,
           context: 'signin',
           callback: async function (resp) {
+            try { var w0 = document.getElementById('gisFbWrap'); if (w0) w0.remove(); } catch (e) {}
             try {
               var r = await cl.auth.signInWithIdToken({ provider: 'google', token: resp.credential, nonce: raw });
               if (r && r.error) return finish({ fallback: false, ok: false, text: t('socFail') });
@@ -344,7 +364,11 @@
           }
         });
         window.google.accounts.id.prompt(function (n) {
-          try { if (n && (n.isNotDisplayed() || n.isSkippedMoment())) finish({ fallback: true }); } catch (e) {}
+          try {
+            var displayed = false;
+            try { displayed = !!(n && n.isDisplayed && n.isDisplayed()); } catch (e) {}
+            if (!displayed) showGisFallback(finish);
+          } catch (e) { finish({ fallback: true }); }
         });
       } catch (e) { finish({ fallback: true }); }
     });
