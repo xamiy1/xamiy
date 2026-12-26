@@ -291,6 +291,10 @@
     S.sess = em;
     saveLocal();
     await pullAll(uid, em, '');
+    // Route into the app exactly like password login does (enter -> afterEnter
+    // -> openApp). refresh() alone cannot leave the landing page because it
+    // only re-renders when #app is already visible.
+    try { if (typeof enter === 'function') { enter(em); return true; } } catch (e) {}
     try { if (typeof ov !== 'undefined') ov.hidden = true; } catch (e) {}
     try { if (typeof refresh === 'function') refresh(); } catch (e) {}
     return true;
