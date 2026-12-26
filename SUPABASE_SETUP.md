@@ -28,6 +28,17 @@
 5. **ألصقهما في الموقع**: عدّل ملف `assets/js/supabase-config.js` وضع القيم بين علامتي الاقتباس،
    ثم commit وpush كالمعتاد (يُنشَر عبر GitHub Pages تلقائياً).
 
+## الدخول الاجتماعي (Google / Facebook / X)
+
+الكود جاهز بالكامل (أزرار حقيقية عبر Supabase OAuth مع دخول تلقائي عند العودة من المزوّد)،
+لكن تفعيل أي مزوّد خادمياً يتطلب مفاتيح OAuth من منصته — لا يملكها إلا صاحب الحساب:
+
+1. **Google (موصى به أولاً)**: [Google Cloud Console ← Credentials](https://console.cloud.google.com/apis/credentials) ← Create credentials ← OAuth client ID (نوع Web) ← Authorized redirect URI ضع فيه: `https://xpjrqwyqmgphjrgbtaro.supabase.co/auth/v1/callback` ← انسخ **Client ID** و **Client Secret**.
+2. في Supabase: **Authentication ← Providers ← Google** ← الصق المفتاحين ← **Enable/Save**.
+3. جرّب زر «Google» في نافذة الدخول بالموقع: سينتقل لصفحة جوجل ثم يعود مسجلاً دخوله تلقائياً ببياناته السحابية.
+
+Facebook (من Facebook Developers) وX (من X Developer Portal) بنفس الطريقة، وبنفس الـ redirect URI أعلاه. حتى يُفعَّل أي مزوّد تُظهر أزراره رسالة عربية واضحة («غير مفعّل من إعدادات الخادم بعد») بدل الدخول الوهمي السابق، وتبقى وسائل البريد كلها عاملة: كلمة المرور، رابط الدخول بالبريد، واستعادة كلمة المرور بتعيين جديدة فعلي.
+
 ## ملاحظات أمان
 
 - المفتاح الذي يُلصق في الموقع هو **anon public key فقط** — مصمم للمتصفحات ومحمي
