@@ -296,6 +296,60 @@
     return true;
   }
 
+  function loadGIS() {
+    return new Promise(function (resolve) {
+      if (window.google && window.google.accounts && window.google.accounts.id) return resolve(true);
+      var sc = document.createElement('script');
+      sc.src = 'https://accounts.google.com/gsi/client';
+      sc.async = true;
+      sc.onload = function () { resolve(true); };
+      sc.onerror = function () { resolve(false); };
+      document.head.appendChild(sc);
+      setTimeout(function () { resolve(!!(window.google && window.google.accounts && window.google.accounts.id)); }, 8000);
+    });
+  }
+
+  async function gisGoogle() {
+    var cl = getClient(); if (!cl || !cfg().googleClientId) return { fallback: true };
+    try { if (!(await loadGIS())) return { fallback: true }; } catch (e) { return { fallback: true }; }
+    var raw = '';
+    try {
+      var arr = new Uint8Array(16);
+      crypto.getRandomValues(arr);
+      raw = Array.from(arr).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    } catch (e) {}
+    var hashed = raw;
+    if (raw && window.crypto && crypto.subtle) {
+      try {
+        var h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+        hashed = Array.from(new Uint8Array(h)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+      } catch (e) {}
+    }
+    return await new Promise(function (resolve) {
+      var done = false;
+      function finish(v) { if (!done) { done = true; resolve(v); } }
+      try {
+        window.google.accounts.id.initialize({
+          client_id: cfg().googleClientId,
+          nonce: hashed,
+          context: 'signin',
+          callback: async function (resp) {
+            try {
+              var r = await cl.auth.signInWithIdToken({ provider: 'google', token: resp.credential, nonce: raw });
+              if (r && r.error) return finish({ fallback: false, ok: false, text: t('socFail') });
+              uid = r.data.user.id; email = r.data.user.email;
+              await enterWithSession(r.data.user);
+              finish({ fallback: false, ok: true });
+            } catch (e) { finish({ fallback: false, ok: false, text: t('socFail') }); }
+          }
+        });
+        window.google.accounts.id.prompt(function (n) {
+          try { if (n && (n.isNotDisplayed() || n.isSkippedMoment())) finish({ fallback: true }); } catch (e) {}
+        });
+      } catch (e) { finish({ fallback: true }); }
+    });
+  }
+
   async function signOut() {
     var cl = getClient(); uid = null; email = null; enteredFor = '';
     if (cl) { try { await cl.auth.signOut(); } catch (e) {} }
@@ -387,6 +441,7 @@
     pullNow: pullNow,
     syncNow: syncNow,
     social: social,
+    gisGoogle: gisGoogle,
     sendLoginLink: sendLoginLink,
     verifyCode: verifyCode,
     updatePassword: updatePassword,
