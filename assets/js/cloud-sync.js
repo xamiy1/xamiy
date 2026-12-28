@@ -41,30 +41,13 @@
   function showLoginLoading() {
     try {
       loginLoadN++;
-      if (document.getElementById('loginLoadWrap')) return;
-      var st = document.getElementById('loginLoadStyle');
-      if (!st) {
-        st = document.createElement('style');
-        st.id = 'loginLoadStyle';
-        st.textContent = '@keyframes lxSpin{to{transform:rotate(360deg)}}@keyframes lxIn{from{opacity:0}to{opacity:1}}#loginLoadWrap{animation:lxIn .18s ease-out}';
-        document.head.appendChild(st);
-      }
-      var w = document.createElement('div');
-      w.id = 'loginLoadWrap';
-      w.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
-      w.innerHTML = '<div role="status" aria-live="polite" style="background:var(--c,#14161f);color:var(--tx,#eef0f7);border:1px solid var(--b,#262a38);border-radius:18px;padding:26px 28px;max-width:330px;width:100%;text-align:center;box-shadow:0 20px 55px rgba(0,0,0,.5)">' +
-        '<div style="width:46px;height:46px;margin:0 auto 14px;border-radius:50%;border:3px solid var(--b,#262a38);border-top-color:#1d9e57;animation:lxSpin .8s linear infinite"></div>' +
-        '<div style="font-size:15px;font-weight:700;line-height:1.6">' + t('loginBusy') + '</div></div>';
-      document.body.appendChild(w);
+      if (window.xVeilShow) window.xVeilShow(t('loadingData'));
     } catch (e) {}
   }
   function hideLoginLoading(force) {
     try {
       if (force) loginLoadN = 0; else loginLoadN = Math.max(0, loginLoadN - 1);
-      if (loginLoadN === 0) {
-        var w = document.getElementById('loginLoadWrap');
-        if (w) w.remove();
-      }
+      if (loginLoadN === 0 && window.xVeilHide) window.xVeilHide();
     } catch (e) {}
   }
   function toastOk() { try { toast(t('loginOk')); } catch (e) {} }
