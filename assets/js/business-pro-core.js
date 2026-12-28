@@ -39,13 +39,39 @@ async function sha256Hex(text) {
 // Cloud member login verifies this fast SHA-256 hash in Postgres (public.bp_login_with_key);
 // the PBKDF2 keyHash above remains the device-local check. The access key itself is high-entropy.
 async function fastKeyHash(salt, key) { return sha256Hex(String(salt || '') + ':' + normKey(key)); }
-async function setEmployeeKey(company, emp, code) {
-  const key = newAccessKey();
-  emp.keyHash = await derive(normKey(key), company.salt);
-  emp.keyHashFast = await fastKeyHash(company.salt, key);
-  emp.sealed = await seal(key, code, company.salt);
-  delete emp.noKey; // issuing a key turns a code-less employee into a coded one
-  return key;
+// Salt-independent fingerprint of the normalized key: lets uniqueness be checked
+// across companies (whose salts differ) and enforced by a database trigger.
+async function globalKeyHash(key) { return sha256Hex(normKey(key)); }
+// Does this candidate key already belong to any peer employee? Peers are
+// {salt, emp} pairs (the salt matters only for legacy peers without a global hash).
+async function keyClashes(candidate, peers, self) {
+  const g = await globalKeyHash(candidate);
+  for (const peer of (peers || [])) {
+    const e = peer && peer.emp;
+    if (!e || e === self || (self && self.id && e.id === self.id)) continue;
+    if (e.keyHashGlobal) { if (e.keyHashGlobal === g) return true; continue; }
+    if (e.keyHashFast) { if (await fastKeyHash(peer.salt, candidate) === e.keyHashFast) return true; continue; }
+    if (e.keyHash) { if (await derive(normKey(candidate), peer.salt) === e.keyHash) return true; }
+  }
+  return false;
+}
+// Keys are never merely "probably unique": a candidate is accepted only after it
+// fails to clash with every existing key in the company and (when peers are
+// supplied) in the owner's other companies. A clash discards the candidate and
+// generates a fresh one, so even millions of issued keys cannot collide.
+async function setEmployeeKey(company, emp, code, peers = []) {
+  const allPeers = [...(company.employees || []).map((e) => ({ salt: company.salt, emp: e })), ...(peers || [])];
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const key = newAccessKey();
+    if (await keyClashes(key, allPeers, emp)) continue;
+    emp.keyHash = await derive(normKey(key), company.salt);
+    emp.keyHashFast = await fastKeyHash(company.salt, key);
+    emp.keyHashGlobal = await globalKeyHash(key);
+    emp.sealed = await seal(key, code, company.salt);
+    delete emp.noKey; // issuing a key turns a code-less employee into a coded one
+    return key;
+  }
+  throw new Error('تعذر إنشاء مفتاح فريد / Could not generate a unique key');
 }
 // The copy an employee's device may hold: never the owner's code hash, never other
 // employees' key material or emails. The employee keeps only their own PBKDF2 hash
@@ -57,6 +83,7 @@ function memberSnapshot(company, employeeId) {
     const x = { ...e };
     delete x.sealed;
     delete x.keyHashFast;
+    delete x.keyHashGlobal;
     if (x.id !== employeeId) { delete x.keyHash; delete x.email; }
     return x;
   });
@@ -295,5 +322,5 @@ function queueState(t) {
 // Tickets restart at 1 every day.
 const nextTicket = (t, day) => t.rows.filter((r) => String(r.at).slice(0, 10) === day).reduce((m, r) => Math.max(m, num(r.values[t.fields[0].k])), 0) + 1;
 
-window.BPCore = { moneyField, financeKind, rowDate, ledger, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, sha256Hex, fastKeyHash, memberSnapshot, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket };
+window.BPCore = { moneyField, financeKind, rowDate, ledger, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, sha256Hex, fastKeyHash, globalKeyHash, keyClashes, memberSnapshot, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket };
 })();

@@ -952,13 +952,19 @@ function companyOffices(company) {
 function roomOf(company, e) { return companyOffices(company).some((o) => o.id === e.seat?.o) ? e.seat.o : companyOffices(company)[0].id; }
 const roomLoad = (company, id) => company.employees.filter((x) => x.active && roomOf(company, x) === id).length;
 const freeRoom = (company) => companyOffices(company).find((o) => roomLoad(company, o.id) < ROOM_MAX);
+// Every other employee across all of the owner's companies, for global key-uniqueness checks.
+function keyPeersFor(excludeId) {
+  const out = [];
+  (DB.companies || []).forEach((c) => (c.employees || []).forEach((e) => { if (e.id !== excludeId) out.push({ salt: c.salt, emp: e }); }));
+  return out;
+}
 async function addEmployee(company, name, title, code, officeId = '', email = '') {
   const chosen = companyOffices(company).find((o) => o.id === officeId);
   const room = (chosen && roomLoad(company, chosen.id) < ROOM_MAX) ? chosen : freeRoom(company);
   if (!room) throw new Error(T('كل الغرف ممتلئة (٦ موظفين في كل غرفة). أنشئ غرفة جديدة أولاً.', 'All rooms are full (6 employees per room). Create a new room first.'));
   const e = { id: uid(), name, title, ...(email ? { email: String(email).trim().toLowerCase() } : {}), perms: {}, active: true, seat: { o: room.id } };
   let key = null;
-  if (code) key = await C.setEmployeeKey(company, e, code); else e.noKey = true; // no code: no key, no permissions — just an employee
+  if (code) key = await C.setEmployeeKey(company, e, code, keyPeersFor(e.id)); else e.noKey = true; // no code: no key, no permissions — just an employee
   company.employees.push(e);
   return { e, key };
 }
@@ -1053,7 +1059,7 @@ const forms = {
       let upgradedKeys = false;
       for (const e of (c.employees || [])) {
         if (e.sealed && !e.keyHashFast) {
-          try { e.keyHashFast = await C.fastKeyHash(c.salt, await C.unseal(e.sealed, enteredCode, c.salt)); upgradedKeys = true; } catch (err) {}
+          try { const plainKey = await C.unseal(e.sealed, enteredCode, c.salt); e.keyHashFast = await C.fastKeyHash(c.salt, plainKey); e.keyHashGlobal = await C.globalKeyHash(plainKey); upgradedKeys = true; } catch (err) {}
         }
       }
       if (upgradedKeys) save();
@@ -1226,8 +1232,8 @@ const ownerActions = {
     const syncCode = () => { if (codeEl && noEl) { codeEl.disabled = noEl.checked; codeEl.required = !noEl.checked; } };
     form?.addEventListener('change', syncCode); syncCode();
   },
-  reveal: (id) => { const e = emp(id); if (!e?.sealed) return toast(T('هذا الموظف بلا مفتاح (أُنشئ بلا رمز أمان).', 'This employee has no key (created without a security code).'), true); askCode(T('إظهار المفتاح', 'Reveal key'), async (code) => { const key = await C.unseal(e.sealed, code, co().salt); if (!e.keyHashFast) { e.keyHashFast = await C.fastKeyHash(co().salt, key); save(); } showKey(e, key); }); },
-  rekey: (id) => askCode(T('إصدار مفتاح جديد (يُلغى القديم)', 'Issue a new key (the old one stops working)'), async (code) => { const key = await C.setEmployeeKey(co(), emp(id), code); save(); render(); showKey(emp(id), key); }),
+  reveal: (id) => { const e = emp(id); if (!e?.sealed) return toast(T('هذا الموظف بلا مفتاح (أُنشئ بلا رمز أمان).', 'This employee has no key (created without a security code).'), true); askCode(T('إظهار المفتاح', 'Reveal key'), async (code) => { const key = await C.unseal(e.sealed, code, co().salt); if (!e.keyHashFast || !e.keyHashGlobal) { e.keyHashFast = await C.fastKeyHash(co().salt, key); e.keyHashGlobal = await C.globalKeyHash(key); save(); } showKey(e, key); }); },
+  rekey: (id) => askCode(T('إصدار مفتاح جديد (يُلغى القديم)', 'Issue a new key (the old one stops working)'), async (code) => { const key = await C.setEmployeeKey(co(), emp(id), code, keyPeersFor(id)); save(); render(); showKey(emp(id), key); }),
   perms: (id) => permsModal(emp(id)),
   toggleEmp: (id) => {
     const e = emp(id);
