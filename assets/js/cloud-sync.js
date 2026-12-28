@@ -297,19 +297,20 @@
       var secs = [];
       try { secs = ALLSEC4.filter(function (x) { return suSecs.has(x); }); } catch (e) { secs = ['personal']; }
       if (!secs.length) return { action: 'msg', text: t('secPickReq') };
-      var nm = '';
-      try { nm = ((document.querySelector('#suName') || {}).value || '').trim(); } catch (e) {}
-      if (regGet(em) === 'google') return { action: 'msg', text: t('authByGoogle'), noCount: true };
+      var fn1 = '', ln1 = '';
+      try { fn1 = ((document.querySelector('#suFirst') || {}).value || '').trim(); ln1 = ((document.querySelector('#suLast') || {}).value || '').trim(); } catch (e) {}
+      if (!fn1 || !ln1) return { action: 'msg', text: t('nameReq') };
+      var nm = (fn1 + ' ' + ln1).trim();
       var s9 = '';
       try { s9 = ((document.querySelector('#suSec9') || {}).value || '').replace(/\D/g, ''); } catch (e) {}
       if (s9 && s9.length !== 9) return { action: 'msg', text: t('sec9Bad') };
-      var su = await cl.auth.signUp({ email: em, password: password, options: { data: { name: nm, secs: secs } } });
+      var su = await cl.auth.signUp({ email: em, password: password, options: { data: { name: nm, first_name: fn1, last_name: ln1, secs: secs } } });
       if (su.error) return { action: 'msg', text: cloudErr(su.error) };
       if (!su.data || !su.data.session) return { action: 'msg', text: t('cloudConfirm') };
       uid = su.data.user.id; email = em;
       var H = '';
       try { H = await hash(password); } catch (e) {}
-      S.users[em] = { pw: H, name: nm || em.split('@')[0], plan: 'free', cur: 'USD', secs: secs, setup: 1, sec: secs.find(function (x) { return x !== 'businesspro'; }) || secs[0] };
+      S.users[em] = { pw: H, name: nm || em.split('@')[0], first: fn1, last: ln1, plan: 'free', cur: 'USD', secs: secs, setup: 1, sec: secs.find(function (x) { return x !== 'businesspro'; }) || secs[0] };
       try { if (intentSec == 'businesspro' && secs.indexOf('businesspro') >= 0) intentBp = 1; } catch (e) {}
       if (s9) { try { S.users[em].sec9 = await hash('sec9:' + s9); } catch (e) {} }
       regSet(em, 'password');
@@ -334,8 +335,7 @@
         try { H3 = await hash(password); } catch (e) {}
         var localOk = !!(local2 && H3 && local2.pw && local2.pw === H3);
         if (!localOk) return { action: 'msg', text: cloudErr(si.error) };
-        if (regGet(em) === 'google') return { action: 'msg', text: t('authByGoogle'), noCount: true };
-        try {
+          try {
           var su2 = await cl.auth.signUp({ email: em, password: password, options: { data: { name: local2.name || em.split('@')[0] } } });
           if (su2 && !su2.error && su2.data && su2.data.session && su2.data.user) {
             uid = su2.data.user.id; email = em;
@@ -357,13 +357,7 @@
       uid = si.data.user.id; email = em;
       var provsL = providersOf(si.data.user);
       var hasGL = provsL.indexOf('google') >= 0, hasEL = provsL.indexOf('email') >= 0;
-      var regL = regGet(em);
-      if (regL === 'google' && !hasGL && hasEL) {
-        try { await cl.auth.signOut(); } catch (e) {}
-        uid = null; email = null;
-        return { action: 'msg', text: t('authByGoogle'), noCount: true };
-      }
-      if (hasGL && hasEL) regSet(em, 'both');
+            if (hasGL && hasEL) regSet(em, 'both');
       else if (hasEL) regSet(em, 'password');
       else if (hasGL) regSet(em, 'google');
       try { var lu0 = S.users[em]; if (lu0 && lu0.lock) delete lu0.lock; } catch (e) {}
