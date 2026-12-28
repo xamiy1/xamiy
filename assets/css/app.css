@@ -877,3 +877,8 @@ html{scroll-behavior:auto!important}
 #drw{background:color-mix(in srgb,var(--bg) 97%,transparent);box-shadow:0 12px 40px -12px rgba(0,0,0,.35)!important}
 #bnav{background:color-mix(in srgb,var(--c) 96%,transparent);box-shadow:var(--sh)!important}
 .section-modal-dialog,.inventory-scan-dialog,.pos-quick-dialog,.inventory-edit-dialog{box-shadow:0 12px 40px rgba(0,0,0,.3)!important}
+
+/* Landing mock polish: tidy mobile nav chips, no fake cursor on touch devices, softer light-mode glow */
+@media(max-width:840px){.lm-side{gap:.45rem}.lm-nav{flex:0 0 auto}.lm-nav i{display:none}}
+@media(pointer:coarse){.lm-cursor{display:none}}
+[data-theme=light] .hero::before,[data-theme=light] .hero::after{opacity:.12}
