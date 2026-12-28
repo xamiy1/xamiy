@@ -545,6 +545,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   const syncCalls = [];
   let cloudOn = true;
   const serverUpdatedAt = '2026-12-28T00:00:00.000Z';
+  let mockUser = null, mockFrom = null;
   w.XAM_SUPA = { url: 'https://example.invalid', anonKey: 'test-anon' };
   w.supabase = { createClient: () => ({
     rpc: async (fn, args) => {
@@ -553,8 +554,8 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
       if (fn === 'bp_sync_member_company') { syncCalls.push(args); return { data: { ok: true, event: 'saved', updated_at: '2026-12-28T00:01:00.000Z' }, error: null }; }
       return { data: null, error: { message: 'nf' } };
     },
-    auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
-    from: () => { throw new Error('no owner table in mock'); }
+    auth: { getSession: async () => ({ data: { session: mockUser ? { user: mockUser } : null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+    from: (t) => { if (mockFrom) return mockFrom(t); throw new Error('no owner table in mock'); }
   }) };
   w.localStorage.removeItem('xamiy-business-pro-v1');
   click('logout');
@@ -579,6 +580,26 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   w.dispatchEvent(new w.StorageEvent('storage', { key: 'xamiy-business-pro-v1' }));
   await loginOwner();
   ok('Phase 3: fresh-device employee login from cloud, sanitized snapshot + sync');
+  // cross-owner corner case: the server rejects the first sync with a global duplicate;
+  // issuance must reissue silently and only reveal the accepted key
+  mockUser = { id: 'owner-test', email: 'a@b.co' };
+  let dupCalls = 0;
+  mockFrom = (t) => {
+    if (t === 'bp_companies') return { upsert: () => ({ select: () => ({ single: async () => { dupCalls++; return dupCalls === 1 ? { data: null, error: { message: 'duplicate employee key across companies (company x, employee y)' } } : { data: { updated_at: '2026-12-28T00:02:00.000Z' }, error: null }; } }) }) };
+    if (t === 'bp_members') return { upsert: async () => ({ error: null }), select: () => ({ eq: async () => ({ data: [], error: null }) }), delete: () => ({ eq: async () => ({ error: null }) }) };
+    throw new Error('unexpected table ' + t);
+  };
+  click('go', 'staff'); click('newEmp'); submit({ name: 'DupSync', title: 'Clerk', code: 'Abcd123!x' });
+  await until(() => $('#bp-dlg code.key'), 'reissued key shown after server accept');
+  const dupKey = $('#bp-dlg code.key').textContent;
+  assert(/^X[A-Z2-9]{3}(-[A-Z2-9]{4}){3}$/.test(dupKey), 'reissued key looks valid');
+  assert(dupCalls >= 2, 'duplicate rejected first, reissued key accepted');
+  const dupEmp = comp().employees.find((x) => x.name === 'DupSync');
+  assert(dupEmp && dupEmp.keyHashGlobal === createHash('sha256').update(dupKey.replace(/[^A-Z0-9]/gi, '').toUpperCase()).digest('hex'), 'shown key is the reissued, server-accepted key');
+  click('close');
+  mockUser = null; mockFrom = null;
+  ok('cross-owner duplicate at issuance: reissued before reveal');
+
 
   click('go', 'staff'); click('toggleEmp', manager.id); click('logout');
   click('go', 'employee'); submit({ key: manager.key });

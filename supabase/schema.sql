@@ -150,6 +150,11 @@ declare
   c record;
   e jsonb;
   v_hash text;
+  v_matches int := 0;
+  v_match_company jsonb;
+  v_match_emp jsonb;
+  v_match_updated timestamptz;
+  v_match_company_id text;
 begin
   if v_key !~ '^X[A-Z2-9]{15}$' then
     return null;
@@ -162,16 +167,28 @@ begin
     for e in select value from jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) loop
       if coalesce((e ->> 'active')::boolean, false)
          and e ->> 'keyHashFast' = v_hash then
-        perform public.bp_register_member(c.id, e);
-        return jsonb_build_object(
-          'company', public.bp_member_snapshot(c.data, e ->> 'id'),
-          'employeeId', e ->> 'id',
-          'serverUpdatedAt', c.updated_at
-        );
+        v_matches := v_matches + 1;
+        if v_matches > 1 then
+          -- The same key belongs to more than one stored employee identity:
+          -- fail closed instead of landing the caller in the wrong company.
+          return null;
+        end if;
+        v_match_company := c.data;
+        v_match_emp := e;
+        v_match_updated := c.updated_at;
+        v_match_company_id := c.id;
       end if;
     end loop;
   end loop;
-  return null;
+  if v_matches <> 1 then
+    return null;
+  end if;
+  perform public.bp_register_member(v_match_company_id, v_match_emp);
+  return jsonb_build_object(
+    'company', public.bp_member_snapshot(v_match_company, v_match_emp ->> 'id'),
+    'employeeId', v_match_emp ->> 'id',
+    'serverUpdatedAt', v_match_updated
+  );
 end;
 $$;
 
@@ -433,7 +450,7 @@ begin
              jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) o
        where c.id <> new.id and o ->> 'keyHashGlobal' = v_global
     ) then
-      raise exception 'duplicate employee key across companies (company %)', new.id using errcode = '23505';
+      raise exception 'duplicate employee key across companies (company %, employee %)', new.id, e ->> 'id' using errcode = '23505';
     end if;
   end loop;
   return new;
