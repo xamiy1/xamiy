@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /tests/
+Disallow: /supabase/
 
 Sitemap: https://xamiy.com/sitemap.xml
