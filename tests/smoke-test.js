@@ -186,7 +186,8 @@ const assert = (cond, msg) => {
     assert($('#plan').hidden, 'signup blocked without privacy agreement');
     assert($('#agree'), 'privacy agreement checkbox rendered');
     $('#agree').checked = true;
-    setVal('#suName', 'Smoke Tester');
+    setVal('#suFirst', 'Smoke');
+    setVal('#suLast', 'Tester');
     assert($('#su-businesspro'), 'advanced section choice rendered inside signup form');
     assert(!$('#su-business') && !$('#su-advanced'), 'removed sections are not offered at signup');
     $('#su-businesspro').click();
