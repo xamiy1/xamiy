@@ -29,6 +29,7 @@ w.eval(read('assets/js/business-pro-stats.js'));
 w.eval(read('assets/js/business-pro-contact.js'));
 w.eval(read('assets/js/business-pro-scene.js'));
 w.eval(read('assets/js/business-pro-office.js'));
+w.eval(read('assets/js/business-pro-presentations.js'));
 const create = w.BPOffice;
 w.BPOffice = (ui) => {
   const office = create(ui);
@@ -510,7 +511,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   click('logout'); await loginEmployee(manager.key);
   await until(() => $('#bp-alert') && $('.msgbar'), 'alerts on the employee side');
   assert($('.alerttext').textContent === 'اجتماع عاجل <img src=x>' && !$('#bp-alert img'));
-  assert(!d.querySelector('[data-id="stats"], [data-id="office"]'), 'owner screens hidden from employees');
+  assert(!d.querySelector('[data-id="stats"], [data-id="office"], [data-id="presentations"]'), 'owner screens hidden from employees');
   const status = (text) => comp().messages.find((m) => m.text === text).status;
   assert.strictEqual(status('راجع <b>المخزون</b>'), 'seen');
   await sleep(3200);
@@ -534,6 +535,26 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   click('logout'); await loginOwner();
   noEmoji();
   ok('XContact: notification bar, full-screen alert, confirm, ignore, cross-tab delivery');
+  // Presentations studio: template gallery, template deck, editing, player
+  click('go', 'presentations');
+  assert(d.querySelectorAll('[data-a="presUse"]').length >= 200, 'hundreds of presentation templates');
+  click('presUse', d.querySelector('[data-a="presUse"]').dataset.id);
+  await until(() => $('.pres-stage'), 'presentation editor stage');
+  assert(comp().decks.length === 1 && comp().decks[0].slides.length >= 4, 'template deck created and saved');
+  const presClips = d.querySelectorAll('[data-pres-clip]').length;
+  click('slideAdd');
+  assert(comp().decks[0].slides.length === presClips + 1, 'slide added from timeline');
+  const presTitle = d.querySelector('[data-pf="t"]');
+  presTitle.value = 'عنوان <b>مخرب</b>';
+  presTitle.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await sleep(600);
+  assert(comp().decks[0].slides.some((x) => x.t === 'عنوان <b>مخرب</b>'), 'slide title saved (autosave)');
+  assert(!$('.pres-stage').innerHTML.includes('<b>مخرب</b>'), 'slide text is escaped on stage');
+  click('presPlay');
+  assert($('.pres-play') && $('#presPlayStage'), 'fullscreen player opened');
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert(!$('.pres-play'), 'Escape stops the player');
+  ok('presentations: 240 templates, template deck, add/edit/autosave escaped, player');
 
   // Phase 3: an employee with a key signs in on a fresh device (empty local DB) via the cloud RPC mock
   const savedRaw = w.localStorage.getItem('xamiy-business-pro-v1');
