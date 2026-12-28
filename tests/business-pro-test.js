@@ -616,6 +616,17 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   click('go', 'home'); await loginOwner();
   ok('owner login lockout after 3 wrong codes');
 
+  // prototype-pollution guard: mergeInto must refuse __proto__/constructor keys from untrusted JSON
+  const mergeCore = w.BPCore;
+  const victim = {};
+  mergeCore.mergeInto(victim, JSON.parse('{"__proto__":{"polluted":"x"},"nested":{"__proto__":{"polluted":"y"}},"a":1}'));
+  assert.strictEqual(w.eval('Object.prototype.polluted'), undefined, 'prototype polluted via __proto__');
+  assert.strictEqual(Object.getPrototypeOf(victim), Object.prototype, 'target prototype changed');
+  assert.strictEqual(victim.a, 1);
+  mergeCore.mergeInto({}, JSON.parse('{"constructor":{"prototype":{"polluted2":"z"}}}'));
+  assert.strictEqual(w.eval('Object.prototype.polluted2'), undefined, 'prototype polluted via constructor.prototype');
+  ok('mergeInto prototype-pollution guard');
+
   assert.deepStrictEqual(errors, []);
   console.log('\nBUSINESS PRO TEST ALL PASSED');
   w.close();

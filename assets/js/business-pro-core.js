@@ -241,8 +241,9 @@ function mergeInto(target, source) {
     target.length = 0; target.push(...next);
     return target;
   }
-  Object.keys(target).forEach((k) => { if (!(k in source)) delete target[k]; });
-  Object.keys(source).forEach((k) => { target[k] = take(target[k], source[k]); });
+  const badKey = (k) => k === '__proto__' || k === 'constructor' || k === 'prototype';
+  Object.keys(target).forEach((k) => { if (!badKey(k) && !(k in source)) delete target[k]; });
+  Object.keys(source).forEach((k) => { if (!badKey(k)) target[k] = take(target[k], source[k]); });
   return target;
 }
 

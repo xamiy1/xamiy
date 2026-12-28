@@ -586,6 +586,15 @@ const assert = (cond, msg) => {
     assert(all.length === 0, 'errors: ' + all.join(' || '));
   });
 
+  await step('security hardening present (CSP meta, no third-party ad script)', () => {
+    const idx = read('index.html');
+    assert(idx.includes('Content-Security-Policy'), 'index.html missing CSP meta');
+    assert(idx.includes('window.top!==window.self'), 'index.html missing frame-bust');
+    assert(!idx.includes('adsbygoogle'), 'third-party ad script still present in index.html');
+    const bp = read('business-pro/index.html');
+    assert(bp.includes('Content-Security-Policy'), 'business-pro page missing CSP meta');
+  });
+
   window.close();
 
   console.log('\n' + (failures.length ? failures.length + ' FAILED' : 'ALL PASSED'));
