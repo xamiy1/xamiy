@@ -41,6 +41,27 @@ html{scroll-behavior:smooth}
 :focus-visible{outline:3px solid var(--a);outline-offset:2px}
 @media (min-width:1600px){*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Plain gray text page like Privacy: no cards, no gradients, no blur */
+body{background:#2a2a2a!important;color:#ececec}
+@media(prefers-color-scheme:light){body{background:#e8e8e8!important;color:#1d1d1d}}
+.top{background:#2a2a2a;border-bottom:1px solid #ffffff24;backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(prefers-color-scheme:light){.top{background:#e8e8e8;border-bottom-color:#00000022}}
+.logo{background:none!important;-webkit-background-clip:text;background-clip:text;color:#ececec!important}
+@media(prefers-color-scheme:light){.logo{color:#1d1d1d!important}}
+.top nav a,.top nav button{background:transparent;border-color:transparent}
+main{max-width:760px}
+.chips a{background:transparent;border:0;padding:.2rem .3rem;color:inherit;opacity:.85}
+.chips a:hover{opacity:1;color:inherit}
+.cat{font-size:1.15rem;margin:2rem 0 .4rem}
+details{background:transparent!important;border:0!important;border-radius:0;box-shadow:none;padding:1rem 0;margin-bottom:0;border-bottom:1px solid #ffffff1f}
+@media(prefers-color-scheme:light){details{border-bottom-color:#0000001f}}
+details[open]{border-color:transparent}
+summary::after{color:inherit}
+details p{color:inherit;margin-top:.4rem}
+details b{color:inherit}
+.foot{border-top:1px solid #ffffff24;background:transparent}
+@media(prefers-color-scheme:light){.foot{border-top-color:#00000022}}
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"هل بياناتي آمنة ومحمية؟","acceptedAnswer":{"@type":"Answer","text":"نعم. بياناتك محفوظة بأمان تام داخل حسابك وبأعلى معايير الأمان والتشفير المتاحة حالياً، ولا يصل إليها أحد سواك."}},{"@type":"Question","name":"هل يمكنني الوصول إلى بياناتي من أي جهاز؟","acceptedAnswer":{"@type":"Answer","text":"بياناتك محفوظة في حسابك بأمان تام، فعند تسجيل الدخول من جهاز أو متصفح جديد تظهر لك بياناتك كما هي تماماً أينما كنت."}},{"@type":"Question","name":"هل يعمل الموقع دون اتصال بالإنترنت؟","acceptedAnswer":{"@type":"Answer","text":"نعم، بعد أول تحميل كامل للصفحة يعمل XAMİY دون اتصال بالإنترنت، وبياناتك بأمان ومحفوظة كما تركتها تماماً."}},{"@type":"Question","name":"هل إنشاء الحساب مجاني؟","acceptedAnswer":{"@type":"Answer","text":"نعم — حسابك الأساسي مجاني بالكامل وأدواته تعمل فوراً."}}]}</script>
 </head>
