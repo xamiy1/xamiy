@@ -864,3 +864,16 @@ html{scroll-behavior:auto!important}
 .ft:hover{transform:none!important;box-shadow:var(--sh)!important}
 .ft-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:color-mix(in srgb,var(--a) 12%,transparent);color:var(--a);margin-bottom:.2rem}
 .feat-sub{color:var(--mu);max-width:560px;margin:0 auto}
+
+/* Final flat pass: hero clearance, solid scrolled header, every remaining surface sits flat */
+.hero2{padding-top:clamp(6rem,14vh,9rem)}
+.top.sc{background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom-color:var(--b)}
+.lmock,.secblk-view,.cta2,.bal,.ac2,.ph,.fab{box-shadow:var(--sh)!important}
+.cx3{box-shadow:var(--sh)!important;transform:none!important}
+.fc:hover .fi .cx3{box-shadow:var(--sh)!important}
+.fc:focus-visible .cx3{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--a),var(--sh)!important}
+.eb::before,.dot{box-shadow:none}
+.ov,.section-modal,#drw,#bnav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#drw{background:color-mix(in srgb,var(--bg) 97%,transparent);box-shadow:0 12px 40px -12px rgba(0,0,0,.35)!important}
+#bnav{background:color-mix(in srgb,var(--c) 96%,transparent);box-shadow:var(--sh)!important}
+.section-modal-dialog,.inventory-scan-dialog,.pos-quick-dialog,.inventory-edit-dialog{box-shadow:0 12px 40px rgba(0,0,0,.3)!important}
