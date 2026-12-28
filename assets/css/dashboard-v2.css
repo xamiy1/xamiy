@@ -133,3 +133,6 @@
 .color-swatch.selected{transform:none!important}
 #side{box-shadow:none!important}
 .dash-live-dot{text-shadow:none}
+
+/* Flat dashboard pass 2: balance hero and chart card sit flat */
+.dash-chart-card,.dash-balance-hero{box-shadow:var(--sh)!important}
