@@ -882,3 +882,13 @@ html{scroll-behavior:auto!important}
 @media(max-width:840px){.lm-side{gap:.45rem}.lm-nav{flex:0 0 auto}.lm-nav i{display:none}}
 @media(pointer:coarse){.lm-cursor{display:none}}
 [data-theme=light] .hero::before,[data-theme=light] .hero::after{opacity:.12}
+
+/* Title glyph clearance + weak-device smoothness: no filter blurs, charts pause off-screen */
+.hero h1.biglogo{line-height:1.3;padding-top:.08em}
+.blk h2{padding-top:.06em}
+.hero::before,.hero::after{filter:none!important;animation:none!important}
+.hero::before{background:radial-gradient(circle,var(--a) 0%,transparent 65%)}
+.hero::after{background:radial-gradient(circle,#c45cff 0%,transparent 65%)}
+.card{background:var(--c);backdrop-filter:none;-webkit-backdrop-filter:none}
+.inventory-scan-modal,.pos-quick-modal,.top .btn.g,.tg,.pill,.ctags span{backdrop-filter:none;-webkit-backdrop-filter:none}
+.lmbars.paused i,.sv-chart.paused i{animation-play-state:paused}
