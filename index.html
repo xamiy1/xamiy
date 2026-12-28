@@ -50,6 +50,8 @@
 
 </head>
 <body>
+<div id="xVeil" hidden><div class="xspin" aria-hidden="true"></div><p id="xVeilTxt" data-i="loadingData"></p></div>
+<script>try{var _xs=JSON.parse(localStorage.getItem('xamiy')||'{}');if(_xs&&_xs.sess)document.getElementById('xVeil').hidden=false}catch(e){}</script>
 <div id="land">
 <div class="top"><b class="logo">XAMİY</b><div><button class="ib lg" onclick="tl()" aria-label="Language"></button><button class="btn g" data-i="login" onclick="auth('login')"></button><button class="btn" data-i="signup" onclick="auth('signup')"></button></div></div>
 <section class="hero hero2">
@@ -100,7 +102,7 @@
 </section>
 <div id="secs2"></div><div id="more"></div>
 </div>
-<section id="ov" hidden><div class="card" id="ac"><div class="ah"><b class="logo">XAMİY</b><h3 data-i="wel"></h3><p data-i="wsub"></p></div><div class="tabs" id="tb"><i class="ind" id="ind"></i><button id="t1" data-i="login"></button><button id="t2" data-i="signup"></button></div><div id="pane"></div></div></section>
+<section id="ov" hidden><div class="card" id="ac"><button type="button" class="ib auth-back" onclick="ov.hidden=true;document.body.classList.remove('auth-open');window.scrollTo(0,0)" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button><div class="ah"><b class="logo">XAMİY</b><h3 data-i="wel"></h3><p data-i="wsub"></p></div><div class="tabs" id="tb"><i class="ind" id="ind"></i><button id="t1" data-i="login"></button><button id="t2" data-i="signup"></button></div><div id="pane"></div></div></section>
 <div class="ov" id="plan" hidden><div class="card"><h2 data-i="chooseSecs" style="margin-bottom:.3rem"></h2><p class="lockmsg info" data-i="chooseSecsD"></p>
 <div class="pl secs4"><div class="card secchoice on" id="sc-personal" onclick="pick('personal')"><h3 data-i="s1"></h3><small data-i="f1"></small></div><div class="card secchoice" id="sc-businesspro" onclick="pick('businesspro')"><h3 data-i="s4"></h3><small data-i="bpF"></small></div></div>
 <input id="pn" data-ph="name"><select id="pc"></select><br><button class="btn" style="width:100%;margin-top:.8rem" data-i="cont" onclick="fin()"></button></div></div>

@@ -50,9 +50,16 @@ input:focus,select:focus{border-color:var(--a);box-shadow:0 0 0 3px color-mix(in
 [data-mo=none] .rv{opacity:1!important;transform:none!important;transition:none}
 @media(prefers-reduced-motion:reduce){.rv{transition:none}}
 .ov{position:fixed;inset:0;z-index:50;background:#000a;backdrop-filter:blur(8px);display:grid;place-items:center;padding:1rem;overflow:auto}
-#ov{padding:2.4rem 1rem 3.4rem}
+#ov{position:fixed;inset:0;z-index:60;overflow-y:auto;-webkit-overflow-scrolling:touch;background:color-mix(in srgb,var(--c) 97%,transparent)}
 #ov[hidden]{display:none}
-#ov .card{width:min(440px,100%);margin:0 auto;position:relative;padding:1.8rem;background:color-mix(in srgb,var(--c) 94%,transparent)}
+#ov .card{width:min(440px,100%);margin:max(3vh,14px) auto 2.5rem;position:relative;padding:1.8rem}
+body.auth-open{overflow:hidden}
+.auth-back{position:absolute;top:10px;inset-inline-start:10px;z-index:2}
+#xVeil{position:fixed;inset:0;z-index:10001;background:color-mix(in srgb,var(--c) 96%,transparent);display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;text-align:center;padding:24px}
+#xVeil[hidden]{display:none}
+#xVeilTxt{font-weight:700;font-size:1.05rem;margin:0}
+.xspin{width:46px;height:46px;border-radius:50%;border:3px solid color-mix(in srgb,var(--tx) 18%,transparent);border-top-color:var(--a);animation:xspin .85s linear infinite}
+@keyframes xspin{to{transform:rotate(360deg)}}
 .card{background:var(--c);border:1px solid var(--b);border-radius:18px;padding:1.2rem;transition:transform .25s,border-color .25s}
 [data-hv="1"] .card:hover{transform:translateY(-3px);border-color:var(--a)}
 .ov .card{width:min(420px,100%);position:relative;padding:1.6rem;animation:pop calc(.45s/var(--sp)) cubic-bezier(.2,.8,.2,1)}
