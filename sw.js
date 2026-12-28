@@ -1,5 +1,5 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v42';
+const VERSION = 'xamiy-v43';
 const CORE = [
   './',
   './index.html',
@@ -33,6 +33,7 @@ const CORE = [
   './assets/js/business-pro-contact.js',
   './assets/js/business-pro-scene.js',
   './assets/js/business-pro-office.js',
+ './assets/js/business-pro-presentations.js',
   './assets/js/business-pro.js',
   './icons/icon-192.png',
   './icons/icon-512.png'

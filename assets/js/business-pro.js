@@ -569,7 +569,7 @@ function register() {
 function navItems() {
   const count = pending().length, mail = contact.unread();
   const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count], ['contact', 'mail', 'XContact', mail]];
-  if (isOwner()) main.splice(1, 0, ['stats', 'chart', T('الإحصائيات والأرباح', 'Statistics & profit')], ['office', 'camera', 'XCompany 2D']);
+  if (isOwner()) main.splice(1, 0, ['stats', 'chart', T('الإحصائيات والأرباح', 'Statistics & profit')], ['office', 'camera', 'XCompany 2D'], ['presentations', 'screen', T('العروض التقديمية', 'Presentations')]);
   const manage = isOwner() ? [['builder', 'tool', T('محرر النظام', 'System editor')], ['templates', 'grid', T('القوالب الجاهزة', 'Ready templates')], ['flows', 'flow', T('مسارات التوقيع', 'Signature flows')], ['staff', 'users', T('الموظفون', 'Employees')], ['profile', 'building', T('ملف الشركة', 'Company')]] : [];
   return { main, manage };
 }
@@ -1013,15 +1013,15 @@ function settings() {
 let lastPage = '';
 function render() {
   if (session && (!co() || (!isOwner() && !me()?.active))) setSession(null);
-  const inside = ['stats', 'office', 'contact', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'welcome'];
+  const inside = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'welcome'];
   if (inside.includes(view.name) && !session) view = { name: 'home' };
   if (session && !inside.includes(view.name)) view = { name: 'dash' };
-  if (session && ['builder', 'templates', 'flows', 'staff', 'profile', 'stats', 'office'].includes(view.name) && !isOwner()) view = { name: 'dash' };
+  if (session && ['builder', 'templates', 'flows', 'staff', 'profile', 'stats', 'office', 'presentations'].includes(view.name) && !isOwner()) view = { name: 'dash' };
   applyUI();
   if (view.name !== 'office') office.leavePage();
   // In full screen the video frame must stay in the page, so only its overlay is rebuilt.
   else if (office.isFull()) { office.sync(); contact.check(); return; }
-  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
+  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
   app.innerHTML = screens[view.name]();
   pwEyes(app);
   if (view.name === 'register' && view.step === 3) { const codeInput = app.querySelector('[name=code]'); if (codeInput) { const meter = () => bpPwMeter(codeInput); codeInput.addEventListener('input', meter); meter(); } }
@@ -1029,6 +1029,7 @@ function render() {
   if (page !== lastPage) app.querySelector('main')?.classList.add('enter'); // animate navigation, not every refresh
   lastPage = page;
   if (view.name === 'builder') editor.mount(app);
+  if (view.name === 'presentations') pres.mount(app);
   if (view.name === 'office') office.mount(app);
   // Money tips also accompany account creation.
   if (view.name === 'register' || view.name === 'welcome') window.XTips?.attach(app.querySelector('main .panel'), LANG);
@@ -1289,8 +1290,10 @@ const shared = { T, L, esc, I, btn, ibtn, modal, closeModal, fail, data, field, 
 const contact = window.BPContact(shared);
 const office = window.BPOffice(shared);
 const stats = window.BPStats(Object.assign({ messageSummary: () => contact.summary() }, shared));
+const pres = window.BPPresentations(Object.assign({ go }, shared));
 // Owner-only actions come with the statistics and office screens; message replies belong to employees too.
 Object.assign(ownerActions, stats.actions, office.actions, { msgNew: contact.actions.msgNew, msgDel: contact.actions.msgDel });
+Object.assign(ownerActions, pres.actions);
 Object.assign(memberActions, { msgConfirm: contact.actions.msgConfirm, msgIgnore: contact.actions.msgIgnore, msgAllow: contact.actions.msgAllow });
 function heartbeat() { if (session && !isOwner() && me()?.active) office.beat(me().id); }
 setInterval(heartbeat, 5000);
