@@ -1,6 +1,8 @@
 /* XAMİY Business Pro — interface.
-   Device-local workspace: permissions and signatures guard the interface only;
-   real multi-device access and enforcement need a server. */
+   Cloud member access (Phase 3): employees sign in with their access key on any device;
+   the server returns a sanitized company snapshot, and owner-managed fields (owner code
+   hash, permissions, key state) are preserved server-side during member sync. Offline
+   local login/storage remains as a fallback. */
 (function () {
 'use strict';
 
@@ -94,10 +96,40 @@ const uiDefaults = () => ({ theme: mainSite.theme === 'light' ? 'light' : 'dark'
 let DB = C.load();
 let session = null;
 try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (e) {}
-const setSession = (s) => { session = s; if (s) { try { navigator.storage?.persist?.().catch(() => {}); } catch (e) {} } try { s ? sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)) : sessionStorage.removeItem(SESSION_KEY); } catch (e) {} };
-function save() {
+const BP_META_KEY = 'xamiy-bp-cloud-meta-v1';
+const MEMBER_KEY = 'xamiy-bp-member-key';
+let bpMeta = {};
+try { bpMeta = JSON.parse(localStorage.getItem(BP_META_KEY)) || {}; } catch (e) {}
+let bpClient = null, ownerSyncTimer = null, memberSyncTimer = null, bpSyncBusy = false;
+const bpMetaSave = () => { try { localStorage.setItem(BP_META_KEY, JSON.stringify(bpMeta)); } catch (e) {} };
+const bpCompanyMeta = (id, patch) => { if (!id) return {}; if (patch) { bpMeta[id] = { ...(bpMeta[id] || {}), ...patch }; bpMetaSave(); } return bpMeta[id] || {}; };
+const bpMemberKey = () => { try { return sessionStorage.getItem(MEMBER_KEY) || ''; } catch (e) { return ''; } };
+const bpSetMemberKey = (k) => { try { k ? sessionStorage.setItem(MEMBER_KEY, k) : sessionStorage.removeItem(MEMBER_KEY); } catch (e) {} };
+function bpSupabase() {
+  if (bpClient) return bpClient;
+  try {
+    const cfg = window.XAM_SUPA;
+    if (!cfg?.url || !cfg?.anonKey || !window.supabase?.createClient) return null;
+    bpClient = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  } catch (e) { return null; }
+  return bpClient;
+}
+const setSession = (s) => {
+  session = s;
+  if (s) { try { navigator.storage?.persist?.().catch(() => {}); } catch (e) {} }
+  try { s ? sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)) : sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  if (!s) bpSetMemberKey('');
+  try { if (s?.role === 'owner') queueBpSync(); else if (s?.role === 'employee' && bpCompanyMeta(s.company).dirty) queueBpSync(); } catch (e) {}
+};
+function writeDB() {
   try { localStorage.setItem(C.DB_KEY, JSON.stringify(DB)); return true; }
   catch (e) { toast(T('تعذر الحفظ: مساحة المتصفح ممتلئة', 'Could not save: browser storage is full'), true); return false; }
+}
+function save() {
+  if (!writeDB()) return false;
+  if (session?.company) bpCompanyMeta(session.company, { dirty: true });
+  queueBpSync();
+  return true;
 }
 const co = () => DB.companies.find((c) => c.id === session?.company);
 /* ---------- unified XAMİY account (main site) ---------- */
@@ -121,6 +153,147 @@ const canCreate = (t) => !isOwner() && (C.flowOf(t).length ? C.maySign(C.flowOf(
 const canEdit = (t) => !isOwner() && !C.flowOf(t).length && level(t) >= 2;
 const pending = () => (isOwner() ? allTools().flatMap((t) => t.rows.filter((r) => C.nextStep(t, r)).map((r) => ({ t, r })))
   : myTools().flatMap((t) => t.rows.filter((r) => canSign(t, r)).map((r) => ({ t, r }))));
+
+
+/* ---------- cloud member access (Phase 3) ---------- */
+const bpValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim().toLowerCase());
+function bpCleanCompanyForCloud(company) {
+  const c = JSON.parse(JSON.stringify(company || {}));
+  delete c._bpUpdatedAt;
+  return c;
+}
+async function bpFetchMemberCompany(key) {
+  const cl = bpSupabase(); if (!cl) return null;
+  try {
+    const r = await cl.rpc('bp_login_with_key', { p_key: C.normKey(key) });
+    if (!r || r.error || !r.data || !r.data.company || !r.data.employeeId) return null;
+    const company = C.memberSnapshot(r.data.company, r.data.employeeId);
+    const emp = (company.employees || []).find((e) => e.id === r.data.employeeId);
+    if (!emp || !emp.active || emp.noKey) return null;
+    return { company, employeeId: r.data.employeeId, updatedAt: r.data.serverUpdatedAt || r.data.updated_at || '' };
+  } catch (e) { return null; }
+}
+function bpApplyMemberSnapshot(fresh, key) {
+  if (!fresh?.company?.id) return false;
+  DB = C.load();
+  const i = DB.companies.findIndex((c) => c.id === fresh.company.id);
+  if (i >= 0) DB.companies[i] = fresh.company; else DB.companies.push(fresh.company);
+  if (!writeDB()) return false;
+  bpCompanyMeta(fresh.company.id, { updatedAt: fresh.updatedAt || '', dirty: false });
+  if (key) bpSetMemberKey(C.normKey(key));
+  return true;
+}
+async function bpPullMemberCompanies() {
+  const cl = bpSupabase(); if (!cl) return;
+  try {
+    const ses = await cl.auth.getSession();
+    if (!ses?.data?.session?.user) return;
+    const r = await cl.rpc('bp_list_member_companies');
+    if (r?.error || !Array.isArray(r.data) || !r.data.length) return;
+    DB = C.load();
+    let changed = false;
+    for (const item of r.data) {
+      if (!item?.company?.id || !item.employeeId) continue;
+      const snap = C.memberSnapshot(item.company, item.employeeId);
+      const i = DB.companies.findIndex((c) => c.id === snap.id);
+      if (i >= 0) DB.companies[i] = snap; else DB.companies.push(snap);
+      bpCompanyMeta(snap.id, { updatedAt: item.serverUpdatedAt || item.updated_at || '', dirty: false });
+      changed = true;
+    }
+    if (changed && writeDB() && session) render();
+  } catch (e) {}
+}
+async function bpSyncMemberRegistry(cl, comp) {
+  try {
+    const rows = (comp.employees || []).filter((e) => bpValidEmail(e.email) && !e.noKey).map((e) => ({
+      company_id: String(comp.id), email: String(e.email).trim().toLowerCase(), employee_id: e.id,
+      access: { employeeId: e.id, active: !!e.active, perms: e.perms || {}, via: 'owner' }
+    }));
+    if (rows.length) {
+      const r = await cl.from('bp_members').upsert(rows, { onConflict: 'company_id,email' });
+      if (r?.error) throw r.error;
+    }
+    const ex = await cl.from('bp_members').select('email').eq('company_id', String(comp.id));
+    const want = new Set(rows.map((r) => r.email));
+    for (const row of (ex?.data || [])) {
+      if (!want.has(String(row.email).toLowerCase())) await cl.from('bp_members').delete().eq('company_id', String(comp.id)).eq('email', row.email);
+    }
+  } catch (e) { try { console.warn('[bp-cloud] member registry sync failed', e); } catch (_) {} }
+}
+async function syncOwnerCompanyNow() {
+  if (bpSyncBusy || !session || session.role !== 'owner') return;
+  const cl = bpSupabase(); if (!cl) return;
+  const comp = co(); if (!comp?.codeHash) return; // never upload a sanitized member snapshot as owner
+  bpSyncBusy = true;
+  const sent = JSON.stringify(comp);
+  try {
+    const ses = await cl.auth.getSession();
+    const user = ses?.data?.session?.user;
+    if (!user) return;
+    const payload = bpCleanCompanyForCloud(comp);
+    const r = await cl.from('bp_companies').upsert(
+      { id: String(comp.id), owner_id: user.id, owner_email: user.email, data: payload, updated_at: new Date().toISOString() },
+      { onConflict: 'id' }).select('updated_at').single();
+    if (r?.error) throw r.error;
+    const nowComp = co();
+    const changedAgain = !!(nowComp && JSON.stringify(nowComp) !== sent);
+    bpCompanyMeta(comp.id, { updatedAt: r.data?.updated_at || '', dirty: changedAgain });
+    await bpSyncMemberRegistry(cl, payload);
+    if (changedAgain) queueBpSync();
+  } catch (e) { try { console.warn('[bp-cloud] owner sync failed', e); } catch (_) {} }
+  finally { bpSyncBusy = false; }
+}
+async function syncMemberCompanyNow() {
+  if (bpSyncBusy || !session || session.role !== 'employee' || !session.cloud) return;
+  const key = bpMemberKey(); if (!key) return;
+  const cl = bpSupabase(); if (!cl) return;
+  const comp = co(); if (!comp) return;
+  const meta = bpCompanyMeta(comp.id);
+  if (!meta.updatedAt) return;
+  bpSyncBusy = true;
+  const sent = JSON.stringify(comp);
+  try {
+    const payload = C.memberSnapshot(comp, session.employee);
+    const r = session.account
+      ? await cl.rpc('bp_sync_my_member_company', { p_company_id: comp.id, p_data: payload, p_base_updated_at: meta.updatedAt })
+      : await cl.rpc('bp_sync_member_company', { p_key: key, p_company_id: comp.id, p_data: payload, p_base_updated_at: meta.updatedAt });
+    if (r?.error) throw r.error;
+    const data = r.data || {};
+    if (data.ok) {
+      const nowComp = co();
+      const changedAgain = !!(nowComp && JSON.stringify(nowComp) !== sent);
+      bpCompanyMeta(comp.id, { updatedAt: data.updated_at || data.serverUpdatedAt || meta.updatedAt, dirty: changedAgain });
+      if (changedAgain) queueBpSync();
+      return;
+    }
+    if (data.event === 'invalid') {
+      bpSetMemberKey('');
+      bpCompanyMeta(comp.id, { dirty: false });
+      setSession(null);
+      go('home');
+      toast(T('تم إيقاف مفتاح العضو أو تغييره من الشركة.', 'Your member key was disabled or replaced by the company.'), true);
+      return;
+    }
+    if (data.event === 'conflict') {
+      toast(T('تغيّرت بيانات الشركة على الخادم. ستُحدّث نسختك من السحابة، ولن تُحفظ التغييرات غير المرسلة.', 'Company data changed on the server. Your copy will be refreshed from the cloud; unsent changes were not saved.'), true);
+      const fresh = await bpFetchMemberCompany(key);
+      if (fresh && bpApplyMemberSnapshot(fresh, key) && session) render();
+      else bpCompanyMeta(comp.id, { dirty: true });
+    }
+  } catch (e) { try { console.warn('[bp-cloud] member sync failed', e); } catch (_) {} }
+  finally { bpSyncBusy = false; }
+}
+function queueBpSync() {
+  if (!session?.company) return;
+  if (session.role === 'owner') {
+    clearTimeout(ownerSyncTimer);
+    ownerSyncTimer = setTimeout(() => { if (bpSyncBusy) queueBpSync(); else syncOwnerCompanyNow(); }, 700);
+  } else if (session.role === 'employee' && session.cloud) {
+    clearTimeout(memberSyncTimer);
+    memberSyncTimer = setTimeout(() => { if (bpSyncBusy) queueBpSync(); else syncMemberCompanyNow(); }, 700);
+  }
+}
+window.addEventListener('online', () => queueBpSync());
 
 function prefs() {
   const c = co(), id = userId();
@@ -315,7 +488,7 @@ function home() {
     ${feature('flow', T('تواقيع على مراحل', 'Staged signatures'), T('مدير المبيعات ينشئ، والمحاسب يحتسب، ثم تُعتمد.', 'The sales manager creates, the accountant prices, then it is final.'))}
     ${feature('chart', T('لوحة تخصصها أنت', 'Your own dashboard'), T('اختر الإحصائيات والألوان والخلفية والترتيب.', 'Choose statistics, colors, background and order.'))}
   </section>
-  <p class="notice">${I('lock', 18)}<span>${T('نسخة تجريبية: البيانات محفوظة في هذا المتصفح فقط. يدخل الموظفون من الجهاز نفسه، ولا تصلح لحماية معلومات حساسة.', 'Trial version: data stays in this browser only. Employees sign in on the same device; not suitable for sensitive information.')}</span></p></main>`;
+  <p class="notice">${I('lock', 18)}<span>${T('البيانات محفوظة في هذا المتصفح، وتُزامن إلى السحابة مع حساب مالك الشركة عند تفعيل المزامنة؛ يدخل الموظفون بمفتاح المرور من أجهزتهم.', 'Data is stored in this browser and synced to the company owner’s cloud account when sync is active; employees sign in with their access key on their own devices.')}</span></p></main>`;
 }
 
 function login() {
@@ -748,10 +921,10 @@ function stepModal(toolId, stepId) {
 /* ---------- owner: employees and company ---------- */
 function staffView() {
   return shell(pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary'))
-    + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}</small></div>${e.noKey ? `<span class="badge bad">${T('بدون رمز أمان', 'No security code')}</span>` : e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
+    + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}${e.email ? ' • ' + esc(e.email) : ''}</small></div>${e.noKey ? `<span class="badge bad">${T('بدون رمز أمان', 'No security code')}</span>` : e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
       ${e.noKey ? `<p class="muted">${T('موظف فقط: بلا مفتاح دخول وبلا أي صلاحيات.', 'Employee only: no access key and no permissions.')}</p>`
         + `<div class="actions">${btn(I('key', 15) + T('إصدار مفتاح له لاحقاً', 'Issue a key later'), 'rekey', e.id, 'sm primary')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`
-        : `<code class="key sm">X•••-••••-••••-••••</code><p class="muted">${allTools().filter((t) => e.perms[t.id] || C.isSigner(t, e.id)).length} ${T('أداة متاحة', 'tools available')}</p>
+        : `<code class="key sm">X•••-••••-••••-••••</code><p class="muted">${allTools().filter((t) => e.perms[t.id] || C.isSigner(t, e.id)).length} ${T('أداة متاحة', 'tools available')}</p>${e.keyHashFast ? '' : `<p class="muted">${T('الدخول السحابي غير مفعّل لهذا المفتاح بعد — اضغط «إظهار المفتاح» مرة لتفعيله.', 'Cloud sign-in is not activated for this key yet — reveal the key once to activate it.')}</p>`}
       <div class="actions">${btn(I('lock', 15) + T('الصلاحيات', 'Permissions'), 'perms', e.id, 'sm primary')}${btn(I('key', 15) + T('إظهار المفتاح', 'Reveal key'), 'reveal', e.id, 'sm')}${btn(T('مفتاح جديد', 'New key'), 'rekey', e.id, 'sm')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`}</article>`).join('')}</div>`);
 }
 const showKey = (e, key) => modal(T('مفتاح مرور', 'Access key') + ' — ' + esc(e.name), `<div class="wide center"><code class="key">${esc(key)}</code><div class="actions center">${btn(T('نسخ', 'Copy'), 'copy', key, 'primary')}</div></div>`, null);
@@ -779,11 +952,11 @@ function companyOffices(company) {
 function roomOf(company, e) { return companyOffices(company).some((o) => o.id === e.seat?.o) ? e.seat.o : companyOffices(company)[0].id; }
 const roomLoad = (company, id) => company.employees.filter((x) => x.active && roomOf(company, x) === id).length;
 const freeRoom = (company) => companyOffices(company).find((o) => roomLoad(company, o.id) < ROOM_MAX);
-async function addEmployee(company, name, title, code, officeId = '') {
+async function addEmployee(company, name, title, code, officeId = '', email = '') {
   const chosen = companyOffices(company).find((o) => o.id === officeId);
   const room = (chosen && roomLoad(company, chosen.id) < ROOM_MAX) ? chosen : freeRoom(company);
   if (!room) throw new Error(T('كل الغرف ممتلئة (٦ موظفين في كل غرفة). أنشئ غرفة جديدة أولاً.', 'All rooms are full (6 employees per room). Create a new room first.'));
-  const e = { id: uid(), name, title, perms: {}, active: true, seat: { o: room.id } };
+  const e = { id: uid(), name, title, ...(email ? { email: String(email).trim().toLowerCase() } : {}), perms: {}, active: true, seat: { o: room.id } };
   let key = null;
   if (code) key = await C.setEmployeeKey(company, e, code); else e.noKey = true; // no code: no key, no permissions — just an employee
   company.employees.push(e);
@@ -873,18 +1046,41 @@ const forms = {
     if (st.verify) { bpVerifyModal(email); return; }
     if (!c || !(await checkCode(c, d.code))) return fail(form, c ? bpLockFail(email) : T('البريد أو رمز الأمان غير صحيح', 'Wrong email or security code'));
     bpLockClear(email);
+    // Phase 3 activation: a proven owner login upgrades every sealed legacy key
+    // with its cloud fast hash (same keys, nothing changes for employees).
+    try {
+      const enteredCode = d.code.toUpperCase();
+      let upgradedKeys = false;
+      for (const e of (c.employees || [])) {
+        if (e.sealed && !e.keyHashFast) {
+          try { e.keyHashFast = await C.fastKeyHash(c.salt, await C.unseal(e.sealed, enteredCode, c.salt)); upgradedKeys = true; } catch (err) {}
+        }
+      }
+      if (upgradedKeys) save();
+    } catch (e) {}
     const ma = mainAccount();
     if (ma && ma.email.toLowerCase() === email && !c.ownerEmail) { c.ownerEmail = ma.email; save(); }
     setSession({ company: c.id, role: 'owner' }); go('dash');
   },
   async employee(form) {
     const key = C.normKey(data(form).key);
-    DB = C.load();
     if (key.length === 16 && key[0] === 'X') {
+      // Cloud first: on a fresh device the company snapshot comes from Supabase (Phase 3).
+      const fresh = await bpFetchMemberCompany(key);
+      if (fresh && bpApplyMemberSnapshot(fresh, key)) {
+        setSession({ company: fresh.company.id, role: 'employee', employee: fresh.employeeId, cloud: true });
+        return go('dash');
+      }
+      // Offline / legacy fallback: same-device login against the local snapshot.
+      DB = C.load();
       for (const c of DB.companies) {
         const hash = await C.derive(key, c.salt);
         const e = c.employees.find((x) => x.keyHash && x.keyHash === hash && x.active); // code-less employees have no keyHash and can never sign in
-        if (e) { setSession({ company: c.id, role: 'employee', employee: e.id }); return go('dash'); }
+        if (e) {
+          if (e.keyHashFast) bpSetMemberKey(key);
+          setSession({ company: c.id, role: 'employee', employee: e.id, cloud: !!(e.keyHashFast && bpCompanyMeta(c.id).updatedAt) });
+          return go('dash');
+        }
       }
     }
     fail(form, T('مفتاح المرور غير صحيح أو موقوف', 'The access key is wrong or disabled'));
@@ -956,7 +1152,7 @@ const memberActions = {
   coreg: () => { if (!isOwner()) return; closeModal(); setSession(null); go('register'); },
   sideToggle: () => toggleSide(),
   drawer: () => { drawer = !drawer; app.querySelector('.shell')?.classList.toggle('open', drawer); },
-  logout: () => { if (!isOwner()) office.leave(session.employee); setSession(null); closeModal(); contact.clear(); stats.reset(); go('home'); },
+  logout: () => { if (!isOwner()) office.leave(session.employee); bpSetMemberKey(''); setSession(null); closeModal(); contact.clear(); stats.reset(); go('home'); },
   dept: (id) => go('dept', { dept: id }),
   tool: (id) => go('tool', { tool: id, dept: deptOf(id)?.id }),
   addRow: () => { const t = tool(view.tool); if (canCreate(t)) rowModal(t, null, C.flowOf(t)[0]); },
@@ -1011,7 +1207,7 @@ const ownerActions = {
   stepDel: (id, el) => confirmBox(T('إزالة الخطوة؟ العمليات التي لم يبقَ لها توقيع مطلوب ستُعتمد.', 'Remove the step? Operations with no remaining signature become approved.'), () => { const t = tool(id); t.flow = t.flow.filter((s) => s.id !== el.dataset.step); C.settle(t); save(); render(); }),
   newEmp: () => {
     const rooms = companyOffices(co()).map((o, i) => [o.id, `${o.name || (i === 0 ? T('الغرفة الرئيسية', 'Main room') : T('غرفة ', 'Room ') + (i + 1))} (${roomLoad(co(), o.id)}/${ROOM_MAX})`]);
-    modal(T('موظف جديد', 'New employee'), field(T('اسم الموظف', 'Employee name'), 'name', 'required maxlength="80"') + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"')
+    modal(T('موظف جديد', 'New employee'), field(T('اسم الموظف', 'Employee name'), 'name', 'required maxlength="80"') + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"') + field(T('بريد الموظف (اختياري — لتفعيل سجل العضو)', 'Employee email (optional — activates the member record)'), 'email', 'type="email" dir="ltr" autocomplete="email" maxlength="120"')
       + select(T('الغرفة', 'Room'), 'room', rooms, freeRoom(co())?.id || '')
       + check(T('بدون رمز أمان — موظف فقط بلا صلاحيات ولا مفتاح دخول', 'No security code — employee only, no permissions and no access key'), 'nocode', false)
       + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" dir="ltr" autocomplete="off"')
@@ -1019,8 +1215,9 @@ const ownerActions = {
       async (form) => {
         const d = data(form);
         if (d.room && roomLoad(co(), d.room) >= ROOM_MAX) return fail(form, T('هذه الغرفة ممتلئة (٦ موظفين). اختر غرفة أخرى أو أنشئ غرفة جديدة من شاشة المكتب.', 'This room is full (6 employees). Choose another room or create a new one from the office screen.'));
+        if (d.email && !bpValidEmail(d.email)) return fail(form, T('بريد الموظف غير صحيح', 'Invalid employee email'));
         if (!d.nocode && !(await checkCode(co(), d.code || ''))) return fail(form, T('رمز الأمان غير صحيح', 'Wrong security code'));
-        const { e, key } = await addEmployee(co(), d.name, d.title, d.nocode ? null : d.code.toUpperCase(), d.room);
+        const { e, key } = await addEmployee(co(), d.name, d.title, d.nocode ? null : d.code.toUpperCase(), d.room, d.email || '');
         save(); closeModal(); render();
         if (key) showKey(e, key); else toast(T('أُضيف الموظف بلا رمز أمان: بلا صلاحيات وبلا دخول.', 'Employee added without a security code: no permissions and no access.'));
       }, T('إنشاء المفتاح', 'Create key'));
@@ -1029,7 +1226,7 @@ const ownerActions = {
     const syncCode = () => { if (codeEl && noEl) { codeEl.disabled = noEl.checked; codeEl.required = !noEl.checked; } };
     form?.addEventListener('change', syncCode); syncCode();
   },
-  reveal: (id) => { const e = emp(id); if (!e?.sealed) return toast(T('هذا الموظف بلا مفتاح (أُنشئ بلا رمز أمان).', 'This employee has no key (created without a security code).'), true); askCode(T('إظهار المفتاح', 'Reveal key'), async (code) => showKey(e, await C.unseal(e.sealed, code, co().salt))); },
+  reveal: (id) => { const e = emp(id); if (!e?.sealed) return toast(T('هذا الموظف بلا مفتاح (أُنشئ بلا رمز أمان).', 'This employee has no key (created without a security code).'), true); askCode(T('إظهار المفتاح', 'Reveal key'), async (code) => { const key = await C.unseal(e.sealed, code, co().salt); if (!e.keyHashFast) { e.keyHashFast = await C.fastKeyHash(co().salt, key); save(); } showKey(e, key); }); },
   rekey: (id) => askCode(T('إصدار مفتاح جديد (يُلغى القديم)', 'Issue a new key (the old one stops working)'), async (code) => { const key = await C.setEmployeeKey(co(), emp(id), code); save(); render(); showKey(emp(id), key); }),
   perms: (id) => permsModal(emp(id)),
   toggleEmp: (id) => {
@@ -1119,6 +1316,8 @@ else {
   const wanted = { '#register': 'register', '#login': 'login', '#quick': 'quick' }[location.hash];
   if (wanted) { view = { name: wanted }; history.replaceState(null, '', location.pathname); }
   render();
+  bpPullMemberCompanies();
+  queueBpSync();
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();

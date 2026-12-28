@@ -33,12 +33,34 @@ function newAccessKey() {
 }
 const normKey = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
 const validCode = (s) => typeof s === 'string' && s.length >= 9 && /[A-Z]/.test(s) && /[a-z]/.test(s) && /[^A-Za-z0-9]/.test(s) && !/\s/.test(s);
+async function sha256Hex(text) {
+  return hex(await crypto.subtle.digest('SHA-256', enc.encode(String(text))));
+}
+// Cloud member login verifies this fast SHA-256 hash in Postgres (public.bp_login_with_key);
+// the PBKDF2 keyHash above remains the device-local check. The access key itself is high-entropy.
+async function fastKeyHash(salt, key) { return sha256Hex(String(salt || '') + ':' + normKey(key)); }
 async function setEmployeeKey(company, emp, code) {
   const key = newAccessKey();
   emp.keyHash = await derive(normKey(key), company.salt);
+  emp.keyHashFast = await fastKeyHash(company.salt, key);
   emp.sealed = await seal(key, code, company.salt);
   delete emp.noKey; // issuing a key turns a code-less employee into a coded one
   return key;
+}
+// The copy an employee's device may hold: never the owner's code hash, never other
+// employees' key material or emails. The employee keeps only their own PBKDF2 hash
+// so the same-device offline login still works.
+function memberSnapshot(company, employeeId) {
+  const c = JSON.parse(JSON.stringify(company || {}));
+  delete c.codeHash;
+  c.employees = (c.employees || []).map((e) => {
+    const x = { ...e };
+    delete x.sealed;
+    delete x.keyHashFast;
+    if (x.id !== employeeId) { delete x.keyHash; delete x.email; }
+    return x;
+  });
+  return c;
 }
 
 /* ---------- storage ---------- */
@@ -273,5 +295,5 @@ function queueState(t) {
 // Tickets restart at 1 every day.
 const nextTicket = (t, day) => t.rows.filter((r) => String(r.at).slice(0, 10) === day).reduce((m, r) => Math.max(m, num(r.values[t.fields[0].k])), 0) + 1;
 
-window.BPCore = { moneyField, financeKind, rowDate, ledger, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket };
+window.BPCore = { moneyField, financeKind, rowDate, ledger, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, sha256Hex, fastKeyHash, memberSnapshot, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket };
 })();

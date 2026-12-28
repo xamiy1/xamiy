@@ -84,6 +84,10 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   assert(/^X[A-Z2-9]{3}(-[A-Z2-9]{4}){3}$/.test(firstKey));
   const raw = w.localStorage.getItem('xamiy-business-pro-v1');
   assert(!raw.includes(firstKey) && !/abcd123/i.test(raw));
+  const firstEmp = comp().employees[0];
+  assert.strictEqual(firstEmp.keyHashFast, createHash('sha256').update(comp().salt + ':' + firstKey.replace(/[^A-Z0-9]/gi, '').toUpperCase()).digest('hex'), 'cloud fast key hash stored');
+  const firstSnap = w.BPCore.memberSnapshot(comp(), firstEmp.id);
+  assert(!('codeHash' in firstSnap) && !firstSnap.employees[0].sealed && !firstSnap.employees[0].keyHashFast && firstSnap.employees[0].keyHash, 'member snapshot sanitized');
   assert(!$('#bp img'));
   ok('registration, X key, no plaintext secrets, escaping');
 
@@ -425,7 +429,27 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   assert(/^X[A-Z2-9]{3}(-[A-Z2-9]{4}){3}$/.test(spillKey), 'issued key looks valid');
   click('logout'); await loginEmployee(spillKey);
   await until(() => $('[data-a="logout"]'), 'converted employee signs in');
-  click('logout'); await loginOwner();
+  click('logout');
+  // simulate pre-Phase-3 keys: owner login must upgrade them all automatically
+  const preUpDb = db();
+  preUpDb.companies[0].employees.forEach((x) => { if (x.sealed) delete x.keyHashFast; });
+  w.localStorage.setItem('xamiy-business-pro-v1', JSON.stringify(preUpDb));
+  await loginOwner();
+  for (const empId of [manager.id, clerk.id]) {
+    const rec = comp().employees.find((x) => x.id === empId);
+    assert(rec.keyHashFast && rec.keyHashFast.length === 64, 'owner login upgrades legacy sealed keys in bulk');
+  }
+  // a legacy key (no cloud fast hash) is upgraded when the owner reveals it
+  const legacyDb = db(); const mgrLegacy = legacyDb.companies[0].employees.find((x) => x.id === manager.id);
+  delete mgrLegacy.keyHashFast;
+  w.localStorage.setItem('xamiy-business-pro-v1', JSON.stringify(legacyDb));
+  w.dispatchEvent(new w.StorageEvent('storage', { key: 'xamiy-business-pro-v1' }));
+  click('go', 'staff'); click('reveal', manager.id); submit({ code: 'Abcd123!x' });
+  await until(() => $('#bp-dlg code.key'), 'legacy reveal');
+  assert.strictEqual($('#bp-dlg code.key').textContent, manager.key);
+  assert.strictEqual(comp().employees.find((x) => x.id === manager.id).keyHashFast,
+    createHash('sha256').update(comp().salt + ':' + manager.key.replace(/[^A-Z0-9]/gi, '').toUpperCase()).digest('hex'), 'reveal upgrades legacy key to cloud hash');
+  click('close');
   click('go', 'office');
   ok('rooms capped at 6x6; code-less employees have no key or permissions until one is issued');
   click('officeTab', 'out');
@@ -473,6 +497,51 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   click('logout'); await loginOwner();
   noEmoji();
   ok('XContact: notification bar, full-screen alert, confirm, ignore, cross-tab delivery');
+
+  // Phase 3: an employee with a key signs in on a fresh device (empty local DB) via the cloud RPC mock
+  const savedRaw = w.localStorage.getItem('xamiy-business-pro-v1');
+  const cloudBase = comp();
+  const cloudSnap = JSON.parse(JSON.stringify(cloudBase)); // mock server returns secrets too; client must strip them
+  const spillRec = cloudSnap.employees.find((x) => x.id === spill.id);
+  assert(spillRec && spillRec.keyHashFast, 'spill key is cloud-ready');
+  const normSpill = spillKey.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+  const syncCalls = [];
+  let cloudOn = true;
+  const serverUpdatedAt = '2026-12-28T00:00:00.000Z';
+  w.XAM_SUPA = { url: 'https://example.invalid', anonKey: 'test-anon' };
+  w.supabase = { createClient: () => ({
+    rpc: async (fn, args) => {
+      if (!cloudOn) return { data: null, error: { message: 'off' } };
+      if (fn === 'bp_login_with_key' && args.p_key === normSpill) return { data: { company: cloudSnap, employeeId: spill.id, serverUpdatedAt }, error: null };
+      if (fn === 'bp_sync_member_company') { syncCalls.push(args); return { data: { ok: true, event: 'saved', updated_at: '2026-12-28T00:01:00.000Z' }, error: null }; }
+      return { data: null, error: { message: 'nf' } };
+    },
+    auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+    from: () => { throw new Error('no owner table in mock'); }
+  }) };
+  w.localStorage.removeItem('xamiy-business-pro-v1');
+  click('logout');
+  await loginEmployee(spillKey);
+  const freshComp = comp();
+  assert.strictEqual(freshComp.id, cloudBase.id, 'cloud snapshot stored locally on the fresh device');
+  assert(!('codeHash' in freshComp), 'owner code hash stripped from the member copy');
+  const freshSpill = freshComp.employees.find((x) => x.id === spill.id);
+  assert(freshSpill.keyHash && !freshSpill.sealed && !freshSpill.keyHashFast, 'own PBKDF2 hash kept for offline login, secrets stripped');
+  assert(freshComp.employees.filter((x) => x.id !== spill.id).every((x) => !x.sealed && !x.keyHash && !x.keyHashFast), 'other employees key material stripped');
+  assert.strictEqual(w.sessionStorage.getItem('xamiy-bp-member-key'), normSpill, 'member key kept for cloud sync');
+  click('go', 'settings');
+  click('ui', 'light');
+  await until(() => syncCalls.length === 1, 'member cloud sync');
+  assert.strictEqual(syncCalls[0].p_key, normSpill);
+  assert.strictEqual(syncCalls[0].p_company_id, cloudBase.id);
+  assert.strictEqual(syncCalls[0].p_base_updated_at, serverUpdatedAt);
+  assert(!syncCalls[0].p_data.codeHash && !syncCalls[0].p_data.employees.find((x) => x.id === spill.id).sealed, 'sync payload sanitized');
+  click('logout');
+  cloudOn = false;
+  w.localStorage.setItem('xamiy-business-pro-v1', savedRaw);
+  w.dispatchEvent(new w.StorageEvent('storage', { key: 'xamiy-business-pro-v1' }));
+  await loginOwner();
+  ok('Phase 3: fresh-device employee login from cloud, sanitized snapshot + sync');
 
   click('go', 'staff'); click('toggleEmp', manager.id); click('logout');
   click('go', 'employee'); submit({ key: manager.key });

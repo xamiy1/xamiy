@@ -41,16 +41,22 @@ create table if not exists public.bp_companies (
   updated_at timestamptz not null default now()
 );
 
--- ---------- bp_members: future team access (Phase 3), created now for forward compatibility ----------
+-- ---------- bp_members: Phase 3 team-access registry (activated by bp_members_phase3) ----------
 create table if not exists public.bp_members (
   company_id text not null references public.bp_companies(id) on delete cascade,
   email text not null,
+  employee_id text,
   access jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
   primary key (company_id, email)
 );
+alter table public.bp_members add column if not exists employee_id text;
+alter table public.bp_members add column if not exists updated_at timestamptz not null default now();
 
 create index if not exists idx_user_data_user on public.user_data(user_id);
 create index if not exists idx_bp_companies_owner on public.bp_companies(owner_id);
+create index if not exists idx_bp_members_email on public.bp_members(lower(email));
+create index if not exists idx_bp_members_employee on public.bp_members(employee_id);
 
 -- ---------- updated_at maintenance ----------
 create or replace function public.touch_updated_at() returns trigger
@@ -70,6 +76,319 @@ create trigger trg_user_data_touch before update on public.user_data
 drop trigger if exists trg_bp_companies_touch on public.bp_companies;
 create trigger trg_bp_companies_touch before update on public.bp_companies
   for each row execute function public.touch_updated_at();
+
+-- ---------- BP members Phase 3: key-based cloud member access ----------
+-- Employees sign in with their access key (bp_login_with_key). The server returns a
+-- sanitized snapshot (no owner codeHash, no other employees' key material/emails).
+-- Member sync preserves owner-managed fields server-side and requires the base
+-- updated_at returned at login (optimistic concurrency). bp_members is the registry:
+-- rows are written by the owner sync and by successful key logins for employees with email.
+create or replace function public.bp_norm_key(p_key text)
+returns text language sql immutable as $$
+  select upper(regexp_replace(coalesce(p_key, ''), '[^A-Za-z0-9]', '', 'g'))
+$$;
+
+create or replace function public.bp_fast_key_hash(p_salt text, p_key text)
+returns text language sql immutable set search_path = public, extensions as $$
+  select encode(extensions.digest(coalesce(p_salt, '') || ':' || public.bp_norm_key(p_key), 'sha256'), 'hex')
+$$;
+
+create or replace function public.bp_member_snapshot(p_company jsonb, p_employee_id text)
+returns jsonb language plpgsql stable as $$
+declare
+  v_company jsonb := coalesce(p_company, '{}'::jsonb);
+  v_employees jsonb;
+begin
+  v_company := v_company - 'codeHash';
+  select coalesce(jsonb_agg(
+    case
+      when e ->> 'id' = p_employee_id then e - 'sealed' - 'keyHashFast'
+      else e - 'sealed' - 'keyHash' - 'keyHashFast' - 'email'
+    end
+    order by ord), '[]'::jsonb)
+  into v_employees
+  from jsonb_array_elements(coalesce(v_company -> 'employees', '[]'::jsonb)) with ordinality as t(e, ord);
+  return jsonb_set(v_company, '{employees}', v_employees, true);
+end;
+$$;
+
+create or replace function public.bp_register_member(p_company_id text, p_employee jsonb)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_email text := lower(trim(coalesce(p_employee ->> 'email', '')));
+begin
+  if p_employee is null
+     or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+     or not coalesce((p_employee ->> 'active')::boolean, false)
+     or coalesce((p_employee ->> 'noKey')::boolean, false) then
+    return;
+  end if;
+  insert into public.bp_members(company_id, email, employee_id, access, updated_at)
+  values (
+    p_company_id,
+    v_email,
+    p_employee ->> 'id',
+    jsonb_build_object(
+      'employeeId', p_employee ->> 'id',
+      'active', true,
+      'perms', coalesce(p_employee -> 'perms', '{}'::jsonb),
+      'via', 'key'
+    ),
+    now()
+  )
+  on conflict (company_id, email) do update
+    set employee_id = excluded.employee_id,
+        access = excluded.access,
+        updated_at = now();
+end;
+$$;
+
+create or replace function public.bp_login_with_key(p_key text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_key text := public.bp_norm_key(p_key);
+  c record;
+  e jsonb;
+  v_hash text;
+begin
+  if v_key !~ '^X[A-Z2-9]{15}$' then
+    return null;
+  end if;
+  for c in select * from public.bp_companies order by updated_at desc loop
+    if coalesce(c.data ->> 'salt', '') = '' then
+      continue;
+    end if;
+    v_hash := public.bp_fast_key_hash(c.data ->> 'salt', v_key);
+    for e in select value from jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) loop
+      if coalesce((e ->> 'active')::boolean, false)
+         and e ->> 'keyHashFast' = v_hash then
+        perform public.bp_register_member(c.id, e);
+        return jsonb_build_object(
+          'company', public.bp_member_snapshot(c.data, e ->> 'id'),
+          'employeeId', e ->> 'id',
+          'serverUpdatedAt', c.updated_at
+        );
+      end if;
+    end loop;
+  end loop;
+  return null;
+end;
+$$;
+
+create or replace function public.bp_sync_member_company_core(
+  p_company_id text,
+  p_employee_id text,
+  p_data jsonb,
+  p_base_updated_at timestamptz
+)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  cur record;
+  emp jsonb;
+  srv_emp jsonb;
+  caller_emp jsonb;
+  merged jsonb;
+  merged_emp jsonb;
+  merged_employees jsonb := '[]'::jsonb;
+  k text;
+  v_top text[] := array['id', 'salt', 'codeHash', 'ownerEmail', 'email', 'created'];
+  v_protected text[] := array['id', 'keyHash', 'keyHashFast', 'sealed', 'noKey', 'active', 'perms', 'seat', 'email'];
+  v_updated timestamptz;
+begin
+  select * into cur from public.bp_companies where id = p_company_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  select value into caller_emp
+  from jsonb_array_elements(coalesce(cur.data -> 'employees', '[]'::jsonb)) value
+  where value ->> 'id' = p_employee_id
+    and coalesce((value ->> 'active')::boolean, false)
+    and not coalesce((value ->> 'noKey')::boolean, false)
+  limit 1;
+  if caller_emp is null then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  if p_base_updated_at is null or p_base_updated_at <> cur.updated_at then
+    return jsonb_build_object('ok', false, 'event', 'conflict', 'serverUpdatedAt', cur.updated_at);
+  end if;
+  if p_data is null or p_data ->> 'id' <> p_company_id then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  merged := p_data - 'codeHash' - 'salt' - 'ownerEmail' - 'email' - 'created';
+  foreach k in array v_top loop
+    if cur.data ? k then
+      merged := jsonb_set(merged, array[k], cur.data -> k, true);
+    else
+      merged := merged - k;
+    end if;
+  end loop;
+  for emp in select value from jsonb_array_elements(coalesce(p_data -> 'employees', '[]'::jsonb)) loop
+    srv_emp := null;
+    for srv_emp in
+      select value from jsonb_array_elements(coalesce(cur.data -> 'employees', '[]'::jsonb)) value
+      where value ->> 'id' = emp ->> 'id'
+      limit 1
+    loop
+    end loop;
+    if srv_emp is null then
+      continue;
+    end if;
+    merged_emp := srv_emp;
+    for k in select jsonb_object_keys(emp) loop
+      if not (k = any (v_protected)) then
+        merged_emp := jsonb_set(merged_emp, array[k], emp -> k, true);
+      end if;
+    end loop;
+    merged_employees := merged_employees || jsonb_build_array(merged_emp);
+  end loop;
+  if not exists (
+    select 1 from jsonb_array_elements(merged_employees) value where value ->> 'id' = p_employee_id
+  ) then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  merged := jsonb_set(merged, '{employees}', merged_employees, true);
+  update public.bp_companies
+     set data = merged, updated_at = now()
+   where id = p_company_id
+  returning updated_at into v_updated;
+  perform public.bp_register_member(p_company_id, caller_emp);
+  return jsonb_build_object('ok', true, 'event', 'saved', 'updated_at', v_updated, 'serverUpdatedAt', v_updated);
+end;
+$$;
+
+create or replace function public.bp_sync_member_company(
+  p_key text,
+  p_company_id text,
+  p_data jsonb,
+  p_base_updated_at timestamptz
+)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_key text := public.bp_norm_key(p_key);
+  c record;
+  e jsonb;
+  v_hash text;
+begin
+  if v_key !~ '^X[A-Z2-9]{15}$' then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  select * into c from public.bp_companies where id = p_company_id;
+  if not found or coalesce(c.data ->> 'salt', '') = '' then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  v_hash := public.bp_fast_key_hash(c.data ->> 'salt', v_key);
+  for e in select value from jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) loop
+    if coalesce((e ->> 'active')::boolean, false)
+       and e ->> 'keyHashFast' = v_hash then
+      return public.bp_sync_member_company_core(p_company_id, e ->> 'id', p_data, p_base_updated_at);
+    end if;
+  end loop;
+  return jsonb_build_object('ok', false, 'event', 'invalid');
+end;
+$$;
+
+create or replace function public.bp_sync_my_member_company(
+  p_company_id text,
+  p_data jsonb,
+  p_base_updated_at timestamptz
+)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_employee_id text;
+  c record;
+begin
+  if v_email = '' then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  select * into c from public.bp_companies where id = p_company_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  select employee_id into v_employee_id
+    from public.bp_members
+   where company_id = p_company_id and lower(email) = v_email
+   limit 1;
+  if v_employee_id is not null then
+    if not exists (
+      select 1 from jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) value
+       where value ->> 'id' = v_employee_id
+         and coalesce((value ->> 'active')::boolean, false)
+         and not coalesce((value ->> 'noKey')::boolean, false)
+    ) then
+      return jsonb_build_object('ok', false, 'event', 'invalid');
+    end if;
+  else
+    select value ->> 'id' into v_employee_id
+      from jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) value
+     where lower(coalesce(value ->> 'email', '')) = v_email
+       and coalesce((value ->> 'active')::boolean, false)
+       and not coalesce((value ->> 'noKey')::boolean, false)
+     limit 1;
+  end if;
+  if v_employee_id is null then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  return public.bp_sync_member_company_core(p_company_id, v_employee_id, p_data, p_base_updated_at);
+end;
+$$;
+
+create or replace function public.bp_list_member_companies()
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_result jsonb := '[]'::jsonb;
+  m record;
+  c record;
+  e jsonb;
+begin
+  if v_email = '' then
+    return v_result;
+  end if;
+  for m in select * from public.bp_members where lower(email) = v_email loop
+    select * into c from public.bp_companies where id = m.company_id;
+    if not found then
+      continue;
+    end if;
+    e := null;
+    if m.employee_id is not null then
+      select value into e
+        from jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) value
+       where value ->> 'id' = m.employee_id
+       limit 1;
+    else
+      select value into e
+        from jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) value
+       where lower(coalesce(value ->> 'email', '')) = v_email
+       limit 1;
+    end if;
+    if e is not null
+       and coalesce((e ->> 'active')::boolean, false)
+       and not coalesce((e ->> 'noKey')::boolean, false) then
+      v_result := v_result || jsonb_build_array(jsonb_build_object(
+        'company', public.bp_member_snapshot(c.data, e ->> 'id'),
+        'employeeId', e ->> 'id',
+        'serverUpdatedAt', c.updated_at
+      ));
+    end if;
+  end loop;
+  return v_result;
+end;
+$$;
+
+revoke all on function public.bp_norm_key(text) from public, anon, authenticated;
+revoke all on function public.bp_fast_key_hash(text, text) from public, anon, authenticated;
+revoke all on function public.bp_member_snapshot(jsonb, text) from public, anon, authenticated;
+revoke all on function public.bp_register_member(text, jsonb) from public, anon, authenticated;
+revoke all on function public.bp_sync_member_company_core(text, text, jsonb, timestamptz) from public, anon, authenticated;
+revoke all on function public.bp_login_with_key(text) from public;
+grant execute on function public.bp_login_with_key(text) to anon, authenticated;
+revoke all on function public.bp_sync_member_company(text, text, jsonb, timestamptz) from public;
+grant execute on function public.bp_sync_member_company(text, text, jsonb, timestamptz) to anon, authenticated;
+revoke all on function public.bp_sync_my_member_company(text, jsonb, timestamptz) from public, anon;
+grant execute on function public.bp_sync_my_member_company(text, jsonb, timestamptz) to authenticated;
+revoke all on function public.bp_list_member_companies() from public, anon;
+grant execute on function public.bp_list_member_companies() to authenticated;
 
 -- ---------- Row Level Security ----------
 alter table public.profiles enable row level security;
