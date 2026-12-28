@@ -109,8 +109,57 @@
   function bpOwnedLocal(em) {
     var low = String(em || '').toLowerCase();
     return (bpDBLocal().companies || []).filter(function (c) {
-      return c.ownerEmail === em || String(c.email || '').toLowerCase() === low;
+      // Sanitized member snapshots (no codeHash) are never pushed back as owner rows.
+      return c.codeHash && (c.ownerEmail === em || String(c.email || '').toLowerCase() === low);
     });
+  }
+  function bpSanitizeMember(c, empId) {
+    var x;
+    try { x = JSON.parse(JSON.stringify(c || {})); } catch (e) { x = {}; }
+    delete x.codeHash;
+    x.employees = (x.employees || []).map(function (e) {
+      var y = Object.assign({}, e);
+      delete y.sealed;
+      delete y.keyHashFast;
+      if (y.id !== empId) { delete y.keyHash; delete y.email; }
+      return y;
+    });
+    return x;
+  }
+  function bpMemberRows(owned) {
+    var rows = [];
+    (owned || []).forEach(function (c) {
+      (c.employees || []).forEach(function (e) {
+        var em = String(e.email || '').trim().toLowerCase();
+        if (e.keyHash && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+          rows.push({ company_id: String(c.id), email: em, employee_id: e.id, access: { employeeId: e.id, active: !!e.active, perms: e.perms || {}, via: 'owner' } });
+        }
+      });
+    });
+    return rows;
+  }
+  async function syncBpMembers(cl, owned) {
+    try {
+      if (!owned || !owned.length) return;
+      var rows = bpMemberRows(owned);
+      if (rows.length) {
+        var ur2 = await cl.from('bp_members').upsert(rows, { onConflict: 'company_id,email' });
+        if (ur2 && ur2.error) throw ur2.error;
+      }
+      var ownedIds = owned.map(function (c) { return String(c.id); });
+      var want = {};
+      rows.forEach(function (r) { want[r.company_id + '|' + r.email] = 1; });
+      var exm = await cl.from('bp_members').select('company_id,email').in('company_id', ownedIds);
+      var existingRows = (exm && exm.data) || [];
+      for (var i = 0; i < existingRows.length; i++) {
+        var row = existingRows[i];
+        if (!want[String(row.company_id) + '|' + String(row.email).toLowerCase()]) {
+          await cl.from('bp_members').delete().eq('company_id', row.company_id).eq('email', row.email);
+        }
+      }
+    } catch (e) {
+      try { console.warn('[xamiy-cloud] bp_members sync failed', e); } catch (_) {}
+    }
   }
   function saveLocal() { suppress = true; try { save(); } catch (e) {} window.__xDirty = 0; suppress = false; }
 
@@ -149,6 +198,7 @@
         }), { onConflict: 'id' });
         if (br && br.error) throw br.error;
       }
+      await syncBpMembers(cl, owned);
       var exb = await cl.from('bp_companies').select('id').eq('owner_id', id);
       var exIds = ((exb && exb.data) || []).map(function (r) { return String(r.id); });
       var myIds = {};
@@ -209,6 +259,25 @@
         try { localStorage.setItem(BP_KEY, JSON.stringify(db)); } catch (e) {}
         bpSnapshot = localStorage.getItem(BP_KEY) || '';
       }
+      try {
+        var mr = await cl.rpc('bp_list_member_companies');
+        var memberSnaps = Array.isArray(mr && mr.data) ? mr.data : [];
+        if (memberSnaps.length) {
+          var mdb = bpDBLocal();
+          var mbyId = {};
+          (mdb.companies || []).forEach(function (c) { mbyId[String(c.id)] = c; });
+          memberSnaps.forEach(function (item) {
+            if (!(item && item.company && item.company.id && item.employeeId)) return;
+            var snap = bpSanitizeMember(item.company, item.employeeId);
+            var existingCo = mbyId[String(snap.id)];
+            if (existingCo && existingCo.codeHash) return; // full owner copy wins
+            mbyId[String(snap.id)] = snap;
+          });
+          mdb.companies = Object.keys(mbyId).map(function (k) { return mbyId[k]; });
+          try { localStorage.setItem(BP_KEY, JSON.stringify(mdb)); } catch (e) {}
+          bpSnapshot = localStorage.getItem(BP_KEY) || '';
+        }
+      } catch (e) {}
       markSynced(em, id);
       return true;
     } catch (e) {
