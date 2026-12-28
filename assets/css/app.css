@@ -827,3 +827,18 @@ summary{font-size:1.02rem;align-items:center}
 @media(prefers-reduced-motion:reduce){.lmbars i,.sv-chart i{animation:none}.lm-view.on{animation:none}}
 
 .socrow{direction:ltr}
+
+/* Large screens & TVs: lighter rendering (no heavy blurs / looped decoration) */
+@media (min-width:1600px){
+*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.hero::before,.hero::after{filter:blur(24px);animation:none!important}
+.tick div,.ph,.ln,.lmbars i,.sv-chart i{animation:none!important}
+}
+html{scroll-behavior:smooth}
+[id]{scroll-margin-top:96px}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+@media (pointer:coarse){.ib{min-width:44px;min-height:44px}}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto!important}
+*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
