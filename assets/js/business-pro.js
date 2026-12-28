@@ -221,15 +221,15 @@ async function bpSyncMemberRegistry(cl, comp) {
   } catch (e) { try { console.warn('[bp-cloud] member registry sync failed', e); } catch (_) {} }
 }
 async function syncOwnerCompanyNow() {
-  if (bpSyncBusy || !session || session.role !== 'owner') return;
-  const cl = bpSupabase(); if (!cl) return;
-  const comp = co(); if (!comp?.codeHash) return; // never upload a sanitized member snapshot as owner
+  if (bpSyncBusy || !session || session.role !== 'owner') return { ok: false, skipped: true };
+  const cl = bpSupabase(); if (!cl) return { ok: false, skipped: true };
+  const comp = co(); if (!comp?.codeHash) return { ok: false, skipped: true }; // never upload a sanitized member snapshot as owner
   bpSyncBusy = true;
   const sent = JSON.stringify(comp);
   try {
     const ses = await cl.auth.getSession();
     const user = ses?.data?.session?.user;
-    if (!user) return;
+    if (!user) return { ok: false, skipped: true };
     const payload = bpCleanCompanyForCloud(comp);
     const r = await cl.from('bp_companies').upsert(
       { id: String(comp.id), owner_id: user.id, owner_email: user.email, data: payload, updated_at: new Date().toISOString() },
@@ -240,8 +240,30 @@ async function syncOwnerCompanyNow() {
     bpCompanyMeta(comp.id, { updatedAt: r.data?.updated_at || '', dirty: changedAgain });
     await bpSyncMemberRegistry(cl, payload);
     if (changedAgain) queueBpSync();
-  } catch (e) { try { console.warn('[bp-cloud] owner sync failed', e); } catch (_) {} }
+    return { ok: true };
+  } catch (e) {
+    if (/duplicate employee key/.test(String(e?.message || ''))) {
+      try { toast(T('تعارض مفتاح موظف مع الخادم — لن تتم مزامنة هذا المفتاح. أعد إصدار مفتاح جديد للموظف المعني.', 'An employee key conflicts with the server — this key will not sync. Reissue a new key for that employee.'), true); } catch (_) {}
+    }
+    try { console.warn('[bp-cloud] owner sync failed', e); } catch (_) {}
+    return { ok: false, error: e };
+  }
   finally { bpSyncBusy = false; }
+}
+// Issuance guard for the cross-owner corner case: two owners on disconnected
+// devices can independently mint the identical key (local checks cannot see
+// each other). When the owner is signed in to Supabase, a key is revealed only
+// after the server accepts it; a global duplicate reissues a fresh key first,
+// so the colliding key is never handed to an employee.
+async function bpEnsureKeySynced(company, emp, code, shownKey) {
+  for (let i = 0; i < 5; i++) {
+    const r = await syncOwnerCompanyNow();
+    if (!r || r.ok || r.skipped) return shownKey;
+    if (!/duplicate employee key/.test(String(r.error?.message || r.error || ''))) return shownKey;
+    shownKey = await C.setEmployeeKey(company, emp, code, keyPeersFor(emp.id));
+    save();
+  }
+  return shownKey;
 }
 async function syncMemberCompanyNow() {
   if (bpSyncBusy || !session || session.role !== 'employee' || !session.cloud) return;
@@ -1035,12 +1057,13 @@ const forms = {
     const { code, code2, agree, ...profile } = draft;
     const c = Object.assign(profile, { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, ownerEmail: (mainAccount() || {}).email || '', created: today() });
     c.codeHash = await C.derive(code.toUpperCase(), c.salt);
-    const { key } = await addEmployee(c, T('الموظف الأول', 'First employee'), '', code.toUpperCase());
+    const { e: firstEmp, key } = await addEmployee(c, T('الموظف الأول', 'First employee'), '', code.toUpperCase());
     DB = C.load(); DB.companies.push(c);
     if (!save()) return;
     draft = {};
     setSession({ company: c.id, role: 'owner' });
-    go('welcome', { key });
+    const shownKey = await bpEnsureKeySynced(c, firstEmp, code.toUpperCase(), key);
+    go('welcome', { key: shownKey });
   },
   async owner(form) {
     const d = data(form);
@@ -1102,11 +1125,12 @@ const forms = {
     DB = C.load();
     const c = { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, ownerEmail: ma.email, email: ma.email, name: d.name, kind: d.kind || 'company', industry: d.industry || 'retail', address: '', size: '1', phone: '', web: '', about: '', created: today() };
     c.codeHash = await C.derive(code, c.salt);
-    const { key } = await addEmployee(c, T('الموظف الأول', 'First employee'), '', code);
+    const { e: firstEmp, key } = await addEmployee(c, T('الموظف الأول', 'First employee'), '', code);
     DB.companies.push(c);
     if (!save()) return;
     setSession({ company: c.id, role: 'owner' });
-    go('welcome', { key });
+    const shownKey = await bpEnsureKeySynced(c, firstEmp, code, key);
+    go('welcome', { key: shownKey });
   },
   profile(form) {
     const d = data(form);
@@ -1225,7 +1249,7 @@ const ownerActions = {
         if (!d.nocode && !(await checkCode(co(), d.code || ''))) return fail(form, T('رمز الأمان غير صحيح', 'Wrong security code'));
         const { e, key } = await addEmployee(co(), d.name, d.title, d.nocode ? null : d.code.toUpperCase(), d.room, d.email || '');
         save(); closeModal(); render();
-        if (key) showKey(e, key); else toast(T('أُضيف الموظف بلا رمز أمان: بلا صلاحيات وبلا دخول.', 'Employee added without a security code: no permissions and no access.'));
+        if (key) { const shownKey = await bpEnsureKeySynced(co(), e, d.code.toUpperCase(), key); showKey(e, shownKey); } else toast(T('أُضيف الموظف بلا رمز أمان: بلا صلاحيات وبلا دخول.', 'Employee added without a security code: no permissions and no access.'));
       }, T('إنشاء المفتاح', 'Create key'));
     const form = document.querySelector('#bp-dlg form');
     const codeEl = form?.querySelector('[name=code]'), noEl = form?.querySelector('[name=nocode]');
@@ -1233,7 +1257,7 @@ const ownerActions = {
     form?.addEventListener('change', syncCode); syncCode();
   },
   reveal: (id) => { const e = emp(id); if (!e?.sealed) return toast(T('هذا الموظف بلا مفتاح (أُنشئ بلا رمز أمان).', 'This employee has no key (created without a security code).'), true); askCode(T('إظهار المفتاح', 'Reveal key'), async (code) => { const key = await C.unseal(e.sealed, code, co().salt); if (!e.keyHashFast || !e.keyHashGlobal) { e.keyHashFast = await C.fastKeyHash(co().salt, key); e.keyHashGlobal = await C.globalKeyHash(key); save(); } showKey(e, key); }); },
-  rekey: (id) => askCode(T('إصدار مفتاح جديد (يُلغى القديم)', 'Issue a new key (the old one stops working)'), async (code) => { const key = await C.setEmployeeKey(co(), emp(id), code, keyPeersFor(id)); save(); render(); showKey(emp(id), key); }),
+  rekey: (id) => askCode(T('إصدار مفتاح جديد (يُلغى القديم)', 'Issue a new key (the old one stops working)'), async (code) => { const empRef = emp(id); const key = await C.setEmployeeKey(co(), empRef, code, keyPeersFor(id)); save(); const shownKey = await bpEnsureKeySynced(co(), empRef, code, key); render(); showKey(empRef, shownKey); }),
   perms: (id) => permsModal(emp(id)),
   toggleEmp: (id) => {
     const e = emp(id);
