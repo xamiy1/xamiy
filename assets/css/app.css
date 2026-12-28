@@ -852,3 +852,8 @@ html{scroll-behavior:auto!important}
 .card,.top,.bar,input,select,.ib{transition:background-color .35s ease,border-color .35s ease,color .35s ease}
 .hero::before,.hero::after{opacity:.22}
 [data-theme=light] .shot::after{background:radial-gradient(ellipse at center,transparent 55%,rgba(23,32,31,.06) 100%)}
+
+/* Flat: remaining hover motion + landing mockup tilt removed */
+.bg-choice:hover,.settings-back:hover,#side button:hover,body.sidebar-collapsed #side button:hover{transform:none!important}
+.shot>.mock{transform:none!important}
+.set-tab.on{box-shadow:none!important}
