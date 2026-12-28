@@ -1,6 +1,6 @@
 *{box-sizing:border-box;margin:0}
-:root{--a:#1d9e57;--sp:1;--rt:translateX(90px);--f:'Cairo',system-ui,sans-serif;--bg:#040605;--c:#0b100c;--b:#223128;--tx:#edf5ee;--mu:#93a796}
-[data-theme=light]{--bg:#fbf3e3;--c:#fffdf6;--b:#e7dabd;--tx:#17301f;--mu:#71806e}
+:root{--a:#1d9e57;--sp:1;--rt:translateX(90px);--f:'Cairo',system-ui,sans-serif;--bg:#040605;--c:#0b100c;--b:#223128;--tx:#edf5ee;--mu:#93a796;--sh:0 1px 2px rgba(0,0,0,.28);color-scheme:dark}
+[data-theme=light]{--bg:#fbf3e3;--c:#fffdf6;--b:#e7dabd;--tx:#17301f;--mu:#71806e;--sh:0 1px 2px rgba(23,32,31,.06),0 4px 14px rgba(23,32,31,.05);color-scheme:light}
 [data-mo=fade]{--rt:none}[data-mo=zoom]{--rt:scale(.88)}[data-mo=rise]{--rt:translateY(50px)}
 html{font-size:16px}
 @media(min-width:1800px){html{font-size:22px}}
@@ -28,10 +28,10 @@ input,select{width:100%;padding:.7rem .9rem;border-radius:12px;background:var(--
 input:focus,select:focus{border-color:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 25%,transparent)}
 :focus-visible{outline:2px solid var(--a);outline-offset:2px}
 .logo{font-weight:900;font-size:1.4rem;letter-spacing:.04em}
-.top{display:flex;justify-content:space-between;align-items:center;padding:1rem 5%;position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:color-mix(in srgb,var(--bg) 70%,transparent)}
+.top{display:flex;justify-content:space-between;align-items:center;padding:1rem 5%;position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 94%,transparent);border-bottom:1px solid var(--b)}
 .top>div{display:flex;gap:.6rem;align-items:center;direction:ltr}
 .hero{text-align:center;padding:12vh 5% 8vh}
-.hero h1{font-size:clamp(3rem,13vw,9rem);font-weight:900;letter-spacing:.03em;line-height:1}
+.hero h1{font-size:clamp(2.8rem,11vw,7.5rem);font-weight:900;letter-spacing:.03em;line-height:1}
 .hero p{font-size:clamp(1rem,2.6vw,1.6rem);color:var(--mu);margin:1rem 0 3rem}
 .shot{position:relative;max-width:900px;margin:auto;border-radius:18px;box-shadow:0 0 0 1px var(--b),0 50px 140px 30px #000}
 .shot::after{content:"";position:absolute;inset:0;border-radius:18px;background:radial-gradient(ellipse at center,transparent 45%,#000b 100%);pointer-events:none}
@@ -584,7 +584,7 @@ body.pos-quick-open,body.inventory-scan-open{overflow:hidden}
 #secs,#features,#faq{scroll-margin-top:92px}
 .top .ib{background:color-mix(in srgb,var(--c) 55%,transparent);border:1px solid var(--b);color:var(--tx)}
 .top .btn.g{background:color-mix(in srgb,var(--c) 45%,transparent);backdrop-filter:blur(8px);color:var(--tx);border-color:var(--b)}
-.hero{text-align:center;padding:clamp(6.6rem,15vh,9.5rem) 5% clamp(3rem,7vh,4.5rem)}
+.hero{text-align:center;padding:clamp(8rem,17vh,11rem) 5% clamp(3rem,7vh,4.5rem)}
 #hcw{min-width:0;width:100%;max-width:620px;margin:0 auto}
 .hcard{max-width:600px;width:100%;margin-inline:auto}
 .hcard .cx3{min-height:21.5em}
@@ -637,7 +637,7 @@ summary{font-size:1.02rem;align-items:center}
 .footnav a:hover{color:var(--a)}
 .tick span b{color:var(--a);margin-inline-end:.45rem;font-weight:800}
 @media(max-width:980px){
- .hero{padding-top:clamp(6rem,13vh,7.5rem)}
+ .hero{padding-top:clamp(7rem,15vh,8.5rem)}
 }
 @media(max-width:560px){
  .hero{padding-inline:4%}
@@ -842,3 +842,13 @@ html{scroll-behavior:smooth}
 html{scroll-behavior:auto!important}
 *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Flat professional surfaces: minimal shadows, no hover lifts, smooth theme switch */
+.bar{background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none}
+.card,.btn,.li,.ib,.dash-balance,.shot,#toast{box-shadow:var(--sh)!important}
+.shot{box-shadow:0 0 0 1px var(--b),var(--sh)!important}
+.sc2.on{box-shadow:0 0 0 2px var(--a)!important}
+.btn:hover,.ib:hover,[data-hv="1"] .card:hover,.sc2:hover,.settings-link:hover,.ft:hover{transform:none!important}
+.card,.top,.bar,input,select,.ib{transition:background-color .35s ease,border-color .35s ease,color .35s ease}
+.hero::before,.hero::after{opacity:.22}
+[data-theme=light] .shot::after{background:radial-gradient(ellipse at center,transparent 55%,rgba(23,32,31,.06) 100%)}
