@@ -126,3 +126,10 @@
 @media(max-width:600px){.dash-kpis{gap:.65rem}.dash-kpi{padding:.8rem;gap:.6rem}.dash-kpi-icon{width:34px;height:34px}.dash-kpi-copy h3{font-size:.92rem}.dash-action{padding:.55rem .85rem;font-size:.84rem}}
 @media(max-width:380px){.dash-kpis{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.dash-kpi,.dash-action{animation:none;transition:none}.dash-kpi:hover,.dash-action:hover{transform:none}}
+
+/* Flat dashboard: no hover lifts, no floating shadows */
+.dash-kpi:hover,.dash-chart-card:hover,.dash-action:hover{transform:none!important;box-shadow:var(--sh)!important}
+.dash-more:hover,#side button:hover,.dl button:hover,.color-swatch:hover{transform:none!important}
+.color-swatch.selected{transform:none!important}
+#side{box-shadow:none!important}
+.dash-live-dot{text-shadow:none}
