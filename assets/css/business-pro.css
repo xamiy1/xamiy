@@ -592,3 +592,6 @@ body{transition:background-color .35s ease,color .35s ease}
 .scan{box-shadow:none}
 dialog{box-shadow:0 12px 40px rgba(0,0,0,.3)!important}
 .inspector{box-shadow:0 -8px 24px rgba(0,0,0,.25)!important}
+
+dialog::backdrop{backdrop-filter:none}
+.studio .btn.hud-btn,.studio .btn.hud-chip{backdrop-filter:none;-webkit-backdrop-filter:none}
