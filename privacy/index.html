@@ -36,6 +36,20 @@ html{scroll-behavior:smooth}
 :focus-visible{outline:3px solid var(--a);outline-offset:2px}
 @media (min-width:1600px){*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* Plain gray text page: no cards, no gradients, no blur */
+body{background:#2a2a2a!important;color:#ececec}
+@media(prefers-color-scheme:light){body{background:#e8e8e8!important;color:#1d1d1d}}
+.top{background:#2a2a2a;border-bottom:1px solid #ffffff24;backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(prefers-color-scheme:light){.top{background:#e8e8e8;border-bottom-color:#00000022}}
+.logo{background:none!important;-webkit-background-clip:text;background-clip:text;color:#ececec!important}
+@media(prefers-color-scheme:light){.logo{color:#1d1d1d!important}}
+.top nav a,.top nav button{background:transparent;border-color:transparent}
+main{max-width:760px}
+.sec{background:transparent!important;border:0!important;border-radius:0;box-shadow:none;padding:0;margin-bottom:1.5rem}
+.sec h2{background:none!important;color:inherit!important;font-size:1.15rem}
+.sec p,.sec ul{color:inherit}
+.foot{border-top:1px solid #ffffff24;background:transparent}
+@media(prefers-color-scheme:light){.foot{border-top-color:#00000022}}
 </style>
 </head>
 <body>
