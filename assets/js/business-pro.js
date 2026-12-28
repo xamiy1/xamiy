@@ -1151,13 +1151,14 @@ function restore(file) {
   const reader = new FileReader();
   reader.onload = () => {
     const safe = (x) => /^[a-f0-9]+$/.test(x?.id);
+    const cleanKeys = (v, dep = 0) => { if (v === null || typeof v !== 'object') return true; if (dep > 40) return false; return Object.keys(v).every((k) => !['__proto__', 'prototype', 'constructor'].includes(k) && cleanKeys(v[k], dep + 1)); };
     let c, ok = false;
     try {
       const d = JSON.parse(reader.result);
       c = d.app === 'xamiy-business-pro' && d.company;
       const tools = c.depts.flatMap((x) => x.tools);
       ok = c.id === co().id && c.codeHash === co().codeHash && [...c.depts, ...c.employees, ...tools, ...tools.flatMap((t) => [...t.rows, ...(t.flow || [])]), ...(c.messages || []), ...(c.offices || [])].every(safe)
-        && tools.every((t) => t.fields.every((f) => /^\w+$/.test(f.k)));
+        && tools.every((t) => t.fields.every((f) => /^\w+$/.test(f.k))) && cleanKeys(d);
     } catch (e) {}
     if (!ok) return toast(T('الملف لا يخص هذه الشركة أو تالف', 'This file is damaged or belongs to another company'), true);
     askCode(T('استعادة النسخة (تستبدل البيانات الحالية)', 'Restore backup (replaces current data)'), () => { DB.companies = DB.companies.map((x) => (x.id === c.id ? c : x)); if (save()) { render(); toast(T('تمت الاستعادة', 'Restored')); } });
