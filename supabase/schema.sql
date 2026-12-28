@@ -102,8 +102,8 @@ begin
   v_company := v_company - 'codeHash';
   select coalesce(jsonb_agg(
     case
-      when e ->> 'id' = p_employee_id then e - 'sealed' - 'keyHashFast'
-      else e - 'sealed' - 'keyHash' - 'keyHashFast' - 'email'
+      when e ->> 'id' = p_employee_id then e - 'sealed' - 'keyHashFast' - 'keyHashGlobal'
+      else e - 'sealed' - 'keyHash' - 'keyHashFast' - 'keyHashGlobal' - 'email'
     end
     order by ord), '[]'::jsonb)
   into v_employees
@@ -389,6 +389,61 @@ revoke all on function public.bp_sync_my_member_company(text, jsonb, timestamptz
 grant execute on function public.bp_sync_my_member_company(text, jsonb, timestamptz) to authenticated;
 revoke all on function public.bp_list_member_companies() from public, anon;
 grant execute on function public.bp_list_member_companies() to authenticated;
+
+
+-- ---------- BP member keys are unique, enforced in the database ----------
+-- Employee access keys can never collide: the client generates-and-checks every
+-- candidate against all existing keys, and this trigger rejects any duplicate
+-- (within a company by keyHash/keyHashFast/keyHashGlobal, and across companies
+-- by the salt-independent keyHashGlobal) even for direct writes.
+create or replace function public.bp_assert_unique_member_keys()
+returns trigger
+language plpgsql
+as $$
+declare
+  e jsonb;
+  v_global text;
+begin
+  if exists (
+    select 1 from jsonb_array_elements(coalesce(new.data -> 'employees', '[]'::jsonb)) x
+     where x ->> 'keyHashFast' is not null
+     group by x ->> 'keyHashFast' having count(*) > 1
+  ) then
+    raise exception 'duplicate employee key in company %', new.id using errcode = '23505';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(coalesce(new.data -> 'employees', '[]'::jsonb)) x
+     where x ->> 'keyHashGlobal' is not null
+     group by x ->> 'keyHashGlobal' having count(*) > 1
+  ) then
+    raise exception 'duplicate employee key in company %', new.id using errcode = '23505';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(coalesce(new.data -> 'employees', '[]'::jsonb)) x
+     where x ->> 'keyHash' is not null
+     group by x ->> 'keyHash' having count(*) > 1
+  ) then
+    raise exception 'duplicate employee key in company %', new.id using errcode = '23505';
+  end if;
+  for e in select value from jsonb_array_elements(coalesce(new.data -> 'employees', '[]'::jsonb)) loop
+    v_global := e ->> 'keyHashGlobal';
+    if v_global is not null and v_global <> '' and exists (
+      select 1
+        from public.bp_companies c,
+             jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) o
+       where c.id <> new.id and o ->> 'keyHashGlobal' = v_global
+    ) then
+      raise exception 'duplicate employee key across companies (company %)', new.id using errcode = '23505';
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_bp_unique_member_keys on public.bp_companies;
+create trigger trg_bp_unique_member_keys
+  before insert or update on public.bp_companies
+  for each row execute function public.bp_assert_unique_member_keys();
 
 -- ---------- Row Level Security ----------
 alter table public.profiles enable row level security;

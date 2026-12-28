@@ -121,6 +121,7 @@
       var y = Object.assign({}, e);
       delete y.sealed;
       delete y.keyHashFast;
+      delete y.keyHashGlobal;
       if (y.id !== empId) { delete y.keyHash; delete y.email; }
       return y;
     });

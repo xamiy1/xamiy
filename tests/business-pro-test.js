@@ -86,10 +86,47 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   assert(!raw.includes(firstKey) && !/abcd123/i.test(raw));
   const firstEmp = comp().employees[0];
   assert.strictEqual(firstEmp.keyHashFast, createHash('sha256').update(comp().salt + ':' + firstKey.replace(/[^A-Z0-9]/gi, '').toUpperCase()).digest('hex'), 'cloud fast key hash stored');
+  assert.strictEqual(firstEmp.keyHashGlobal, createHash('sha256').update(firstKey.replace(/[^A-Z0-9]/gi, '').toUpperCase()).digest('hex'), 'global uniqueness fingerprint stored');
   const firstSnap = w.BPCore.memberSnapshot(comp(), firstEmp.id);
-  assert(!('codeHash' in firstSnap) && !firstSnap.employees[0].sealed && !firstSnap.employees[0].keyHashFast && firstSnap.employees[0].keyHash, 'member snapshot sanitized');
+  assert(!('codeHash' in firstSnap) && !firstSnap.employees[0].sealed && !firstSnap.employees[0].keyHashFast && !firstSnap.employees[0].keyHashGlobal && firstSnap.employees[0].keyHash, 'member snapshot sanitized');
   assert(!$('#bp img'));
   ok('registration, X key, no plaintext secrets, escaping');
+  // uniqueness is enforced, not hoped for: a forced collision is rejected and regenerated
+  const TT = w.BPCore;
+  const fakeCo = { salt: 'saltuniq1', employees: [] };
+  const fe1 = { id: 'fu1' };
+  const fk1 = await TT.setEmployeeKey(fakeCo, fe1, 'Abcd123!x');
+  fakeCo.employees.push(fe1);
+  assert.strictEqual(fe1.keyHashGlobal, createHash('sha256').update(fk1.replace(/[^A-Z0-9]/gi, '').toUpperCase()).digest('hex'));
+  const abcK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const fk1Bytes = Uint8Array.from([...fk1.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(1)].map((ch) => abcK.indexOf(ch)));
+  const origGRV = w.crypto.getRandomValues.bind(w.crypto);
+  let grvCalls = 0;
+  w.crypto.getRandomValues = (arr) => { grvCalls++; if (grvCalls === 1) { arr.set(fk1Bytes); return arr; } return origGRV(arr); };
+  try {
+    const fe2 = { id: 'fu2' };
+    const fk2 = await TT.setEmployeeKey(fakeCo, fe2, 'Abcd123!x');
+    assert.notStrictEqual(fk2, fk1, 'colliding candidate rejected');
+    assert(grvCalls >= 2, 'generator retried after collision');
+    assert(fe2.keyHashGlobal !== fe1.keyHashGlobal);
+    grvCalls = 0;
+    const otherCo = { salt: 'saltuniq2', employees: [] };
+    const fe3 = { id: 'fu3' };
+    const fk3 = await TT.setEmployeeKey(otherCo, fe3, 'Abcd123!x', [{ salt: fakeCo.salt, emp: fe1 }, { salt: fakeCo.salt, emp: fe2 }]);
+    assert(fk3 !== fk1 && fk3 !== fk2, 'cross-company collision rejected');
+    assert(grvCalls >= 2, 'cross-company generator retried after collision');
+  } finally { w.crypto.getRandomValues = origGRV; }
+  const loopCo = { salt: 'saltuniq3', employees: [] };
+  const loopKeys = [];
+  for (let i = 0; i < 25; i++) {
+    const le = { id: 'lu' + i };
+    loopKeys.push(await TT.setEmployeeKey(loopCo, le, 'Abcd123!x'));
+    loopCo.employees.push(le);
+  }
+  assert.strictEqual(new Set(loopKeys).size, 25, 'issued keys all distinct');
+  assert.strictEqual(new Set(loopCo.employees.map((x) => x.keyHashGlobal)).size, 25, 'global fingerprints all distinct');
+  ok('key uniqueness: forced collisions (same + cross company) rejected and regenerated');
+
 
   click('go', 'dash');
   assert($('.side') && $('[data-id="builder"]') && $('.widgets .widget'));
@@ -437,7 +474,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   await loginOwner();
   for (const empId of [manager.id, clerk.id]) {
     const rec = comp().employees.find((x) => x.id === empId);
-    assert(rec.keyHashFast && rec.keyHashFast.length === 64, 'owner login upgrades legacy sealed keys in bulk');
+    assert(rec.keyHashFast && rec.keyHashFast.length === 64 && rec.keyHashGlobal && rec.keyHashGlobal.length === 64, 'owner login upgrades legacy sealed keys in bulk');
   }
   // a legacy key (no cloud fast hash) is upgraded when the owner reveals it
   const legacyDb = db(); const mgrLegacy = legacyDb.companies[0].employees.find((x) => x.id === manager.id);
