@@ -1,0 +1,84 @@
+name: QA workflow scenarios
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      personal:
+        description: 'Personal scenarios'
+        type: string
+        default: '25'
+      business:
+        description: 'Business scenarios'
+        type: string
+        default: '25'
+      advanced:
+        description: 'Advanced scenarios'
+        type: string
+        default: '25'
+      seed:
+        description: 'Seed (0 = use today date)'
+        type: string
+        default: '0'
+
+permissions:
+  contents: read
+
+jobs:
+  workflows:
+    name: Workflow fuzzer
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install test dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Resolve scenario counts
+        id: cfg
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_PERSONAL: ${{ inputs.personal }}
+          IN_BUSINESS: ${{ inputs.business }}
+          IN_ADVANCED: ${{ inputs.advanced }}
+          IN_SEED: ${{ inputs.seed }}
+        run: |
+          case "$EVENT" in
+            schedule)
+              P=50; B=50; A=50; SEED=$(date +%Y%m%d) ;;
+            workflow_dispatch)
+              P="${IN_PERSONAL:-25}"; B="${IN_BUSINESS:-25}"; A="${IN_ADVANCED:-25}"
+              SEED="${IN_SEED:-0}"
+              if [ "$SEED" = "0" ]; then SEED=$(date +%Y%m%d); fi ;;
+            *)
+              P=10; B=10; A=10; SEED=20261221 ;;
+          esac
+          echo "personal=$P" >> "$GITHUB_OUTPUT"
+          echo "business=$B" >> "$GITHUB_OUTPUT"
+          echo "advanced=$A" >> "$GITHUB_OUTPUT"
+          echo "seed=$SEED" >> "$GITHUB_OUTPUT"
+          echo "Counts: personal=$P business=$B advanced=$A seed=$SEED"
+
+      - name: Run workflow fuzzer
+        run: node tests/workflow-scenarios.js --personal "${{ steps.cfg.outputs.personal }}" --business "${{ steps.cfg.outputs.business }}" --advanced "${{ steps.cfg.outputs.advanced }}" --seed "${{ steps.cfg.outputs.seed }}"
+
+      - name: Upload QA report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workflow-report-${{ github.run_id }}
+          path: tests/reports/workflows-*.md
+          if-no-files-found: warn
