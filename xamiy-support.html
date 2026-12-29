@@ -181,6 +181,20 @@
   </div>
 </div>
 
+
+<div id="gift" class="overlay" hidden>
+  <div class="modal card">
+    <div class="rowhead"><h3 id="giftTitle"></h3><button id="giftClose" class="btn ghost sm">✕</button></div>
+    <p class="muted" id="giftEmail" dir="ltr" style="text-align:left"></p>
+    <label class="mt"><span data-k="tier">الفئة</span><select id="giftTier"><option value="normal">نورمال</option><option value="medium">ميديوم</option><option value="premium" selected>بريميوم</option></select></label>
+    <label class="mt"><span data-k="giftDays">المدة بالأيام</span><input id="giftDays" type="number" min="1" max="3650" value="30"></label>
+    <div class="row mt">
+      <button id="giftSend" class="btn primary">🎁</button>
+      <button id="giftCancel" class="btn ghost" data-k="cancel">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -191,8 +205,8 @@ var SUPA='https://xpjrqwyqmgphjrgbtaro.supabase.co';
 var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwanJxd3lxbWdwaGpyZ2J0YXJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNTU4MjMsImV4cCI6MjExMzczMTgyM30.BSEsqhQ2WQUypc-JWfN5SFZLmAcpvx1jVnlzHoAHxvQ';
 var sb=window.supabase.createClient(SUPA,ANON);
 var L={
- ar:{docSuffix:'لوحة الإدارة',logout:'تسجيل الخروج',loginTitle:'دخول الإدارة',loginD:'سجّل دخولك بحساب مالك XAMİY للوصول إلى المشتركين وأكواد التفعيل.',email:'البريد الإلكتروني',pass:'كلمة المرور',login:'دخول',badLogin:'بيانات الدخول غير صحيحة',deniedT:'غير مصرّح',deniedD:'هذا الحساب ليس ضمن مدراء XAMİY Support. سجّل دخولك بحساب المالك.',statsUsers:'المشتركون',statsPro:'Pro نشط',statsExpired:'Pro منتهٍ',statsFree:'مجاني',codesFree:'أكواد متاحة',codesUsed:'أكواد مستخدمة',new30:'جدد آخر 30 يوم',genT:'توليد أكواد التفعيل',genCount:'العدد',genDays:'المدة بالأيام',tier:'الفئة',tierNormal:'نورمال',tierMedium:'ميديوم',tierPremium:'بريميوم',thTier:'الفئة',genNote:'ملاحظة (اختياري)',genBtn:'توليد',copyAll:'نسخ الكل',copied:'تم النسخ',genDone:'تم توليد الأكواد',copy:'نسخ',genFmt:'الصيغة الجديدة: 24 حرفاً ورقماً ورمزاً — كل كود يُستخدم مرة واحدة على حساب واحد فقط، ولا يُولَّد مرتين أبداً.',bulkT:'تذكير جماعي بالتجديد',bulkD:'إرسال رسالة تذكير لكل مشترك ينتهي اشتراكه خلال 3 أيام أو انتهى حديثاً. العدد:',bulkBtn:'إرسال التذكير الآن',bulkHint:'سيتم تخصيص {name} و{until} و{days} لكل مستخدم تلقائياً عند الإرسال.',usersT:'المشتركون',searchPh:'ابحث بالبريد…',refresh:'تحديث',thEmail:'البريد',thSince:'مشترك منذ',thPro:'Pro حتى',thDays:'المتبقي',thStatus:'الحالة',thActions:'إجراءات',statusPro:'Pro نشط',statusExpired:'منتهٍ',statusFree:'مجاني',remind:'تذكير',remindTo:'تذكير إلى',noUsers:'لا مستخدمون مطابقون',codesT:'أكواد التفعيل',fAll:'الكل',fFree:'متاحة',fUsed:'مستخدمة',thCode:'الكود',thDuration:'المدة',thState:'الحالة',thUsedBy:'استُخدم بواسطة',thUsedAt:'وقت الاستخدام',thNote:'ملاحظة',thCreated:'أُنشئ في',revoke:'إلغاء',codeFree:'متاح',codeUsed:'مستخدم',dayUnit:'يوم',msgTitle:'العنوان',msgBody:'نص الرسالة',sendPush:'إشعار Push',sendEmail:'بريد إلكتروني',send:'إرسال',cancel:'إلغاء',sending:'جارٍ الإرسال…',okSent:'تم الإرسال',errGeneric:'حدث خطأ — حاول مجدداً',defTitle:'تذكير: اشتراك Pro سينتهي قريباً',defBody:'مرحباً {name}،\n\nاشتراك Pro الخاص بك في XAMİY ينتهي بتاريخ {until} (متبقي {days} يوم/أيام).\n\nلتجديد اشتراكك، تواصل معنا عبر صفحة الدعم وسنرسل لك كود التفعيل فوراً.\n\nشكراً لاستخدامك XAMİY',friend:'صديقنا',confirmRevoke:'إلغاء هذا الكود نهائياً؟',confirmExtend:'تمديد اشتراك هذا المستخدم 30 يوماً؟',extendedOk:'تم التمديد حتى',revokedOk:'تم إلغاء الكود',revokedUsed:'لا يمكن إلغاء كود مستخدم'},
- en:{docSuffix:'Admin Console',logout:'Sign out',loginTitle:'Admin sign-in',loginD:'Sign in with the XAMİY owner account to manage subscribers and activation codes.',email:'Email',pass:'Password',login:'Sign in',badLogin:'Invalid login credentials',deniedT:'Access denied',deniedD:'This account is not an XAMİY Support admin. Sign in with the owner account.',statsUsers:'Users',statsPro:'Active Pro',statsExpired:'Expired Pro',statsFree:'Free',codesFree:'Codes available',codesUsed:'Codes used',new30:'New (30 days)',genT:'Generate activation codes',genCount:'Count',genDays:'Duration (days)',tier:'Tier',tierNormal:'Normal',tierMedium:'Medium',tierPremium:'Premium',thTier:'Tier',genNote:'Note (optional)',genBtn:'Generate',copyAll:'Copy all',copied:'Copied',genDone:'Codes generated',copy:'Copy',genFmt:'New format: 24 chars (letters, digits, symbol) — each code works once on a single account and is never generated twice.',bulkT:'Bulk renewal reminder',bulkD:'Send a renewal reminder to every subscriber expiring within 3 days or just expired. Count:',bulkBtn:'Send reminder now',bulkHint:'{name}, {until} and {days} are personalized per user automatically.',usersT:'Subscribers',searchPh:'Search by email…',refresh:'Refresh',thEmail:'Email',thSince:'Member since',thPro:'Pro until',thDays:'Days left',thStatus:'Status',thActions:'Actions',statusPro:'Pro active',statusExpired:'Expired',statusFree:'Free',remind:'Remind',remindTo:'Remind',noUsers:'No matching users',codesT:'Activation codes',fAll:'All',fFree:'Available',fUsed:'Used',thCode:'Code',thDuration:'Duration',thState:'Status',thUsedBy:'Used by',thUsedAt:'Used at',thNote:'Note',thCreated:'Created',revoke:'Revoke',codeFree:'Available',codeUsed:'Used',dayUnit:'days',msgTitle:'Title',msgBody:'Message body',sendPush:'Push notification',sendEmail:'Email',send:'Send',cancel:'Cancel',sending:'Sending…',okSent:'Sent',errGeneric:'Something went wrong — try again',defTitle:'Reminder: your Pro subscription is ending soon',defBody:'Hello {name},\n\nYour XAMİY Pro subscription ends on {until} ({days} days left).\n\nTo renew, contact us via the support page and we will send your activation code right away.\n\nThanks for using XAMİY',friend:'friend',confirmRevoke:'Revoke this code permanently?',confirmExtend:'Extend this user by 30 days?',extendedOk:'Extended until',revokedOk:'Code revoked',revokedUsed:'Cannot revoke a used code'}
+ ar:{docSuffix:'لوحة الإدارة',logout:'تسجيل الخروج',loginTitle:'دخول الإدارة',loginD:'سجّل دخولك بحساب مالك XAMİY للوصول إلى المشتركين وأكواد التفعيل.',email:'البريد الإلكتروني',pass:'كلمة المرور',login:'دخول',badLogin:'بيانات الدخول غير صحيحة',deniedT:'غير مصرّح',deniedD:'هذا الحساب ليس ضمن مدراء XAMİY Support. سجّل دخولك بحساب المالك.',statsUsers:'المشتركون',statsPro:'Pro نشط',statsExpired:'Pro منتهٍ',statsFree:'مجاني',codesFree:'أكواد متاحة',codesUsed:'أكواد مستخدمة',new30:'جدد آخر 30 يوم',genT:'توليد أكواد التفعيل',genCount:'العدد',genDays:'المدة بالأيام',tier:'الفئة',tierNormal:'نورمال',tierMedium:'ميديوم',tierPremium:'بريميوم',thTier:'الفئة',genNote:'ملاحظة (اختياري)',genBtn:'توليد',copyAll:'نسخ الكل',copied:'تم النسخ',genDone:'تم توليد الأكواد',copy:'نسخ',genFmt:'الصيغة الجديدة: 24 حرفاً ورقماً ورمزاً — كل كود يُستخدم مرة واحدة على حساب واحد فقط، ولا يُولَّد مرتين أبداً.',bulkT:'تذكير جماعي بالتجديد',bulkD:'إرسال رسالة تذكير لكل مشترك ينتهي اشتراكه خلال 3 أيام أو انتهى حديثاً. العدد:',bulkBtn:'إرسال التذكير الآن',bulkHint:'سيتم تخصيص {name} و{until} و{days} لكل مستخدم تلقائياً عند الإرسال.',usersT:'المشتركون',searchPh:'ابحث بالبريد…',refresh:'تحديث',thEmail:'البريد',thSince:'مشترك منذ',thPro:'Pro حتى',thDays:'المتبقي',thStatus:'الحالة',thActions:'إجراءات',statusPro:'Pro نشط',statusExpired:'منتهٍ',statusFree:'مجاني',remind:'تذكير',remindTo:'تذكير إلى',noUsers:'لا مستخدمون مطابقون',codesT:'أكواد التفعيل',fAll:'الكل',fFree:'متاحة',fUsed:'مستخدمة',thCode:'الكود',thDuration:'المدة',thState:'الحالة',thUsedBy:'استُخدم بواسطة',thUsedAt:'وقت الاستخدام',thNote:'ملاحظة',thCreated:'أُنشئ في',revoke:'إلغاء',codeFree:'متاح',codeUsed:'مستخدم',dayUnit:'يوم',msgTitle:'العنوان',msgBody:'نص الرسالة',sendPush:'إشعار Push',sendEmail:'بريد إلكتروني',send:'إرسال',cancel:'إلغاء',sending:'جارٍ الإرسال…',okSent:'تم الإرسال',errGeneric:'حدث خطأ — حاول مجدداً',defTitle:'تذكير: اشتراك Pro سينتهي قريباً',defBody:'مرحباً {name}،\n\nاشتراك Pro الخاص بك في XAMİY ينتهي بتاريخ {until} (متبقي {days} يوم/أيام).\n\nلتجديد اشتراكك، تواصل معنا عبر صفحة الدعم وسنرسل لك كود التفعيل فوراً.\n\nشكراً لاستخدامك XAMİY',friend:'صديقنا',confirmRevoke:'إلغاء هذا الكود نهائياً؟',confirmExtend:'تمديد اشتراك هذا المستخدم 30 يوماً؟',extendedOk:'تم التمديد حتى',revokedOk:'تم إلغاء الكود',revokedUsed:'لا يمكن إلغاء كود مستخدم',lock:'قفل',unlock:'فتح القفل',cancelSub:'إلغاء الاشتراك',gift:'هدية',lockedLbl:'مقفل',confirmLock:'قفل هذا الحساب؟ سيُسجَّل خروج المستخدم ولن يتمكن من الدخول أو استبدال الأكواد.',confirmUnlock:'فتح قفل هذا الحساب؟',confirmCancel:'إلغاء اشتراك هذا المستخدم فوراً؟ سيعود للحساب المجاني.',giftTitle:'إهداء اشتراك',giftDays:'المدة بالأيام',giftOk:'تم الإهداء حتى',canceledOk:'تم إلغاء الاشتراك',lockedOk:'تم قفل الحساب',unlockedOk:'تم فتح القفل'},
+ en:{docSuffix:'Admin Console',logout:'Sign out',loginTitle:'Admin sign-in',loginD:'Sign in with the XAMİY owner account to manage subscribers and activation codes.',email:'Email',pass:'Password',login:'Sign in',badLogin:'Invalid login credentials',deniedT:'Access denied',deniedD:'This account is not an XAMİY Support admin. Sign in with the owner account.',statsUsers:'Users',statsPro:'Active Pro',statsExpired:'Expired Pro',statsFree:'Free',codesFree:'Codes available',codesUsed:'Codes used',new30:'New (30 days)',genT:'Generate activation codes',genCount:'Count',genDays:'Duration (days)',tier:'Tier',tierNormal:'Normal',tierMedium:'Medium',tierPremium:'Premium',thTier:'Tier',genNote:'Note (optional)',genBtn:'Generate',copyAll:'Copy all',copied:'Copied',genDone:'Codes generated',copy:'Copy',genFmt:'New format: 24 chars (letters, digits, symbol) — each code works once on a single account and is never generated twice.',bulkT:'Bulk renewal reminder',bulkD:'Send a renewal reminder to every subscriber expiring within 3 days or just expired. Count:',bulkBtn:'Send reminder now',bulkHint:'{name}, {until} and {days} are personalized per user automatically.',usersT:'Subscribers',searchPh:'Search by email…',refresh:'Refresh',thEmail:'Email',thSince:'Member since',thPro:'Pro until',thDays:'Days left',thStatus:'Status',thActions:'Actions',statusPro:'Pro active',statusExpired:'Expired',statusFree:'Free',remind:'Remind',remindTo:'Remind',noUsers:'No matching users',codesT:'Activation codes',fAll:'All',fFree:'Available',fUsed:'Used',thCode:'Code',thDuration:'Duration',thState:'Status',thUsedBy:'Used by',thUsedAt:'Used at',thNote:'Note',thCreated:'Created',revoke:'Revoke',codeFree:'Available',codeUsed:'Used',dayUnit:'days',msgTitle:'Title',msgBody:'Message body',sendPush:'Push notification',sendEmail:'Email',send:'Send',cancel:'Cancel',sending:'Sending…',okSent:'Sent',errGeneric:'Something went wrong — try again',defTitle:'Reminder: your Pro subscription is ending soon',defBody:'Hello {name},\n\nYour XAMİY Pro subscription ends on {until} ({days} days left).\n\nTo renew, contact us via the support page and we will send your activation code right away.\n\nThanks for using XAMİY',friend:'friend',confirmRevoke:'Revoke this code permanently?',confirmExtend:'Extend this user by 30 days?',extendedOk:'Extended until',revokedOk:'Code revoked',revokedUsed:'Cannot revoke a used code',lock:'Lock',unlock:'Unlock',cancelSub:'Cancel sub',gift:'Gift',lockedLbl:'Locked',confirmLock:'Lock this account? The user will be signed out and cannot sign in or redeem codes.',confirmUnlock:'Unlock this account?',confirmCancel:'Cancel this user subscription immediately? They return to the free plan.',giftTitle:'Gift a subscription',giftDays:'Duration (days)',giftOk:'Gifted until',canceledOk:'Subscription canceled',lockedOk:'Account locked',unlockedOk:'Account unlocked'}
 };
 var LANG=localStorage.getItem('xamiy-admin-lang')||'ar'; if(!L[LANG])LANG='ar';
 var usersCache=[], codesCache=[], lastStats={}, composeCtx=null, searchTimer=null;
@@ -240,6 +254,7 @@ function renderStats(){
   $('#stats').innerHTML=cfg.map(function(c){return '<div class="stat"><b>'+esc(lastStats[c[0]]==null?'—':lastStats[c[0]])+'</b><span>'+t(c[1])+'</span></div>'}).join('');
 }
 function statusOf(u){
+  if(u.locked) return {c:'bad',label:t('lockedLbl')};
   if(!u.pro_until) return {c:'mut',label:t('statusFree')};
   if(u.days_left!=null&&u.days_left>=0) return {c:u.days_left<=3?'warn':'ok',label:t('statusPro')};
   return {c:'bad',label:t('statusExpired')};
@@ -260,7 +275,7 @@ function renderUsers(){
     return '<tr><td dir="ltr" style="text-align:left"><b>'+esc(u.email||'')+'</b>'+(u.name?'<br><small class="muted">'+esc(u.name)+'</small>':'')+'</td>'
       +'<td>'+fmtD(u.joined_at)+'</td><td>'+fmtD(u.pro_until)+'</td><td>'+days+'</td>'
       +'<td><span class="chipst '+st.c+'">'+st.label+'</span></td>'
-      +'<td><div class="row tight"><button class="btn sm warn" data-act="remind" data-id="'+esc(u.id)+'">'+t('remind')+'</button><button class="btn sm ghost" data-act="extend" data-id="'+esc(u.id)+'">+30</button></div></td></tr>';
+      +'<td><div class="row tight"><button class="btn sm warn" data-act="remind" data-id="'+esc(u.id)+'">'+t('remind')+'</button><button class="btn sm ghost" data-act="extend" data-id="'+esc(u.id)+'">+30</button><button class="btn sm ghost" data-act="gift" data-id="'+esc(u.id)+'">🎁 '+t('gift')+'</button><button class="btn sm ghost" data-act="lock" data-id="'+esc(u.id)+'">'+(u.locked?t('unlock'):t('lock'))+'</button>'+(u.pro_until?'<button class="btn sm" style="background:#3a1626;color:#ff8fa3" data-act="cancel" data-id="'+esc(u.id)+'">'+t('cancelSub')+'</button>':'')+'</div></td></tr>';
   }).join('');
 }
 function renderCodes(){
@@ -361,6 +376,20 @@ function bind(){
       if(r.error){ toast(t('errGeneric')); return; }
       toast(t('extendedOk')+' '+fmtD(r.data&&r.data.until)); loadAll();
     }
+    else if(b.dataset.act==='lock'){
+      var lk=!u.locked;
+      if(!confirm(lk?t('confirmLock'):t('confirmUnlock')))return;
+      var r2=await sb.rpc('admin_lock_user',{p_uid:u.id,p_locked:lk});
+      if(r2.error){ toast(t('errGeneric')); return; }
+      toast(lk?t('lockedOk'):t('unlockedOk')); loadAll();
+    }
+    else if(b.dataset.act==='cancel'){
+      if(!confirm(t('confirmCancel')))return;
+      var r3=await sb.rpc('admin_cancel_user',{p_uid:u.id});
+      if(r3.error){ toast(t('errGeneric')); return; }
+      toast(t('canceledOk')); loadAll();
+    }
+    else if(b.dataset.act==='gift'){ openGift(u); }
   });
   $('#codesBody').addEventListener('click',async function(e){
     var b=e.target.closest('[data-revoke]'); if(!b)return;
@@ -373,6 +402,18 @@ function bind(){
   $('#bulkBtn').onclick=function(){ if(expiringUsers().length)openCompose({mode:'bulk'}); };
   $('#cSend').onclick=sendCompose;
   $('#cCancel').onclick=closeCompose;
+  var giftUser=null;
+  function openGift(u){ giftUser=u; $('#giftTitle').textContent=t('giftTitle'); $('#giftEmail').textContent=u.email||''; $('#giftSend').textContent='🎁 '+t('gift'); $('#gift').hidden=false; }
+  function closeGift(){ $('#gift').hidden=true; giftUser=null; }
+  $('#giftClose').onclick=closeGift;
+  $('#giftCancel').onclick=closeGift;
+  $('#giftSend').onclick=async function(){
+    if(!giftUser)return;
+    var tier=$('#giftTier').value, days=Math.max(1,Math.min(3650,parseInt($('#giftDays').value||'30',10)||30));
+    var r=await sb.rpc('admin_gift_user',{p_uid:giftUser.id,p_tier:tier,p_days:days});
+    if(r.error){ toast(t('errGeneric')); return; }
+    toast(t('giftOk')+' '+fmtD(r.data&&r.data.until)); closeGift(); loadAll();
+  };
   $('#composeClose').onclick=closeCompose;
   $('#compose').addEventListener('click',function(e){ if(e.target===$('#compose'))closeCompose(); });
 }
