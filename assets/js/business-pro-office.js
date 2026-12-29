@@ -53,8 +53,8 @@ const members = (id = current().id) => staff().filter((e) => officeOf(e) === id)
 const clear = (a, b) => abs(a.x - b.x) >= 1.84 || abs(a.z - b.z) >= 1.34;
 function layout(officeId = current().id) {
   const people = members(officeId), n = people.length;
-  const cols = n <= 4 ? 2 : n <= 12 ? 3 : 4, rows = max(2, Math.ceil(n / cols));
-  let W = cols === 2 ? 8 : cols === 3 ? 10.4 : 13, D = 2.4 + rows * 2.9;
+  const cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 20 ? 4 : 5, rows = max(2, Math.ceil(n / cols));
+  let W = cols === 2 ? 8 : cols === 3 ? 10.4 : cols === 4 ? 13 : 15.6, D = 2.4 + rows * 2.9;
   const saved = people.filter((e) => e.seat?.o === officeId && Number.isFinite(e.seat.x) && Number.isFinite(e.seat.z));
   saved.forEach((e) => { W = max(W, min(24, abs(e.seat.x) * 2 + 2.4)); D = max(D, min(24, abs(e.seat.z) * 2 + 2.8)); });
   const seats = new Map(saved.map((e) => [e.id, { x: e.seat.x, z: e.seat.z }]));
@@ -98,7 +98,7 @@ function place(id, x, z) {
 function moveToOffice(id, officeId) {
   const e = emp(id);
   if (!e || !offices().some((o) => o.id === officeId) || officeOf(e) === officeId) return false;
-  if (members(officeId).length >= 6) { toast(T('هذه الغرفة ممتلئة (الحد ٦ موظفين)', 'This room is full (max 6)')); return false; }
+  if (members(officeId).length >= 30) { toast(T('هذه الغرفة ممتلئة (الحد ٣٠ موظفاً)', 'This room is full (max 30)')); return false; }
   const from = layout(officeOf(e)); // freeze the desks that stay behind
   from.people.forEach((p) => { const s = from.seats.get(p.id); p.seat = { o: officeOf(p), x: round(s.x), z: round(s.z) }; });
   e.seat = { o: officeId };
@@ -116,13 +116,13 @@ const online = (id) => Date.now() - (readPresence()[id] || 0) < 20000;
 
 /* ---------- characters ---------- */
 const SKINS = ['#f6d3b3', '#eab893', '#d29b73', '#a9714b', '#7a4b2e'];
-const HAIR_COLORS = ['#1f1a17', '#4a2f1d', '#8a5a2b', '#c99a52', '#8d8f96', '#7a2e1f'];
-const SHIRTS = ['#3b5bcc', '#6d4bc4', '#0f7d6e', '#b8405f', '#c46624', '#334155', '#256b46', '#8f2a66'];
+const HAIR_COLORS = ['#1f1a17', '#4a2f1d', '#8a5a2b', '#c99a52', '#8d8f96', '#7a2e1f', '#b5522d', '#5b6770'];
+const SHIRTS = ['#3b5bcc', '#6d4bc4', '#0f7d6e', '#b8405f', '#c46624', '#334155', '#256b46', '#8f2a66', '#0e7490', '#65a30d'];
 const HAIRS = () => [['short', T('قصير', 'Short')], ['side', T('مفروق', 'Side part')], ['curly', T('مجعد', 'Curly')], ['long', T('طويل', 'Long')], ['bun', T('مرفوع', 'Bun')], ['hijab', T('حجاب', 'Hijab')], ['bald', T('بدون شعر', 'Bald')]];
 const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 function look(e) {
   const h = hash(e.id);
-  const base = { skin: SKINS[h % 5], hair: ['short', 'side', 'curly', 'short', 'side'][(h >>> 3) % 5], hairColor: HAIR_COLORS[(h >>> 6) % 4], shirt: SHIRTS[(h >>> 9) % 8], glasses: (h >>> 12) % 4 === 0, beard: false };
+  const base = { skin: SKINS[h % 5], hair: ['short', 'side', 'curly', 'long', 'bun', 'short', 'side', 'bald', 'curly'][(h >>> 3) % 9], hairColor: HAIR_COLORS[(h >>> 6) % HAIR_COLORS.length], shirt: SHIRTS[(h >>> 9) % SHIRTS.length], glasses: (h >>> 12) % 4 === 0, beard: (h >>> 15) % 6 === 0 };
   const own = Object.assign({}, base, e.look);
   ['skin', 'hairColor', 'shirt'].forEach((k) => { own[k] = hex(own[k], base[k]); });
   if (!HAIRS().some(([id]) => id === own.hair)) own.hair = base.hair;
@@ -208,7 +208,7 @@ function cardHTML() {
     <div class="shiftbox"><span id="shift-label">${r.label}</span><strong id="shift-left">${r.text}</strong><div class="meter"><i id="shift-bar" style="width:${r.done}%"></i></div><small dir="ltr">${esc(shift.start)} - ${esc(shift.end)}</small></div>
     ${btn(I('mail', 17) + T('أرسل رسالة', 'Send message'), 'msgNew', e.id, 'primary block')}
     <div class="more">${btn(I('camera', 15) + T('شاشة الحاسوب', 'Computer'), 'officeScreen', e.id, 'sm')}${btn(T('شكل المجسم', 'Character'), 'officeLook', e.id, 'sm')}${btn(T('الدوام', 'Shift'), 'officeShift', e.id, 'sm')}</div>
-    ${list.length > 1 ? `<label class="moveto">${T('الغرفة', 'Room')}<select data-move="${e.id}">${list.map((o, i) => { const n = members(o.id).length, mine = o.id === officeOf(e); return `<option value="${esc(o.id)}"${mine ? ' selected' : ''}${n >= 6 && !mine ? ' disabled' : ''}>${esc(officeName(o, i))} (${n}/6)</option>`; }).join('')}</select></label>` : ''}
+    ${list.length > 1 ? `<label class="moveto">${T('الغرفة', 'Room')}<select data-move="${e.id}">${list.map((o, i) => { const n = members(o.id).length, mine = o.id === officeOf(e); return `<option value="${esc(o.id)}"${mine ? ' selected' : ''}${n >= 30 && !mine ? ' disabled' : ''}>${esc(officeName(o, i))} (${n}/30)</option>`; }).join('')}</select></label>` : ''}
   </aside>`;
 }
 function greetHTML() {
@@ -226,7 +226,7 @@ function hudHTML() {
   <div class="hud hud-bottom">${greetHTML()}
     ${state.arrange ? `<p class="tag tip">${T('اسحب الموظف مع المكتب إلى أي مكان. بلوحة المفاتيح: اختر الاسم ثم استعمل الأسهم.', 'Drag a desk anywhere. With a keyboard: pick a name, then use the arrow keys.')}</p>` : ''}
     ${inside ? `<div class="row roster">${members().map((e) => chip(`<i class="dot ${online(e.id) ? 'on' : ''}" data-presence="${e.id}"></i>${esc(e.name)}`, 'officeFocus', e.id, state.focus === e.id)).join('')}</div>
-    <div class="row offices">${list.map((o, i) => chip(esc(officeName(o, i)) + (list.length > 1 ? ` <small>${members(o.id).length}/6</small>` : ''), 'officeRoom', o.id, o.id === current().id)).join('')}${list.length < 6 ? chip('+ ' + T('غرفة', 'Room'), 'officeAdd', '', false) : ''}${ibtn('tool', T('تعديل الغرفة', 'Edit room'), 'officeEdit', current().id, 'hud-btn')}</div>` : ''}
+    <div class="row offices">${list.map((o, i) => chip(esc(officeName(o, i)) + (list.length > 1 ? ` <small>${members(o.id).length}/30</small>` : ''), 'officeRoom', o.id, o.id === current().id)).join('')}${chip('+ ' + T('غرفة', 'Room'), 'officeAdd', '', false)}${ibtn('tool', T('تعديل الغرفة', 'Edit room'), 'officeEdit', current().id, 'hud-btn')}</div>` : ''}
     <div class="row angles" role="group" aria-label="${T('زوايا الكاميرا', 'Camera angles')}">${angles.map((a, i) => chip(`<b>${i + 1}</b><span>${a.name}</span>`, 'officeAngle', String(i), state.mode === 'room' && state.angle === i, `aria-label="${esc(a.name)}"`)).join('')}</div>
   </div>`;
 }
@@ -235,7 +235,7 @@ function belowHTML() {
   if (state.tab === 'out') return `<section class="panel designer"><h3>${T('شكل مبنى الشركة', 'Building style')}</h3><div class="actions">${STYLES().map(([id, text]) => btn(text, 'officeStyle', id, 'chipbtn ' + (ex.style === id ? 'on' : ''))).join('')}</div>
     <div class="actions">${COLORS.map((c) => `<button type="button" class="swatch ${ex.color === c ? 'on' : ''}" style="background:${c}" data-a="officeColor" data-id="${c}" aria-label="${c}"></button>`).join('')}</div></section>`;
   if (!staff().length) return empty('users', T('لا يوجد موظفون نشطون بعد.', 'No active employees yet.'), btn(T('إضافة موظف', 'Add employee'), 'go', 'staff', 'primary'));
-  return `<p class="hint">${T('اضغط على أي موظف لتقترب الكاميرا منه ويرحب بك. النقطة الخضراء تعني أنه متصل الآن. المجسمات وحركاتها رسوم للتوضيح.', 'Tap an employee to move the camera closer and be greeted. A green dot means signed in now. The figures and their movements are illustrations.')} ${T('يمكنك إنشاء غرفة أخرى بجانب الغرفة الرئيسية من زر «+ غرفة» — حتى ٦ غرف، و٦ موظفين في كل غرفة.', 'You can add another room beside the main room with “+ Room” — up to 6 rooms, 6 employees in each.')}</p>`;
+  return `<p class="hint">${T('اضغط على أي موظف لتقترب الكاميرا منه ويرحب بك. النقطة الخضراء تعني أنه متصل الآن. المجسمات وحركاتها رسوم للتوضيح.', 'Tap an employee to move the camera closer and be greeted. A green dot means signed in now. The figures and their movements are illustrations.')} ${T('يمكنك إنشاء أي عدد من الغرف من زر «+ غرفة» — حتى ٣٠ موظفاً في كل غرفة. اضغط ماكينة القهوة لتشغيلها أو إطفائها؛ الموظفون يتحركون ويقومون بإيماءات من تلقاء أنفسهم، وإن وجد أحدهم الماكينة مطفأة سيظهر انزعاجه بفقاعة فوق رأسه.', 'You can create as many rooms as you like with “+ Room” — up to 30 employees per room. Click the coffee machine to switch it on or off; employees move around and gesture on their own, and anyone who finds the machine off will show their annoyance in a bubble.')}</p>`;
 }
 const tabsHTML = () => [['in', T('داخل المكاتب', 'Inside')], ['out', T('مبنى الشركة', 'The building')]].map(([id, text]) => btn(text, 'officeTab', id, 'chipbtn ' + (state.tab === id ? 'on' : ''))).join('');
 
@@ -252,6 +252,88 @@ function view() {
 
 /* ---------- camera and drawing ---------- */
 let frame = null, canvas = null, size = { w: 0, h: 0 }, raf = 0, ticker = 0, tween = null, hits = [], drag = null, toys = {}, last = 0;
+const DESK_WOODS = ['#a7764e', '#8a5a3b', '#b08968', '#6f4a2f', '#9c6644', '#7f5539'];
+const coffeeOn = () => co().coffeeOn !== false;
+const acts = {}, trips = {}, tripNext = {};
+let pendingTrip = null;
+const GESTURES = [['wave', 1900], ['stretch', 2300], ['nod', 1600], ['think', 2700], ['cheer', 1500], ['yawn', 1900], ['sip', 2100], ['wave', 1900], ['nod', 1600]];
+function clearTrips() { Object.keys(trips).forEach((k) => delete trips[k]); }
+function gestureNow(id, t) { const a = acts[id]; if (!a || !a.kind) return null; const p = (t - a.start) / a.dur; return p >= 0 && p <= 1 ? { kind: a.kind, p } : null; }
+function updateActs(t) {
+  members().forEach((e) => {
+    if (trips[e.id]) return;
+    let a = acts[e.id];
+    if (!a) { acts[e.id] = { kind: null, start: 0, dur: 0, next: t + 1200 + (hash(e.id) % 4500) }; return; }
+    if (a.kind && t >= a.start + a.dur) { a.kind = null; a.next = t + 4000 + Math.random() * 9000; }
+    if (!a.kind && t >= a.next && state.mode === 'room' && !state.arrange) {
+      const g = GESTURES[Math.floor(Math.random() * GESTURES.length)];
+      a.kind = g[0]; a.dur = g[1]; a.start = t;
+    }
+  });
+}
+const SPEED = 1.7; // walking speed, world units per second
+function tripPath(e, kind, room) {
+  const seat = room.seats.get(e.id); if (!seat) return null;
+  const x = room.W / 2, z = room.D / 2;
+  const mx = kind === 'coffee' ? x - 0.6 : -x + 1.25, standZ = -z + 0.45 + 1.05;
+  const pts = [{ x: seat.x, z: seat.z + 1.05 }, { x: seat.x, z: seat.z + 1.95 }, { x: mx, z: seat.z + 1.95 }, { x: mx, z: standZ }];
+  let total = 0; const segs = [];
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); segs.push(d); total += d; }
+  return { pts, segs, total, dur: total / SPEED * 1000, kind, drinkDur: 2600 };
+}
+function tripPos(tr, dist) {
+  let d = Math.max(0, Math.min(tr.total, dist));
+  for (let i = 0; i < tr.segs.length; i++) {
+    const a = tr.pts[i], b = tr.pts[i + 1];
+    if (d <= tr.segs[i] || i === tr.segs.length - 1) {
+      const k = tr.segs[i] > 0 ? d / tr.segs[i] : 0;
+      return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, dirx: b.x - a.x, dirz: b.z - a.z };
+    }
+    d -= tr.segs[i];
+  }
+  const p = tr.pts[tr.pts.length - 1];
+  return { x: p.x, z: p.z, dirx: 0, dirz: -1 };
+}
+function tripFrame(tr, t) {
+  const el = t - tr.t0;
+  if (el < 0) return null;
+  if (el < tr.dur) { const d = el / 1000 * SPEED, p = tripPos(tr, d); return { x: p.x, z: p.z, dirx: p.dirx, dirz: p.dirz, phase: d * 3.2, moving: true, drink: 0 }; }
+  const de = el - tr.dur;
+  if (de < tr.drinkDur) { const p = tripPos(tr, tr.total); return { x: p.x, z: p.z, dirx: 0, dirz: -1, phase: tr.total * 3.2, moving: false, drink: min(1, de / 350), atMachine: true, drinkEl: de }; }
+  const be = de - tr.drinkDur;
+  if (be < tr.dur) { const d = Math.max(0, tr.total - be / 1000 * SPEED), p = tripPos(tr, d); return { x: p.x, z: p.z, dirx: -p.dirx, dirz: -p.dirz, phase: d * 3.2, moving: true, drink: 0 }; }
+  return null;
+}
+function startTrip(e, kind, t, room) {
+  const tr = tripPath(e, kind, room); if (!tr) return;
+  tr.t0 = t;
+  tr.train = kind === 'coffee' && !coffeeOn();
+  tr.emoji = kind === 'coffee' ? (tr.train ? (hash(e.id) % 2 ? '😞' : '😠') : (hash(e.id) % 2 ? '☕' : '😌')) : '💧';
+  trips[e.id] = tr;
+}
+function scheduleTripSoon(kind) {
+  const cands = members().filter((e) => !trips[e.id] && e.id !== state.focus);
+  if (!cands.length) return;
+  const e = cands[Math.floor(Math.random() * cands.length)];
+  pendingTrip = { id: e.id, kind, at: window.performance.now() + 1100 };
+}
+function updateTrips(t, room) {
+  if (pendingTrip && t >= pendingTrip.at) {
+    const e = emp(pendingTrip.id);
+    if (e && !trips[e.id]) startTrip(e, pendingTrip.kind, t, room);
+    pendingTrip = null;
+  }
+  if (state.mode === 'room' && !state.arrange && !still()) {
+    members().forEach((e) => {
+      if (trips[e.id] || e.id === state.focus || (pendingTrip && pendingTrip.id === e.id)) return;
+      if (!tripNext[e.id]) tripNext[e.id] = t + 9000 + (hash(e.id) % 26000);
+      if (t >= tripNext[e.id]) {
+        startTrip(e, hash(e.id + Math.floor(t / 60000)) % 100 < 55 ? 'coffee' : 'water', t, room);
+        tripNext[e.id] = t + 55000 + Math.random() * 80000;
+      }
+    });
+  }
+}
 function measure() {
   size = { w: canvas.clientWidth || 960, h: canvas.clientHeight || 560 };
   const ratio = min(2, window.devicePixelRatio || 1);
@@ -326,26 +408,39 @@ function draw(now) {
   const bg = ctx.createLinearGradient(0, 0, 0, size.h); bg.addColorStop(0, '#0d1226'); bg.addColorStop(1, '#1a2140');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, size.w, size.h);
   const room = layout();
+  if (!still()) { updateTrips(t, room); updateActs(t); }
+  const liveTrips = {};
+  Object.keys(trips).forEach((id) => { const f = tripFrame(trips[id], t); if (f) liveTrips[id] = f; else { delete trips[id]; tripNext[id] = t + 55000 + Math.random() * 80000; } });
   S.room(ctx, v, Object.assign({ W: room.W, D: room.D }, common));
   fade += ((state.mode === 'room' || !state.focus ? 0 : 1) - fade) * (still() ? 1 : 0.09);
   const focusSeat = room.seats.get(state.focus), focusDepth = focusSeat ? v.local([focusSeat.x, 1, focusSeat.z])[2] : 0;
   const x = room.W / 2, z = room.D / 2, talking = Date.now() < talkingUntil;
   const toy = (name) => (toys[name] ? (t - toys[name]) / 900 : 9);
+  const walkerItems = Object.entries(liveTrips).map(([id, f]) => {
+    const e = emp(id); if (!e) return null;
+    const tr = trips[id];
+    return { at: [f.x, 0.9, f.z], draw: () => {
+      const w = S.walker(ctx, v, f.x, f.z, look(e), { t, seed: (hash(e.id) % 628) / 100, still: still(), moving: f.moving, phase: f.phase, dirx: f.dirx, dirz: f.dirz, drink: f.drink });
+      if (w && f.atMachine && tr) { const showAt = tr.train ? 300 : 500; if (f.drinkEl > showAt && f.drinkEl < tr.drinkDur - 150) { const sc = min(1, (f.drinkEl - showAt) / 220); S.bubble(ctx, { x: w.head.x, y: w.head.y - Math.sin(t / 280) * w.head.r * 0.07, r: w.head.r }, tr.emoji, 0.45 + 0.55 * sc); } }
+    } };
+  }).filter(Boolean);
   const items = [
     { at: [-x + 0.45, 0.6, -z + 0.45], draw: () => S.plant(ctx, v, -x + 0.45, -z + 0.45, t, toy('plant') < 1) },
     { at: [x - 0.45, 0.6, z - 0.55], draw: () => S.plant(ctx, v, x - 0.45, z - 0.55, t, false) },
-    { at: [x - 0.6, 0.6, -z + 0.45], draw: () => { S.coffee(ctx, v, x - 0.6, -z + 0.45, t, toy('coffee') < 3); const p = v.P([x - 0.6, 0.8, -z + 0.45]); hits.push({ toy: 'coffee', rect: { x: p.x - p.s * 0.4, y: p.y - p.s * 0.8, w: p.s * 0.8, h: p.s * 1.5 } }); } },
+    { at: [x - 0.6, 0.6, -z + 0.45], draw: () => { S.coffee(ctx, v, x - 0.6, -z + 0.45, t, { on: coffeeOn(), brewing: toy('coffee') < 3 }); const p = v.P([x - 0.6, 0.8, -z + 0.45]); hits.push({ toy: 'coffee', rect: { x: p.x - p.s * 0.4, y: p.y - p.s * 0.8, w: p.s * 0.8, h: p.s * 1.5 } }); } },
+    { at: [-x + 1.25, 0.6, -z + 0.45], draw: () => { S.water(ctx, v, -x + 1.25, -z + 0.45, t, toy('water') < 2.5); const p = v.P([-x + 1.25, 0.8, -z + 0.45]); hits.push({ toy: 'water', rect: { x: p.x - p.s * 0.4, y: p.y - p.s * 0.9, w: p.s * 0.8, h: p.s * 1.6 } }); } },
     { at: [-x + 0.9, 0.2, z - 0.45], draw: () => { const r = S.cat(ctx, v, -x + 0.9, z - 0.45, t, toy('cat')); if (r) hits.push({ toy: 'cat', rect: r }); } },
     ...room.people.map((e) => {
       const seat = drag && drag.id === e.id && drag.pos ? drag.pos : room.seats.get(e.id);
       return { at: [seat.x, 0.8, seat.z + 0.3], id: e.id, draw: () => {
         const focused = state.focus === e.id, working = C.shiftState(shiftOf(e)).on;
         const hidden = focused && state.mode === 'screen' && fade > 0.5;
-        const part = S.station(ctx, v, { x: seat.x, z: seat.z, look: look(e), name: e.name, title: e.title || T('موظف', 'Employee'), online: online(e.id), accent: common.accent },
-          Object.assign({}, common, { seed: (hash(e.id) % 628) / 100, working, talking: focused && talking, hidePerson: hidden, highlight: (state.arrange && (drag?.id === e.id || state.focus === e.id)) ? '#ffd166' : state.arrange ? 'rgba(255,255,255,.45)' : null }));
+        const part = S.station(ctx, v, { x: seat.x, z: seat.z, wood: DESK_WOODS[hash(e.id) % DESK_WOODS.length], look: look(e), name: e.name, title: e.title || T('موظف', 'Employee'), online: online(e.id), accent: common.accent },
+          Object.assign({}, common, { seed: (hash(e.id) % 628) / 100, working, talking: focused && talking, hidePerson: hidden || !!liveTrips[e.id], gesture: gestureNow(e.id, t), highlight: (state.arrange && (drag?.id === e.id || state.focus === e.id)) ? '#ffd166' : state.arrange ? 'rgba(255,255,255,.45)' : null }));
         hits.push(Object.assign({ id: e.id }, part));
       } };
-    })
+    }),
+    ...walkerItems
   ];
   items.map((item) => ({ item, depth: v.local(item.at)[2] })).sort((a, c) => c.depth - a.depth).forEach(({ item, depth }) => {
     let alpha = 1;
@@ -354,7 +449,7 @@ function draw(now) {
     ctx.globalAlpha = alpha; item.draw(); ctx.globalAlpha = 1;
   });
 }
-const busy = () => tween || drag || Date.now() < talkingUntil || Object.values(toys).some((t) => (window.performance?.now() || 0) - t < 2800);
+const busy = () => tween || drag || Date.now() < talkingUntil || Object.keys(trips).length > 0 || Object.values(acts).some((a) => a && a.kind) || Object.values(toys).some((t) => (window.performance?.now() || 0) - t < 2800);
 function loop(now) {
   if (!canvas?.isConnected) { raf = 0; return; }
   // Idle movement runs at a gentle rate; camera flights and dragging at full rate.
@@ -444,7 +539,13 @@ function up() {
 function tap(event) {
   if (state.tab !== 'in' || state.arrange || state.mode === 'screen') return;
   const hit = hitAt(at(event));
-  if (hit?.toy) { toys[hit.toy] = window.performance.now(); redraw(); return; }
+  if (hit?.toy === 'coffee') {
+    co().coffeeOn = !coffeeOn(); save();
+    if (co().coffeeOn) { toys.coffee = window.performance.now(); toast(T('ماكينة القهوة تعمل الآن — القهوة جاهزة', 'Coffee machine is on — coffee is ready')); }
+    else toast(T('أُطفئت ماكينة القهوة', 'Coffee machine turned off'));
+    scheduleTripSoon('coffee'); redraw(); return;
+  }
+  if (hit?.toy) { toys[hit.toy] = window.performance.now(); if (hit.toy === 'water') scheduleTripSoon('water'); redraw(); return; }
   if (hit?.onScreen && state.focus === hit.id) return actions.officeScreen(hit.id);
   if (hit?.id) return state.focus === hit.id ? null : actions.officeFocus(hit.id);
   if (state.focus) actions.officeFocus('');
@@ -575,9 +676,9 @@ function editOffice(id) {
       const rest = offices().filter((x) => x !== o);
       const displaced = co().employees.filter((e) => e.seat?.o === o.id);
       const activeCount = displaced.filter((e) => e.active).length;
-      const freePlaces = rest.reduce((s, r) => s + Math.max(0, 6 - members(r.id).length), 0);
+      const freePlaces = rest.reduce((s, r) => s + Math.max(0, 30 - members(r.id).length), 0);
       if (freePlaces < activeCount) { toast(T('لا مكان لموظفي هذه الغرفة في الغرف الأخرى. انقل بعضهم أولاً أو أنشئ غرفة جديدة.', 'No room for this room’s people elsewhere. Move some first or create a new room.'), true); return; }
-      displaced.forEach((e) => { const target = rest.find((r) => members(r.id).length < 6) || rest[0]; e.seat = { o: target.id }; });
+      displaced.forEach((e) => { const target = rest.find((r) => members(r.id).length < 30) || rest[0]; e.seat = { o: target.id }; });
       co().offices = rest;
       state.office = rest[0].id;
     } else o.name = d.name === officeName(o) && !o.name ? '' : d.name;
@@ -586,7 +687,7 @@ function editOffice(id) {
 }
 
 const actions = {
-  officeTab: (id) => { hush(); Object.assign(state, { tab: id === 'out' ? 'out' : 'in', focus: '', mode: 'room', angle: 0, arrange: false }); sync(true); },
+  officeTab: (id) => { hush(); clearTrips(); pendingTrip = null; Object.assign(state, { tab: id === 'out' ? 'out' : 'in', focus: '', mode: 'room', angle: 0, arrange: false }); sync(true); },
   officeAngle: (id) => { hush(); Object.assign(state, { angle: clamp(Number(id) || 0, 0, 5), focus: state.arrange ? state.focus : '', mode: 'room' }); sync(); },
   officeFocus: (id) => {
     const e = id && emp(id);
@@ -594,7 +695,7 @@ const actions = {
     if (state.arrange) { state.focus = e ? e.id : ''; sync(true); return; }
     hush();
     if (!e || (state.focus === e.id && state.mode === 'focus')) Object.assign(state, { focus: '', mode: 'room' });
-    else { Object.assign(state, { focus: e.id, mode: 'focus', office: officeOf(e) }); speak(Object.values(greeting(e)).join(T('، ', '. '))); }
+    else { Object.assign(state, { focus: e.id, mode: 'focus', office: officeOf(e) }); speak(Object.values(greeting(e)).join(T('، ', '. '))); const nw = window.performance.now(); acts[e.id] = { kind: 'wave', start: nw, dur: 2100, next: nw + 9000 + Math.random() * 6000 }; }
     sync();
   },
   officeSay: (id) => { const e = emp(id); if (!e) return; if (!voiceOn) actions.officeVoice(); speak(Object.values(greeting(e)).join(T('، ', '. '))); },
@@ -604,10 +705,9 @@ const actions = {
     else if (emp(id)) { hush(); Object.assign(state, { focus: id, mode: 'screen', arrange: false }); } else return;
     sync();
   },
-  officeArrange: () => { hush(); state.arrange = !state.arrange; state.mode = 'room'; state.focus = ''; if (state.arrange) state.angle = 3; sync(); },
-  officeRoom: (id) => { hush(); Object.assign(state, { office: id, focus: '', mode: 'room' }); sync(true); },
+  officeArrange: () => { hush(); state.arrange = !state.arrange; if (state.arrange) { clearTrips(); pendingTrip = null; } state.mode = 'room'; state.focus = ''; if (state.arrange) state.angle = 3; sync(); },
+  officeRoom: (id) => { hush(); clearTrips(); pendingTrip = null; Object.assign(state, { office: id, focus: '', mode: 'room' }); sync(true); },
   officeAdd: () => {
-    if (offices().length >= 6) { toast(T('الحد الأقصى ٦ غرف', 'Maximum 6 rooms')); return; }
     nameModal(T('اسم الغرفة الجديدة', 'New room name'), '', (name) => {
       const o = { id: uid(), name: name.slice(0, 30) };
       offices().push(o); save(); Object.assign(state, { office: o.id, focus: '', mode: 'room' }); render();
@@ -628,5 +728,5 @@ function unfocus() {
 }
 function leavePage() { hush(); exitFull(); window.clearInterval(ticker); }
 
-return { view, mount, actions, reset, beat, leave, online, unfocus, leavePage, isFull, sync: () => sync(true), place, layout, moveToOffice, roomList: () => offices().map((o, i) => ({ id: o.id, name: officeName(o, i), count: members(o.id).length })), roomCount: () => offices().length, roomFull: (id) => members(id).length >= 6, focused: () => state.focus || frame?.classList.contains('faux-full') };
+return { view, mount, actions, reset, beat, leave, online, unfocus, leavePage, isFull, sync: () => sync(true), place, layout, moveToOffice, roomList: () => offices().map((o, i) => ({ id: o.id, name: officeName(o, i), count: members(o.id).length })), roomCount: () => offices().length, roomFull: (id) => members(id).length >= 30, focused: () => state.focus || frame?.classList.contains('faux-full') };
 };

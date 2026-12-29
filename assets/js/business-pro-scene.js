@@ -127,7 +127,7 @@ function headDrawer(ctx, v, c, r) {
 }
 const ring = (cphi, clat, wphi, hlat, n = 28) => Array.from({ length: n }, (_, i) => { const t = i / n * PI * 2; return [cphi + cos(t) * wphi, clat + sin(t) * hlat]; });
 
-function head(ctx, v, c, r, look, t, seed, talking) {
+function head(ctx, v, c, r, look, t, seed, talking, expr) {
   const { skin, hair, hairColor, shirt } = look;
   const h = headDrawer(ctx, v, c, r);
   const skinFill = radial(ctx, c.x, c.y, r * 1.1, shade(skin, 0.18), shade(skin, -0.2));
@@ -183,7 +183,8 @@ function head(ctx, v, c, r, look, t, seed, talking) {
       ctx.strokeStyle = shade(skin, -0.62); ctx.lineWidth = r * 0.038; ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.012, w, r * 0.093, 0, PI * 1.08, PI * 1.92); ctx.stroke();
     }
     const a = h.P(s * 0.2, 0.21), m = h.P(s * 0.4, 0.27), b = h.P(s * 0.62, 0.21);
-    if (m.see > 0.1) { ctx.strokeStyle = shade(hair === 'bald' || small ? '#4a372c' : hairColor, -0.1); ctx.lineWidth = r * 0.062; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(m.x, m.y - r * 0.02, b.x, b.y); ctx.stroke(); }
+    const browUp = ((expr && expr.cheer ? expr.cheer : 0) + (expr && expr.yawn ? expr.yawn * 0.6 : 0)) * r * 0.07;
+    if (m.see > 0.1) { ctx.strokeStyle = shade(hair === 'bald' || small ? '#4a372c' : hairColor, -0.1); ctx.lineWidth = r * 0.062; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x, a.y - browUp); ctx.quadraticCurveTo(m.x, m.y - r * 0.02 - browUp, b.x, b.y - browUp); ctx.stroke(); }
   });
   const nose = h.P(0, -0.22, 1.13), bridge = h.P(0, 0.06, 1.01), left = h.P(-0.14, -0.25, 1.02), right = h.P(0.14, -0.25, 1.02);
   if (nose.see > 0) {
@@ -194,11 +195,12 @@ function head(ctx, v, c, r, look, t, seed, talking) {
   }
   const ml = h.P(-0.28, -0.5), mc = h.P(0, -0.5, 1.02), mr = h.P(0.28, -0.5);
   if (mc.see > 0.1) {
-    const open = talking ? abs(sin(t / 85)) * r * 0.09 + r * 0.015 : 0;
+    const open = talking ? abs(sin(t / 85)) * r * 0.09 + r * 0.015 : (expr && expr.yawn ? expr.yawn * r * 0.17 : 0);
     if (open) { ctx.fillStyle = '#4c1d1f'; ctx.beginPath(); ctx.moveTo(ml.x, ml.y); ctx.quadraticCurveTo(mc.x, mc.y - r * 0.03, mr.x, mr.y); ctx.quadraticCurveTo(mc.x, mc.y + open * 2 + r * 0.06, ml.x, ml.y); ctx.fill(); }
     ctx.lineWidth = r * 0.055; ctx.strokeStyle = '#9d4f4a'; ctx.beginPath(); ctx.moveTo(ml.x, ml.y); ctx.quadraticCurveTo(mc.x, mc.y + r * 0.035, mr.x, mr.y); ctx.stroke();
     ctx.lineWidth = r * 0.06; ctx.strokeStyle = '#bd6a63'; ctx.beginPath(); ctx.moveTo(ml.x, ml.y + r * 0.01); ctx.quadraticCurveTo(mc.x, mc.y + r * 0.14 + open * 1.7, mr.x, mr.y + r * 0.01); ctx.stroke();
   }
+  if (h.P(0, -0.1).see > 0.35) [-1, 1].forEach((s) => { const p = h.P(s * 0.58, -0.34, 1.03); if (p.see > 0.15) ellipse(ctx, p.x, p.y, r * 0.15 * min(1, p.see + 0.2), r * 0.09, 'rgba(232,122,106,.26)'); });
   if (look.glasses) {
     ctx.strokeStyle = '#1b2030'; ctx.lineWidth = r * 0.042;
     const eyes = [-1, 1].map((s) => h.P(s * 0.4, 0.04, 1.07));
@@ -211,9 +213,15 @@ function head(ctx, v, c, r, look, t, seed, talking) {
 /* ---------- person at a desk ---------- */
 function person(ctx, v, x, z, look, opts) {
   const { t, seed, still, talking } = opts, breathe = still ? 0 : sin(t / 900 + seed) * 0.006;
+  const G = opts.gesture || null, gp = G ? sin(min(1, max(0, G.p)) * PI) : 0;
   const toCam = atan2(v.b.pos[0] - x, v.b.pos[2] - z), face = cos(toCam), turn = sin(toCam);
   const front = face > -0.1;
-  const c = v.P([x, 1.43 + breathe, z]), neck = v.P([x, 1.2 + breathe, z]), waist = v.P([x, 0.66, z]), s = neck.s;
+  const gKind = G ? G.kind : '', gP = G ? G.p : 0;
+  const bounce = gKind === 'cheer' ? -abs(sin(gP * PI * 2.5)) * 0.055 : 0;
+  const leanZ = gKind === 'stretch' ? -0.055 * gp : gKind === 'yawn' ? -0.04 * gp : 0;
+  const headDy = (gKind === 'nod' ? sin(gP * PI * 3) * 0.022 : 0) + (gKind === 'think' ? -0.012 * gp : 0);
+  const headDx = (gKind === 'think' ? 0.03 * gp : 0) + (gKind === 'wave' ? sin(t / 170) * 0.012 * gp : 0);
+  const c = v.P([x + headDx, 1.43 + breathe + bounce - headDy + (gKind === 'stretch' ? 0.02 * gp : 0), z + leanZ]), neck = v.P([x + headDx * 0.5, 1.2 + breathe + bounce + (gKind === 'stretch' ? 0.012 * gp : 0), z + leanZ * 0.6]), waist = v.P([x, 0.66 + bounce, z + leanZ * 0.3]), s = neck.s;
   if (c.z < 0.3) return null;
   const half = s * (0.19 + 0.09 * abs(face)), r = c.s * 0.158;
   const cloth = look.shirt, skin = look.skin;
@@ -250,6 +258,16 @@ function person(ctx, v, x, z, look, opts) {
       ctx.fillStyle = shade(cloth, -0.16); ctx.fill(); ctx.strokeStyle = shade(cloth, -0.5); ctx.lineWidth = max(0.5, s * 0.004); ctx.stroke();
     });
   };
+  const badge = () => {
+    if (face < 0.3 || look.hair === 'hijab') return;
+    const bp = v.P([x + (turn >= 0 ? 0.13 : -0.13), 0.98 + bounce, z + leanZ + 0.17]);
+    if (bp.z < 0.3) return;
+    const bw = s * 0.1, bh = s * 0.065;
+    ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = shade(cloth, -0.5); ctx.lineWidth = max(0.6, s * 0.004);
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bp.x - bw / 2, bp.y - bh / 2, bw, bh, bh * 0.3) : ctx.rect(bp.x - bw / 2, bp.y - bh / 2, bw, bh); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = shade(cloth, 0.05); ctx.fillRect(bp.x - bw * 0.32, bp.y - bh * 0.18, bw * 0.64, bh * 0.14);
+    ctx.fillStyle = 'rgba(30,35,60,.35)'; ctx.fillRect(bp.x - bw * 0.32, bp.y + bh * 0.08, bw * 0.45, bh * 0.1);
+  };
   const neckShape = () => {
     const w = s * 0.062;
     ctx.fillStyle = look.hair === 'hijab' ? shade(cloth, -0.1) : linear(ctx, neck.x, c.y, neck.x, neck.y + s * 0.02, [[0, shade(skin, -0.38)], [1, shade(skin, -0.1)]]);
@@ -258,19 +276,30 @@ function person(ctx, v, x, z, look, opts) {
   return {
     body() {
       if (front) longHair();
-      torso(); neckShape(); collar();
-      head(ctx, v, c, r, look, t, seed, talking);
+      torso(); neckShape(); collar(); badge();
+      head(ctx, v, c, r, look, t, seed, talking, { yawn: gKind === 'yawn' ? gp : 0, cheer: gKind === 'cheer' ? gp : 0 });
       if (!front) longHair();
     },
     arms() {
+      const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
       [-1, 1].forEach((k, i) => {
         const tap = still || !opts.working ? 0 : max(0, sin(t / 130 + seed + i * 2.4)) * 0.022;
-        const shoulder = [x + k * 0.235, 1.11 + breathe, z], elbow = [x + k * 0.33, 0.84, z + 0.13], wrist = [x + k * 0.17, 0.81 + tap, z + 0.34], hand = [x + k * 0.13, 0.795 + tap, z + 0.42];
+        const shoulder = [x + k * 0.235, 1.11 + breathe + bounce, z + leanZ * 0.4];
+        let elbow = [x + k * 0.33, 0.84 + bounce, z + 0.13], wrist = [x + k * 0.17, 0.81 + tap + bounce, z + 0.34], hand = [x + k * 0.13, 0.795 + tap + bounce, z + 0.42];
+        const pose = (e2, w2, h2) => { elbow = lerp3(elbow, e2, gp); wrist = lerp3(wrist, w2, gp); hand = lerp3(hand, h2, gp); };
+        if (G) {
+          if (gKind === 'wave' && k > 0) pose([x + 0.4, 1.4 + bounce, z + 0.02], [x + 0.37 + sin(t / 95) * 0.07, 1.66 + bounce, z + 0.07], [x + 0.37 + sin(t / 95) * 0.09, 1.78 + bounce, z + 0.09]);
+          else if (gKind === 'stretch') pose([x + k * 0.44, 1.28 + bounce, z - 0.04], [x + k * 0.52, 1.56 + bounce, z - 0.08], [x + k * 0.54, 1.66 + bounce, z - 0.09]);
+          else if (gKind === 'cheer') pose([x + k * 0.38, 1.38 + bounce, z], [x + k * 0.4, 1.62 + bounce, z + 0.04], [x + k * 0.42, 1.72 + bounce, z + 0.05]);
+          else if (gKind === 'think' && k > 0) pose([x + 0.32, 0.98 + bounce, z + 0.18], [x + 0.1, 1.22 + bounce, z + 0.24], [x + 0.08, 1.3 + bounce, z + 0.22]);
+          else if (gKind === 'sip' && k < 0) { const lift = sin(min(1, gP) * PI); pose([x - 0.34, 0.92 + bounce, z + 0.3], [x - 0.6 + lift * 0.42, 0.95 + lift * 0.3 + bounce, z + 0.45 - lift * 0.12], [x - 0.6 + lift * 0.44, 0.98 + lift * 0.32 + bounce, z + 0.45 - lift * 0.12]); }
+        }
         line(ctx, v, shoulder, elbow, shade(cloth, -0.2), 0.11);
         line(ctx, v, elbow, wrist, shade(cloth, -0.08), 0.088);
         line(ctx, v, [wrist[0] - k * 0.015, wrist[1], wrist[2] - 0.02], wrist, '#eef1f8', 0.078);
         line(ctx, v, wrist, hand, shade(skin, -0.05), 0.068);
-        [-0.022, 0, 0.022].forEach((o) => line(ctx, v, [hand[0] + o, hand[1], hand[2]], [hand[0] + o * 1.2, hand[1] - 0.012, hand[2] + 0.055], shade(skin, -0.08), 0.019));
+        const hd = [hand[0] - wrist[0], hand[1] - wrist[1], hand[2] - wrist[2]], hl = hypot(hd[0], hd[1], hd[2]) || 1, hn = [hd[0] / hl, hd[1] / hl, hd[2] / hl];
+        [-0.022, 0, 0.022].forEach((o) => line(ctx, v, [hand[0] + o, hand[1], hand[2]], [hand[0] + hn[0] * 0.055 + o * 1.2, hand[1] + hn[1] * 0.055 - 0.012, hand[2] + hn[2] * 0.055 + 0.02], shade(skin, -0.08), 0.019));
       });
     },
     head: { x: c.x, y: c.y, r: r * 1.25 }, chest: { x: neck.x - half, y: neck.y, w: half * 2, h: max(1, waist.y - neck.y) }
@@ -456,14 +485,15 @@ function plant(ctx, v, x, z, t, wiggle) {
     ellipse(ctx, p.x, p.y, p.s * 0.09, p.s * 0.2, i % 2 ? '#2f9461' : '#3caf74', atan2(p.x - q.x, q.y - p.y));
   }
 }
-function coffee(ctx, v, x, z, t, brewing) {
+function coffee(ctx, v, x, z, t, state) {
+  const on = state === false ? false : !state || state.on !== false, brewing = !!(state && state.brewing);
   softShadow(ctx, v, x, z, 0.5, 0.42);
-  box(ctx, v, x, 0, z, 0.8, 0.9, 0.6, '#475072');
-  box(ctx, v, x, 0.9, z, 0.46, 0.55, 0.4, '#222940');
-  box(ctx, v, x, 1.0, z + 0.22, 0.14, 0.14, 0.1, '#f4f6fb');
+  box(ctx, v, x, 0, z, 0.8, 0.9, 0.6, on ? '#475072' : '#313850');
+  box(ctx, v, x, 0.9, z, 0.46, 0.55, 0.4, on ? '#222940' : '#1b2136');
+  box(ctx, v, x, 1.0, z + 0.22, 0.14, 0.14, 0.1, on ? '#f4f6fb' : '#9aa3b8');
   const led = v.P([x + 0.13, 1.34, z + 0.21]);
-  if (led.z > 0.3) circle(ctx, led.x, led.y, led.s * 0.025, brewing ? '#f59e0b' : '#22c55e');
-  for (let i = 0; i < (brewing ? 6 : 2); i++) {
+  if (led.z > 0.3) circle(ctx, led.x, led.y, led.s * 0.025, brewing ? '#f59e0b' : on ? '#22c55e' : '#8a2432');
+  if (on) for (let i = 0; i < (brewing ? 6 : 2); i++) {
     const k = (t / (brewing ? 600 : 1800) + i / (brewing ? 6 : 2)) % 1, p = v.P([x + sin(k * 8 + i) * 0.04, 1.16 + k * 0.45, z + 0.24]);
     if (p.z > 0.3) circle(ctx, p.x, p.y, p.s * (0.02 + k * 0.035), `rgba(255,255,255,${0.4 * (1 - k)})`);
   }
@@ -479,6 +509,74 @@ function cat(ctx, v, x, z, t, hop) {
   circle(ctx, hd.x, hd.y, s * 0.12, radial(ctx, hd.x, hd.y, s * 0.12, '#f4b36d', '#c4752f'));
   [-1, 1].forEach((k) => { path(ctx, [{ x: hd.x + k * s * 0.11, y: hd.y - s * 0.04 }, { x: hd.x + k * s * 0.1, y: hd.y - s * 0.19 }, { x: hd.x + k * s * 0.02, y: hd.y - s * 0.11 }]); ctx.fillStyle = '#c4752f'; ctx.fill(); circle(ctx, hd.x + k * s * 0.042, hd.y - s * 0.015, s * 0.016, '#1d1410'); });
   return { x: body.x - s * 0.35, y: body.y - s * 0.35, w: s * 0.75, h: s * 0.55 };
+}
+
+function water(ctx, v, x, z, t, using) {
+  softShadow(ctx, v, x, z, 0.42, 0.36);
+  box(ctx, v, x, 0, z, 0.62, 0.95, 0.5, '#e6ebf4');
+  box(ctx, v, x, 0.95, z, 0.68, 0.09, 0.56, '#b9c4da');
+  box(ctx, v, x, 1.04, z, 0.44, 0.58, 0.4, '#7fb2e8', { flat: 'rgba(96,165,250,.55)' });
+  box(ctx, v, x, 1.62, z, 0.28, 0.12, 0.26, '#60a5fa', { flat: 'rgba(147,197,253,.75)' });
+  const front = v.b.pos[2] >= z ? 1 : -1, fz = z + front * 0.27;
+  box(ctx, v, x, 0.5, fz, 0.42, 0.4, 0.05, '#8fa3c8');
+  [['#3b82f6', -0.1], ['#ef4444', 0.1]].forEach(([col, dx]) => { const p = v.P([x + dx, 0.82, fz + front * 0.03]); if (p.z > 0.3) circle(ctx, p.x, p.y, p.s * 0.032, col); });
+  box(ctx, v, x - 0.1, 0.52, fz + front * 0.04, 0.09, 0.14, 0.09, '#f8fafc');
+  if (using) { const k = (t / 480) % 1, p = v.P([x - 0.1, 0.8 - k * 0.14, fz + front * 0.04]); if (p.z > 0.3) { circle(ctx, p.x, p.y, p.s * (0.016 + k * 0.014), `rgba(56,189,248,${0.85 * (1 - k * 0.5)})`); circle(ctx, p.x, p.y + p.s * 0.1, p.s * 0.03, `rgba(147,197,253,${0.5 * (1 - k)})`); } }
+}
+/* A standing figure walking between desk and machine. */
+function walker(ctx, v, x, z, look, opts) {
+  const { t, seed, still } = opts;
+  const dl = hypot(opts.dirx || 0, opts.dirz === undefined ? 1 : opts.dirz) || 1, dx = (opts.dirx || 0) / dl, dz = (opts.dirz === undefined ? 1 : opts.dirz) / dl;
+  const moving = !!opts.moving && !still, phase = opts.phase || 0, drink = opts.drink || 0;
+  const bob = moving ? abs(sin(phase)) * 0.035 : 0;
+  softShadow(ctx, v, x, z, 0.34, 0.27);
+  const c = v.P([x, 1.64 + bob - drink * 0.04, z]);
+  if (c.z < 0.3) return null;
+  const s = c.s, r = s * 0.158, hip = v.P([x, 0.94 + bob, z]), neck = v.P([x, 1.4 + bob, z]);
+  const half = s * 0.21, px = dz, pz = -dx, ph = moving ? phase : 0;
+  [-1, 1].forEach((k) => {
+    const sw = moving ? sin(ph + (k > 0 ? 0 : PI)) * 0.24 : 0, lift = moving ? max(0, cos(ph + (k > 0 ? 0 : PI))) * 0.09 : 0;
+    const hipPt = [x + px * k * 0.09, 0.94 + bob, z + pz * k * 0.09];
+    const foot = [x + px * k * 0.1 + dx * sw, 0.03 + lift, z + pz * k * 0.1 + dz * sw];
+    line(ctx, v, hipPt, foot, '#39415c', 0.135);
+    line(ctx, v, foot, [foot[0] + dx * 0.1, max(0.02, foot[1] - 0.01), foot[2] + dz * 0.1], '#222838', 0.09);
+  });
+  ctx.fillStyle = linear(ctx, neck.x - half, 0, neck.x + half, 0, [[0, shade(look.shirt, -0.28)], [0.38, shade(look.shirt, 0.1)], [1, shade(look.shirt, -0.42)]]);
+  ctx.beginPath();
+  ctx.moveTo(hip.x - half * 0.78, hip.y);
+  ctx.bezierCurveTo(hip.x - half * 0.82, (hip.y + neck.y) / 2, neck.x - half * 1.05, neck.y + s * 0.2, neck.x - half * 0.9, neck.y + s * 0.085);
+  ctx.quadraticCurveTo(neck.x - half * 0.72, neck.y - s * 0.005, neck.x - s * 0.07, neck.y - s * 0.02);
+  ctx.lineTo(neck.x + s * 0.07, neck.y - s * 0.02);
+  ctx.quadraticCurveTo(neck.x + half * 0.72, neck.y - s * 0.005, neck.x + half * 0.9, neck.y + s * 0.085);
+  ctx.bezierCurveTo(neck.x + half * 1.05, neck.y + s * 0.2, hip.x + half * 0.82, (hip.y + neck.y) / 2, hip.x + half * 0.78, hip.y);
+  ctx.closePath(); ctx.fill();
+  [-1, 1].forEach((k) => {
+    const sw = moving ? sin(ph + (k > 0 ? PI : 0)) * 0.17 : 0;
+    const sh = [x + px * k * 0.23, 1.34 + bob, z + pz * k * 0.23];
+    let el = [sh[0] + dx * sw * 0.5, 1.08 + bob, sh[2] + dz * sw * 0.5];
+    let wr = [sh[0] + dx * sw, 0.9 + bob, sh[2] + dz * sw];
+    if (drink && k > 0) { el = [sh[0] + dx * 0.14, 1.12 + bob, sh[2] + dz * 0.14]; wr = [x + dx * 0.26, 1.42 + bob, z + dz * 0.26]; }
+    const hand = [wr[0] + dx * 0.06, wr[1] - 0.05, wr[2] + dz * 0.06];
+    line(ctx, v, sh, el, shade(look.shirt, -0.2), 0.105);
+    line(ctx, v, el, wr, shade(look.shirt, -0.08), 0.085);
+    line(ctx, v, wr, hand, shade(look.skin, -0.05), 0.065);
+  });
+  head(ctx, v, c, r, look, t, seed, false, null);
+  return { head: { x: c.x, y: c.y, r: r * 1.35 } };
+}
+/* Speech bubble with an emoji above a screen point. */
+function bubble(ctx, p, emoji, scale = 1) {
+  if (!p || !emoji) return;
+  const bw = p.r * 2.6 * scale, bh = p.r * 2.15 * scale, bx = p.x - bw / 2, by = p.y - p.r * 1.7 - bh;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, bh * 0.32) : ctx.rect(bx, by, bw, bh);
+  ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(35,42,70,.3)'; ctx.lineWidth = max(1, p.r * 0.055); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(p.x - bw * 0.14, by + bh - 1); ctx.lineTo(p.x + bw * 0.06, by + bh - 1); ctx.lineTo(p.x + p.r * 0.12, by + bh + p.r * 0.6); ctx.closePath(); ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fill();
+  ctx.font = `${bh * 0.6}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1d2440';
+  ctx.fillText(emoji, p.x, by + bh * 0.54);
+  ctx.restore();
 }
 
 /* ---------- building exterior ---------- */
@@ -585,7 +683,7 @@ function building(ctx, v, o) {
     ]
   };
   const list = (parts[style] || parts.tower)();
-  const extra = Math.min(5, Math.max(0, (o.rooms || 1) - 1));
+  const extra = Math.max(0, (o.rooms || 1) - 1);
   if (extra) { // one annex segment per extra room, attached beside the main building
     const start = { tower: 3.9, modern: 4.4, classic: 4.6, factory: 6.3, shop: 4.4, campus: 6.6 }[style] || 4.4;
     const segW = 2.4, cx = start + extra * segW / 2;
@@ -642,5 +740,5 @@ function portrait(ctx, w, h, look) {
   person(ctx, view(cam), 0, 0, look, { t: 1000, seed: 1, still: true })?.body();
 }
 
-return { view, fit, shade, room, station, plant, coffee, cat, exterior, portrait, monitorFrame, MONITOR, circle };
+return { view, fit, shade, room, station, plant, coffee, water, walker, bubble, cat, exterior, portrait, monitorFrame, MONITOR, circle };
 })();

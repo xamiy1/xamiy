@@ -433,23 +433,23 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   // rooms: at most six, six employees each; a code-less employee is roster only
   const officeOfId = (e) => comp().offices.some((o) => o.id === e.seat?.o) ? e.seat.o : comp().offices[0].id;
   const inRoom = (rid) => active().filter((e) => officeOfId(e) === rid).length;
-  for (let i = 2; i <= 6; i++) {
+  for (let i = 2; i <= 8; i++) {
     click('officeAdd'); submit({ name: 'Room ' + i });
     await until(() => comp().offices.length === i, 'room ' + i);
   }
-  assert.strictEqual(comp().offices.length, 6, 'six rooms created beside the main room');
-  assert(!d.querySelector('[data-a="officeAdd"]'), 'no seventh room button');
+  assert.strictEqual(comp().offices.length, 8, 'eight rooms created beside the main room (no room cap)');
+  assert(!!d.querySelector('[data-a="officeAdd"]'), 'add-room button still present beyond six rooms');
   const [mainRoom, room2] = comp().offices;
   const addNoCode = async (name) => {
     click('go', 'staff'); click('newEmp'); submit({ name, title: 'Clerk', nocode: true });
     await until(() => comp().employees.some((e) => e.name === name), 'code-less employee ' + name);
     return comp().employees.find((e) => e.name === name);
   };
-  while (inRoom(mainRoom.id) < 6) await addNoCode('Filler ' + inRoom(mainRoom.id));
+  while (inRoom(mainRoom.id) < 30) await addNoCode('Filler ' + inRoom(mainRoom.id));
   const fillers = comp().employees.filter((e) => e.name.startsWith('Filler'));
   assert(fillers.length && fillers.every((e) => e.noKey && !e.keyHash && !e.sealed && !Object.keys(e.perms).length), 'code-less employees have no key and no permissions');
   const spill = await addNoCode('Spill');
-  assert.strictEqual(spill.seat.o, room2.id, 'the seventh employee lands in the next room');
+  assert.strictEqual(spill.seat.o, room2.id, 'the 31st employee lands in the next room');
   assert(spill.noKey && !spill.keyHash && !spill.sealed);
   click('go', 'office'); click('officeRoom', room2.id); click('officeFocus', spill.id);
   const moveSel = $('.closeup select[data-move]');
@@ -489,7 +489,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
     createHash('sha256').update(comp().salt + ':' + manager.key.replace(/[^A-Z0-9]/gi, '').toUpperCase()).digest('hex'), 'reveal upgrades legacy key to cloud hash');
   click('close');
   click('go', 'office');
-  ok('rooms capped at 6x6; code-less employees have no key or permissions until one is issued');
+  ok('rooms unlimited (30 per room); code-less employees have no key or permissions until one is issued');
   click('officeTab', 'out');
   assert.strictEqual(d.querySelectorAll('.angles .hud-chip').length, 6);
   for (const id of ['tower', 'modern', 'classic', 'factory', 'shop', 'campus']) { click('officeStyle', id); for (let i = 0; i < 6; i++) { click('officeAngle', String(i)); await sleep(60); } }
