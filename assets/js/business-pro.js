@@ -961,11 +961,15 @@ function stepModal(toolId, stepId) {
 }
 
 /* ---------- owner: employees and company ---------- */
+function bpLoadSheet() { if (window.XLSX) return Promise.resolve(); return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'; s.onload = () => res(); s.onerror = rej; document.head.appendChild(s); }); }
 async function bpImportEmployees(input) {
   const f = input.files && input.files[0]; input.value = ''; if (!f || !co()) return;
   try {
-    const buf = await f.arrayBuffer(); let text;
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('windows-1256').decode(buf); }
+    let text;
+    const fn = String(f.name || '').toLowerCase();
+    if (fn.endsWith('.xlsx')) { await bpLoadSheet(); const wb = window.XLSX.read(await f.arrayBuffer(), { type: 'array' }); text = window.XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]); }
+    else if (fn.endsWith('.xls')) { const raw = await f.text(); const doc = new DOMParser().parseFromString(raw, 'text/html'); text = [...doc.querySelectorAll('tr')].map((tr) => [...tr.querySelectorAll('td,th')].map((c) => '"' + String(c.textContent || '').replace(/"/g, '""') + '"').join(',')).join('\n') || raw; }
+    else { const buf = await f.arrayBuffer(); try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('windows-1256').decode(buf); } }
     const rows = text.split(/\r?\n/).map((r) => r.split(',').map((c) => c.trim().replace(/^"|"$/g, ''))).filter((r) => r[0]);
     let added = 0, skipped = 0;
     for (const r of rows) {
@@ -993,7 +997,7 @@ function tasksView() {
     + (people ? `<div class="card"><h3>${T('الإنجاز حسب الشخص', 'Achievement by person')}</h3>${people}</div>` : '');
 }
 function staffView() {
-  return shell('<input type="file" id="bpEmpCsvInput" accept=".csv,text/csv" hidden onchange="bpImportEmployees(this)">' + pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary') + btn(T('استيراد CSV', 'Import CSV'), 'importEmpCsv'))
+  return shell('<input type="file" id="bpEmpCsvInput" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onchange="bpImportEmployees(this)">' + pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary') + btn(T('استيراد CSV', 'Import CSV'), 'importEmpCsv'))
     + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}${e.email ? ' • ' + esc(e.email) : ''}</small></div>${e.noKey ? `<span class="badge bad">${T('بدون رمز أمان', 'No security code')}</span>` : e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
       ${e.noKey ? `<p class="muted">${T('موظف فقط: بلا مفتاح دخول وبلا أي صلاحيات.', 'Employee only: no access key and no permissions.')}</p>`
         + `<div class="actions">${btn(I('key', 15) + T('إصدار مفتاح له لاحقاً', 'Issue a key later'), 'rekey', e.id, 'sm primary')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`

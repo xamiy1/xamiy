@@ -1,9 +1,9 @@
-// XAMİY Open Banking sync — pulls linked account transactions via GoCardless
-// Bank Account Data (Nordigen) API. Requires secrets BANK_SECRET_ID and
-// BANK_SECRET_KEY, plus a completed bank requisition (user links their bank
-// once through the provider's consent flow). Without secrets returns
-// { configured:false }. Items are returned in the app's bank-import shape:
-// { d, n, a, t, cur } where t is 'i' (credit) or 'e' (debit).
+// XAMİY Open Banking via GoCardless Bank Account Data (Nordigen) API.
+// Secrets: BANK_SECRET_ID, BANK_SECRET_KEY. Without them: { configured:false }.
+// Actions (authenticated user JWT required):
+//   default        -> sync linked accounts, returns { linked, items:[{d,n,a,t,cur}] }
+//   {action:'institutions', country} -> [{id,name}] top institutions for a country
+//   {action:'link', institution_id, redirect_url} -> { link } consent URL to open
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 function jsonRes(obj: unknown, status = 200) { return new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } }); }
 const API = "https://bankaccountdata.gocardless.com";
@@ -17,10 +17,33 @@ Deno.serve(async (req) => {
   const authHeader = req.headers.get("Authorization") || "";
   const userRes = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: SERVICE_KEY, Authorization: authHeader } });
   if (!userRes.ok) return jsonRes({ error: "unauthorized" }, 401);
+  let payload: any = {};
+  try { payload = await req.json(); } catch { payload = {}; }
   const tokRes = await fetch(API + "/api/v2/token/new/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret_id: SID, secret_key: SKEY }) });
   if (!tokRes.ok) return jsonRes({ error: "bank auth failed" }, 502);
   const tok: any = await tokRes.json();
   const H = { Authorization: "Bearer " + tok.access };
+  const action = String(payload.action || "sync");
+  if (action === "institutions") {
+    const cc = String(payload.country || "SA").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2) || "SA";
+    const r = await fetch(API + "/api/v2/institutions/?country=" + encodeURIComponent(cc), { headers: H });
+    if (!r.ok) return jsonRes({ error: "institutions failed" }, 502);
+    const list: any = await r.json();
+    const arr = Array.isArray(list) ? list : [];
+    return jsonRes({ configured: true, institutions: arr.slice(0, 30).map((i: any) => ({ id: i.id, name: i.name })) });
+  }
+  if (action === "link") {
+    const inst = String(payload.institution_id || "");
+    const redirect = String(payload.redirect_url || "https://xamiy.com/?bank=linked");
+    if (!inst) return jsonRes({ error: "institution_id required" }, 400);
+    const r = await fetch(API + "/api/v2/requisitions/", {
+      method: "POST", headers: { ...H, "Content-Type": "application/json" },
+      body: JSON.stringify({ redirect, institution_id: inst, reference: "xamiy-" + Date.now() }),
+    });
+    if (!r.ok) return jsonRes({ error: "link failed" }, 502);
+    const rq: any = await r.json();
+    return jsonRes({ configured: true, link: rq.link || "", requisition_id: rq.id || "" });
+  }
   const reqRes = await fetch(API + "/api/v2/requisitions/", { headers: H });
   if (!reqRes.ok) return jsonRes({ error: "requisitions failed" }, 502);
   const reqs: any = await reqRes.json();
