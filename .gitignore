@@ -10,5 +10,3 @@ node_modules/
 .tmp/
 tests/visual-shots/
 
-# Standalone admin tool (downloaded by owner, never deployed)
-xamiy-support.html
