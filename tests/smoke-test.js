@@ -466,35 +466,18 @@ const assert = (cond, msg) => {
     w.nav('set');
   });
 
-  await step('home layout customization (reorder, hide, quick actions, reset)', () => {
-    T.settingsPage = 'layout';
-    w.nav('set');
-    assert($('#main').innerHTML.includes('layout-row'), 'layout rows render');
-    // reorder: move "recent" (idx 4) above "chart" (idx 3)
-    assert(w.dashLayoutPrefs().sections.join(',') === 'hero,kpis,actions,chart,recent', 'default order');
-    w.dashLayoutMove('sections', 4, -1);
-    assert(w.dashLayoutPrefs().sections.join(',') === 'hero,kpis,actions,recent,chart', 'reorder applied');
-    // hide the balance hero
-    w.dashLayoutToggle('sections', 'hero');
+  await step('dashboard blocks render in fixed order; home editor removed', () => {
     w.nav('dash');
-    const hiddenHtml = $('#main').innerHTML;
-    assert(!hiddenHtml.includes('dash-balance-hero'), 'hidden hero absent from dashboard');
-    assert(hiddenHtml.includes('dash-kpis') && hiddenHtml.includes('dash-actions'), 'kpi + actions blocks render');
-    // quick action buttons present and wired
+    const html = $('#main').innerHTML;
+    assert(html.includes('dash-balance-hero'), 'hero renders');
+    assert(html.includes('dash-kpis') && html.includes('dash-actions'), 'kpi + actions blocks render');
     const acts = $('#main').querySelectorAll('.dash-action');
     assert(acts.length >= 4, 'quick action buttons render (' + acts.length + ')');
-    // toggle visibility back + reset to defaults
-    w.dashLayoutToggle('sections', 'hero');
-    w.dashLayoutReset();
-    assert(w.dashLayoutPrefs().sections.join(',') === 'hero,kpis,actions,chart,recent', 'reset restores defaults');
-    w.nav('dash');
-    const finalHtml = $('#main').innerHTML;
-    assert(finalHtml.includes('dash-balance-hero'), 'hero back after reset');
-    assert(finalHtml.indexOf('dash-kpis') < finalHtml.indexOf('dash-chart-card'), 'kpi block before chart');
-    assert(finalHtml.indexOf('dash-chart-card') < finalHtml.indexOf('dash-recent'), 'chart before recent');
+    assert(!$('#xamiy-edit-launch'), 'no home editor launch button');
+    const order = ['dash-balance-hero', 'dash-kpis', 'dash-actions', 'dash-chart-card', 'dash-recent'].map((c) => html.indexOf(c));
+    assert(order.every((v, i) => i === 0 || v > order[i - 1]), 'blocks in fixed order');
     T.settingsPage = 'home';
   });
-
   await step('payroll settings save (single definition path)', () => {
     T.settingsPage = 'work';
     w.nav('set');

@@ -633,7 +633,7 @@
   async function init() {
     try { bpSnapshot = localStorage.getItem(BP_KEY) || ''; } catch (e) {}
     loop();
-    var cl = getClient(); if (!cl) return;
+    var cl = getClient(); if (!cl) { try { window.__xBootPullPending = 0; if (window.__xBootVeilDone) window.__xBootVeilDone(); } catch (e) {} return; }
     try {
       cl.auth.onAuthStateChange(function (ev, sess) {
         try {
@@ -665,7 +665,9 @@
           try { if (window.__xBootVeilDone) window.__xBootVeilDone(); } catch (e) {}
         }
       }
-    } catch (e) {}
+    } catch (e) {} finally {
+      try { window.__xBootPullPending = 0; if (window.__xBootVeilDone) window.__xBootVeilDone(); } catch (e) {}
+    }
   }
 
   window.XCloud = {
