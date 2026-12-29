@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
   const authHeader = req.headers.get("Authorization") || "";
   const userRes = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: SERVICE_KEY, Authorization: authHeader } });
   if (!userRes.ok) return jsonRes({ error: "unauthorized" }, 401);
-  // Server-side daily AI usage cap: free 10/day, Pro 500/day (best-effort,
+  // Server-side daily AI usage cap: free 10/day, Normal 30/day, Medium 150/day, Premium 500/day (best-effort,
   // fails open on lookup errors so the assistant stays available).
   try {
     const u0: any = await userRes.json().catch(() => ({}));
@@ -21,10 +21,11 @@ Deno.serve(async (req) => {
     if (uid0 && SERVICE_KEY) {
       const H3 = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY };
       const today = new Date().toISOString().slice(0, 10);
-      const pr = await fetch(SUPABASE_URL + "/rest/v1/profiles?select=pro_until&id=eq." + uid0, { headers: H3 });
+      const pr = await fetch(SUPABASE_URL + "/rest/v1/profiles?select=pro_until,plan&id=eq." + uid0, { headers: H3 });
       const prows: any = pr.ok ? await pr.json() : [];
-      const isProUser = !!(prows && prows[0] && prows[0].pro_until && new Date(prows[0].pro_until) > new Date());
-      const cap = isProUser ? 500 : 10;
+      const prow0 = prows && prows[0] ? prows[0] : {};
+      const isProUser = !!(prow0.pro_until && new Date(prow0.pro_until) > new Date());
+      const cap = !isProUser ? 10 : prow0.plan == "normal" ? 30 : prow0.plan == "medium" ? 150 : 500;
       const ur = await fetch(SUPABASE_URL + "/rest/v1/ai_usage?select=n&user_id=eq." + uid0 + "&day=eq." + today, { headers: H3 });
       const urows: any = ur.ok ? await ur.json() : [];
       const used = urows && urows[0] ? (+urows[0].n || 0) : 0;
