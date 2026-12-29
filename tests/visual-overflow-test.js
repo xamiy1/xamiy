@@ -1,0 +1,311 @@
+/* XAMİY real-browser visual QA — horizontal-overflow regression guard.
+ *
+ * Drives the actual site in headless Chromium (puppeteer-core +
+ * @sparticuz/chromium) at phone (360px) and desktop (1280px) widths and
+ * asserts that no visible element spills outside the viewport:
+ *   1. landing .secblk sections (after scroll-reveal) fit the phone width
+ *   2. app topbar (.bar .cs icon row) fits the phone width
+ *   3. main app screens have no horizontal offenders (<360px> scope #app)
+ *   4. Business Pro presentation editor: phone + desktop (#bp scope,
+ *      .pres-stagecol inside the viewport)
+ *
+ * Run:  npm install && npm run test:visual
+ * Env:  CHROMIUM_PATH=/path/to/chrome to use a system Chromium instead of
+ *       the bundled @sparticuz/chromium.
+ * Exit: 0 = clean, 1 = overflow found / flow broke, 2 = harness failure.
+ * Screenshots land in tests/visual-shots/.
+ */
+'use strict';
+
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+const { execSync } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const SHOTS = path.join(__dirname, 'visual-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const failures = [];
+const pageErrors = [];
+function ok(name) { console.log('  ok  ' + name); }
+function fail(name, extra) { failures.push(name); console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); }
+
+/* ---------------- static server for the repo ---------------- */
+const MIME = { '.html': 'text/html;charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+function startServer() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      try {
+        let u = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+        if (u.endsWith('/')) u += 'index.html';
+        const fp = path.join(ROOT, u);
+        if (!fp.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+        fs.readFile(fp, (err, data) => {
+          if (err) { res.writeHead(404); return res.end('not found'); }
+          res.writeHead(200, { 'Content-Type': MIME[path.extname(fp).toLowerCase()] || 'application/octet-stream' });
+          res.end(data);
+        });
+      } catch (e) { res.writeHead(500); res.end(); }
+    });
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+  });
+}
+
+/* ---------------- browser launch (CI + local sandboxes) ---------------- */
+async function launchBrowser(puppeteer) {
+  const baseArgs = ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'];
+  const envExe = process.env.CHROMIUM_PATH || process.env.PUPPETEER_EXECUTABLE_PATH;
+  if (envExe) return puppeteer.launch({ executablePath: envExe, headless: true, args: baseArgs });
+  const mod = require('@sparticuz/chromium');
+  const chromium = mod.default || mod;
+  const exe = await chromium.executablePath();
+  const args = [...(chromium.args || []), ...baseArgs];
+  try {
+    return await puppeteer.launch({ executablePath: exe, headless: true, args });
+  } catch (e) {
+    // Sandbox images often lack NSS/NSPR libs; the package bundles them
+    // (al2023.tar.br). Extract and retry with LD_LIBRARY_PATH.
+    const binDir = path.join(ROOT, 'node_modules', '@sparticuz', 'chromium', 'bin');
+    const libDir = path.join(os.tmpdir(), 'xamiy-visual-libs');
+    fs.mkdirSync(libDir, { recursive: true });
+    const tarPath = path.join(libDir, 'al2023.tar');
+    fs.writeFileSync(tarPath, zlib.brotliDecompressSync(fs.readFileSync(path.join(binDir, 'al2023.tar.br'))));
+    execSync(`tar -xf "${tarPath}" -C "${libDir}"`);
+    return puppeteer.launch({ executablePath: exe, headless: true, args, env: { ...process.env, LD_LIBRARY_PATH: libDir + '/lib:/tmp' } });
+  }
+}
+
+/* ---------------- overflow measurement (in-page) ---------------- */
+const MEASURE_FN = (scopeSel) => {
+  const vw = window.innerWidth;
+  const scope = (scopeSel && document.querySelector(scopeSel)) || document.body;
+  const rootOverflow = document.documentElement.scrollWidth - vw;
+  const shown = (el) => {
+    let p = el;
+    while (p && p !== document.body) {
+      const cs = getComputedStyle(p);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+      p = p.parentElement;
+    }
+    return true;
+  };
+  const bad = [];
+  for (const el of scope.querySelectorAll('*')) {
+    if (!shown(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    if (r.right <= vw + 1 && r.left >= -1) continue;
+    let p = el, scrollable = false;
+    while (p && p !== document.body) {
+      const ox = getComputedStyle(p).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && p.scrollWidth > p.clientWidth + 1) { scrollable = true; break; }
+      p = p.parentElement;
+    }
+    if (scrollable) continue;
+    // Parked off-canvas drawers sit fully outside the viewport by design;
+    // real clipping defects partially overlap an edge (and expand scrollWidth).
+    if ((r.left >= vw || r.right <= 0) && rootOverflow <= 1) continue;
+    const cx0 = r.left + r.width / 2, cy0 = r.top + r.height / 2;
+    if (cx0 >= 0 && cx0 <= vw && cy0 >= 0 && cy0 <= innerHeight) {
+      const top = document.elementFromPoint(Math.min(Math.max(cx0, 0), vw - 1), Math.min(Math.max(cy0, 0), innerHeight - 1));
+      if (top && top !== el && !el.contains(top) && !top.contains(el)) continue;
+    }
+    const cn = (el.className && el.className.baseVal !== undefined) ? el.className.baseVal : (el.className || '');
+    bad.push({ tag: el.tagName, cls: String(cn).slice(0, 40), left: Math.round(r.left), right: Math.round(r.right) });
+    if (bad.length >= 8) break;
+  }
+  return { vw, rootOverflow, bad };
+};
+
+async function assertNoOverflow(page, label, scopeSel) {
+  const m = await page.evaluate(MEASURE_FN, scopeSel || null).catch((e) => ({ error: e.message }));
+  if (m.error) return fail(label, 'measure failed: ' + m.error);
+  if (m.rootOverflow > 1 || m.bad.length) {
+    return fail(label, `rootOverflow=${m.rootOverflow}px :: ` + m.bad.slice(0, 3).map((b) => `${b.tag}.${b.cls}[${b.left}..${b.right}]`).join(' ; '));
+  }
+  ok(label);
+}
+
+async function waitFor(page, fn, what, timeout = 12000, arg) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    try { if (await page.evaluate(fn, arg)) return true; } catch (e) {}
+    await sleep(350);
+  }
+  console.log('  !! timeout waiting:', what);
+  return false;
+}
+
+(async () => {
+  const puppeteer = require('puppeteer-core');
+  const { server, port } = await startServer();
+  const BASE = `http://127.0.0.1:${port}`;
+  let browser;
+  try {
+    browser = await launchBrowser(puppeteer);
+    const vp = (width, height) => ({ width, height, isMobile: width < 600, hasTouch: width < 600, deviceScaleFactor: 2 });
+    const page = await browser.newPage();
+    page.on('pageerror', (e) => pageErrors.push(String(e.message || e).slice(0, 150)));
+    const ev = async (fn, arg) => { try { return await page.evaluate(fn, arg); } catch (e) { return 'EVALERR: ' + e.message.slice(0, 120); } };
+    const shot = async (name) => { await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
+
+    /* ---------- 1) landing: .secblk fits after scroll-reveal ---------- */
+    await page.setViewport(vp(360, 800));
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await sleep(2000);
+    await ev(() => { document.querySelector('section.secblk')?.scrollIntoView({ block: 'center' }); });
+    await sleep(1800);
+    const secRect = await ev(() => {
+      const el = document.querySelector('section.secblk');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth, opacity: getComputedStyle(el).opacity };
+    });
+    if (secRect && secRect.left >= -1 && secRect.right <= secRect.vw + 1) ok(`landing .secblk fits phone width (${secRect.left}..${secRect.right})`);
+    else fail('landing .secblk fits phone width', JSON.stringify(secRect));
+    await shot('landing-phone');
+
+    /* ---------- signup (real flow) ---------- */
+    await ev(() => {
+      const b = [...document.querySelectorAll('button, a')].find((x) => /تسجيل/.test(x.textContent) && !/دخول/.test(x.textContent));
+      if (b) b.click(); return !!b;
+    });
+    await waitFor(page, () => !!document.querySelector('#em'), 'auth #em', 10000);
+    await sleep(600);
+    await ev(() => {
+      const b = [...document.querySelectorAll('button, a, [role=tab]')].filter((x) => x.offsetParent !== null).find((x) => x.textContent.trim() === 'تسجيل');
+      if (b) b.click(); return !!b;
+    });
+    await waitFor(page, () => { const e = document.querySelector('#suFirst'); return e && e.offsetParent !== null; }, '#suFirst visible', 8000);
+    const stamp = Date.now();
+    await ev((em) => {
+      const set = (s, v) => { const e = document.querySelector(s); if (!e) return false; e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; };
+      set('#suFirst', 'Visual'); set('#suLast', 'Qa'); set('#em', em); set('#pw', 'Secret123!');
+      const ag = document.querySelector('#agree'); if (ag) ag.checked = true;
+      let panel = document.querySelector('#suFirst');
+      while (panel && panel !== document.body && !panel.querySelector('button')) panel = panel.parentElement;
+      const btns = [...panel.querySelectorAll('button')].filter((x) => x.getBoundingClientRect().width > 0 && /تسجيل|إنشاء/.test(x.textContent));
+      btns.sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width);
+      const b = btns[btns.length - 1];
+      if (b) { b.scrollIntoView({ block: 'center' }); b.click(); }
+      return true;
+    }, `visualqa-${stamp}@test.dev`);
+    const inApp = await waitFor(page, () => {
+      const t = document.body.innerText || '';
+      const em = document.querySelector('#em');
+      return t.includes('تسجيل الخروج') || (em && em.offsetParent === null && document.querySelectorAll('[onclick*="nav("]').length >= 3);
+    }, 'app shell after signup', 15000);
+    if (!inApp) { fail('signup flow reaches app'); throw new Error('signup flow broken — aborting remaining checks'); }
+    ok('signup flow reaches app');
+    await sleep(1500);
+
+    /* ---------- 2) topbar fits phone width ---------- */
+    const bar = await ev(() => {
+      const cs = document.querySelector('.bar .cs');
+      if (!cs) return null;
+      const cr = cs.getBoundingClientRect();
+      const btns = [...cs.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; });
+      return { cs: [Math.round(cr.left), Math.round(cr.right)], btns, vw: innerWidth };
+    });
+    const barOk = bar && bar.cs[0] >= -1 && bar.cs[1] <= bar.vw + 1 && bar.btns.every(([l, r]) => l >= -1 && r <= bar.vw + 1);
+    if (barOk) ok(`topbar icon row fits phone (${JSON.stringify(bar.btns)})`);
+    else fail('topbar icon row fits phone', JSON.stringify(bar));
+    await shot('app-dash-phone');
+
+    /* ---------- 3) app screens: no offenders ---------- */
+    await assertNoOverflow(page, 'app dash phone (#app)', '#app');
+    await ev(() => { try { window.nav('tx'); } catch (e) {} });
+    await sleep(900);
+    await assertNoOverflow(page, 'app transactions phone (#app)', '#app');
+
+    /* ---------- enable Business Pro section ---------- */
+    await ev(() => { try { window.nav('acc'); } catch (e) {} });
+    await sleep(1200);
+    await ev(() => { try { if (typeof window.custToggleSec === 'function') window.custToggleSec('businesspro'); } catch (e) {} });
+    await sleep(800);
+
+    /* ---------- BP flow ---------- */
+    const clickA = async (a, id) => ev(([a, id]) => {
+      const all = [...document.querySelectorAll(`[data-a="${a}"]`)].filter((x) => id === undefined || x.dataset.id === id);
+      const vis = all.find((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+      const el = vis || all[0];
+      if (!el) return false; el.click(); return true;
+    }, [a, id]);
+    const fillForm = async (vals) => ev((vals) => {
+      const form = document.querySelector('#bp-dlg form') || document.querySelector('#bp form') || document.querySelector('form');
+      if (!form) return 'no form';
+      for (const [k, v] of Object.entries(vals)) {
+        const el = form.elements[k]; if (!el) return 'missing ' + k;
+        if (el.type === 'checkbox') el.checked = !!v;
+        else { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
+      form.requestSubmit(); return 'submitted';
+    }, vals);
+
+    await page.goto(BASE + '/business-pro/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await sleep(2200);
+    const bpGate = await ev(() => (document.body.innerText || '').includes('فعّل Business Pro'));
+    if (bpGate) fail('BP gate opens after enabling section', 'still blocked');
+    else ok('BP gate opens after enabling section');
+
+    await clickA('go', 'register');
+    const hasForm = await waitFor(page, () => !!document.querySelector('#bp form, #bp-dlg form'), 'bp register form', 10000);
+    if (!hasForm) { fail('BP register form appears'); throw new Error('BP registration flow broken — aborting'); }
+    await fillForm({ name: 'شركة الاختبار البصري', industry: 'retail', address: 'إسطنبول', size: '5' });
+    await waitFor(page, () => !!document.querySelector('[name=phone]'), 'bp step2', 10000);
+    await fillForm({ phone: '+90 555', email: 'a@b.co', about: 'فحص بصري' });
+    await waitFor(page, () => !!document.querySelector('[name=code]'), 'bp step3', 10000);
+    await fillForm({ owner: 'QA', code: 'Abcd123!x', code2: 'Abcd123!x', agree: true });
+    const welcomed = await waitFor(page, () => !!document.querySelector('code.key, .key'), 'bp welcome key', 12000);
+    if (!welcomed) { fail('BP registration completes (welcome key)'); throw new Error('BP registration broken — aborting'); }
+    ok('BP registration completes');
+    await clickA('go', 'dash');
+    await sleep(1800);
+    await clickA('go', 'presentations');
+    await sleep(1600);
+    await ev(() => { const el = document.querySelector('[data-a="presUse"]'); if (el) el.click(); });
+    await sleep(2200);
+
+    /* ---------- 4a) BP editor phone ---------- */
+    await assertNoOverflow(page, 'BP presentation editor phone (#bp)', '#bp');
+    await shot('bp-editor-phone');
+
+    /* ---------- 4b) BP editor desktop ---------- */
+    await page.setViewport(vp(1280, 800));
+    await sleep(1200);
+    await assertNoOverflow(page, 'BP presentation editor desktop (#bp)', '#bp');
+    const presRect = await ev(() => {
+      const sc = document.querySelector('.pres-stagecol');
+      if (!sc) return null;
+      const r = sc.getBoundingClientRect();
+      return { left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth };
+    });
+    if (presRect && presRect.left >= -1 && presRect.right <= presRect.vw + 1) ok(`desktop stage column inside viewport (${presRect.left}..${presRect.right})`);
+    else fail('desktop stage column inside viewport', JSON.stringify(presRect));
+    await shot('bp-editor-desktop');
+
+    await browser.close();
+    browser = null;
+  } catch (e) {
+    failures.push('harness: ' + e.message);
+    console.log('FATAL', e.message);
+    console.log('\nVISUAL OVERFLOW TEST FAILED (' + failures.length + ')');
+    failures.forEach((f) => console.log('  - ' + f));
+    if (browser) { try { await browser.close(); } catch (_) {} }
+    server.close();
+    process.exit(2);
+  }
+  server.close();
+
+  const uniqPE = [...new Set(pageErrors)];
+  if (uniqPE.length) { fail('zero page errors', uniqPE.slice(0, 3).join(' | ')); }
+  else ok('zero page errors');
+
+  console.log('\n' + (failures.length ? `VISUAL OVERFLOW TEST FAILED (${failures.length}):` : 'VISUAL OVERFLOW TEST ALL PASSED'));
+  failures.forEach((f) => console.log('  - ' + f));
+  process.exit(failures.length ? 1 : 0);
+})().catch((e) => { console.error('VISUAL OVERFLOW TEST FATAL:', e.message); process.exit(2); });
