@@ -82,3 +82,32 @@ jobs:
           name: workflow-report-${{ github.run_id }}
           path: tests/reports/workflows-*.md
           if-no-files-found: warn
+
+  visual:
+    name: Visual overflow (real Chromium)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install test dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run real-browser visual overflow test
+        run: npm run test:visual
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-shots-${{ github.run_id }}
+          path: tests/visual-shots/
+          if-no-files-found: ignore
