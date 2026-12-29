@@ -738,6 +738,8 @@
   };
   try { setInterval(function () { try { if (window.__saveDirty && email && uid && !suppress && !pushing) { window.__saveDirty = 0; pushNow(); } } catch (e) {} }, 4000); } catch (e) {}
   try { Object.assign(window.XCloudExtra, {
+    fetchMyNotices: async function () { var cl = getClient(); if (!cl || !uid) return []; try { var r = await cl.from('inbox_messages').select('id,title,body,url').eq('user_id', uid).is('read_at', null).order('created_at', { ascending: true }).limit(5); return (r && r.data) || []; } catch (e) { return []; } },
+    markNoticesRead: async function (ids) { var cl = getClient(); if (!cl || !uid || !ids || !ids.length) return false; try { var r = await cl.from('inbox_messages').update({ read_at: new Date().toISOString() }).in('id', ids).eq('user_id', uid); return !(r && r.error); } catch (e) { return false; } }, 
     redeemCode: async function (code) { var cl = getClient(); if (!cl || !uid) return { ok: false, error: 'auth' }; try { var r = await cl.rpc('redeem_code', { p_code: code }); if (r && r.error) return { ok: false, error: 'invalid' }; return (r && r.data) || { ok: false, error: 'invalid' }; } catch (e) { return { ok: false, error: 'invalid' }; } }, 
     bankInstitutions: async function (country) { return fxInvoke('bank-sync', { action: 'institutions', country: country }); },
     bankCreateLink: async function (inst, redirect) { return fxInvoke('bank-sync', { action: 'link', institution_id: inst, redirect_url: redirect }); },
