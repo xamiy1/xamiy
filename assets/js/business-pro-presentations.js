@@ -50,12 +50,17 @@ const LAYOUTS = () => [
   ['quote', T('اقتباس', 'Quote')],
   ['agenda', T('محاور العرض', 'Agenda')],
   ['closing', T('خاتمة وشكر', 'Closing')],
+  ['photo', T('صورة بملء الشاشة', 'Fullscreen photo')],
+  ['bars', T('رسم أعمدة', 'Bar chart')],
+  ['donut', T('رسم دائري', 'Donut chart')],
 ];
 const TRANSITIONS = () => [
   ['fade', T('تلاشي', 'Fade')],
   ['slide', T('انزلاق', 'Slide')],
   ['zoom', T('تكبير', 'Zoom')],
   ['none', T('بدون حركة', 'None')],
+  ['wipe', T('مسح ستاري', 'Wipe')],
+  ['rise', T('صعود', 'Rise')],
 ];
 
 /* ---------- archetypes: 12 ready deck outlines (x20 themes = 240 templates) ---------- */
@@ -155,6 +160,15 @@ const ARCHETYPES = [
   ] },
 ];
 const CATS = () => [['all', T('الكل', 'All')], ['pitch', T('عروض مشاريع', 'Pitches')], ['profile', T('ملفات تعريف', 'Profiles')], ['report', T('تقارير', 'Reports')], ['product', T('منتجات', 'Products')], ['training', T('تدريب', 'Training')], ['marketing', T('تسويق', 'Marketing')], ['event', T('فعاليات', 'Events')]];
+const POOL = ['1464822759023-fed622ff2c3b', '1519608487953-e999c86e7455', '1448375240586-882707db888b', '1462331940025-496dfbfc7564', '1500375592092-40eb2168fd21', '1486406146926-c627a92ad1ab', '1509316785289-025f5b846b35', '1470252649378-9c29740c9fa8', '1497366216548-37526070297c', '1522071820081-009f0129c71c', '1460925895917-afdab827c52f', '1441986300917-64674bd600d8', '1517248135467-4c7edcad34c4', '1505373877841-8d25f7d46678'];
+const AR_IMG = { 0: POOL[8], 1: POOL[5], 3: POOL[10], 5: POOL[9], 7: POOL[13], 10: POOL[9] };
+ARCHETYPES.forEach((a, ai) => { const im = AR_IMG[ai]; if (!im) return; a.slides.forEach((sp, si) => { if (sp.lay === 'split') sp.img = im; if (si === 0 && (ai === 3 || ai === 7)) sp.img = im; }); });
+const CL = (v, ar, en) => ({ v: String(v), l: B(ar, en) });
+ARCHETYPES[2].slides.splice(4, 0, { lay: 'bars', dur: 8, t: B('المبيعات الشهرية', 'Monthly sales'), st: [CL(42, 'يناير', 'Jan'), CL(58, 'فبراير', 'Feb'), CL(51, 'مارس', 'Mar'), CL(74, 'أبريل', 'Apr'), CL(96, 'مايو', 'May')] });
+ARCHETYPES[8].slides.splice(5, 0, { lay: 'donut', dur: 8, t: B('إيراداتنا حسب القناة', 'Revenue by channel'), st: [CL(45, 'المتجر الإلكتروني', 'Online store'), CL(30, 'الفروع', 'Branches'), CL(25, 'الشركات', 'B2B')] });
+ARCHETYPES[4].slides.splice(4, 0, { lay: 'bars', dur: 8, t: B('المبيعات حسب القناة', 'Sales by channel'), st: [CL(72, 'إلكتروني', 'Online'), CL(54, 'فروع', 'Branches'), CL(38, 'جملة', 'Wholesale'), CL(25, 'شركات', 'B2B')] });
+ARCHETYPES[0].slides.splice(4, 0, { lay: 'donut', dur: 8, t: B('شرائح السوق', 'Market segments'), st: [CL(40, 'شركات صغيرة', 'Small business'), CL(35, 'أفراد', 'Individuals'), CL(25, 'شركات كبيرة', 'Enterprises')] });
+ARCHETYPES[7].slides.splice(2, 0, { lay: 'photo', dur: 7, t: B('أجواء الفعالية', 'Event vibes'), s: B('لحظات من النسخة الماضية', 'Moments from last year'), img: POOL[13] });
 const TEMPLATES = [];
 ARCHETYPES.forEach((a, ai) => THEMES.forEach((th) => TEMPLATES.push({ id: 'tpl' + ai + '-' + th.id, ai, th: th.id, cat: a.cat })));
 const tplName = (tpl) => L(ARCHETYPES[tpl.ai].name) + ' — ' + L(THEMES[tpl.th]);
@@ -168,15 +182,15 @@ const clampNum = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFin
 const fmtDur = (sec) => { sec = Math.round(sec); const m = Math.floor(sec / 60), s = sec % 60; return m ? m + ':' + String(s).padStart(2, '0') : s + 's'; };
 const totalDur = (d) => (d ? d.slides.reduce((a, s) => a + (Number(s.dur) || 6), 0) : 0);
 function blankSlide(dk) {
-  return { id: uid(), lay: 'bullets', t: '', s: '', b: '', bl: [], st: [{ v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }], dur: dk?.defDur || 6, th: -1, bg2: '', ac: '', al: 'start', fs: 1, n: '' };
+  return { id: uid(), lay: 'bullets', t: '', s: '', b: '', bl: [], st: [{ v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }], dur: dk?.defDur || 6, th: -1, bg2: '', ac: '', al: 'start', fs: 1, n: '', img: '', tr: '' };
 }
 function cleanSlide(s) {
   const str = (v, n) => String(v || '').slice(0, n);
   return {
     id: s.id || uid(), lay: String(s.lay || 'bullets').slice(0, 20), t: str(s.t, 300), s: str(s.s, 300), b: str(s.b, 1500),
     bl: (Array.isArray(s.bl) ? s.bl : []).slice(0, 14).map((x) => str(x, 220)),
-    st: (Array.isArray(s.st) ? s.st : []).slice(0, 3).map((x) => ({ v: str(x?.v, 40), l: str(x?.l, 80) })),
-    dur: clampNum(s.dur, 1, 600, 6), th: clampNum(s.th, -1, THEMES.length - 1, -1), bg2: str(s.bg2, 400),
+    st: (Array.isArray(s.st) ? s.st : []).slice(0, 5).map((x) => ({ v: str(x?.v, 40), l: str(x?.l, 80) })),
+    dur: clampNum(s.dur, 1, 600, 6), th: clampNum(s.th, -1, THEMES.length - 1, -1), bg2: str(s.bg2, 400), img: String(s.img || '').slice(0, 600000), tr: ['', 'fade', 'slide', 'zoom', 'wipe', 'rise'].includes(s.tr) ? s.tr : '',
     ac: /^#[0-9a-f]{6}$/i.test(s.ac || '') ? s.ac : '', al: s.al === 'center' ? 'center' : 'start', fs: clampNum(s.fs, 0.6, 1.8, 1), n: str(s.n, 800),
   };
 }
@@ -187,12 +201,24 @@ function queueSave() { clearTimeout(Sstate.saveT); Sstate.saveT = setTimeout(() 
 
 /* ---------- slide rendering ---------- */
 function themeOf(sl, dk) { const t = sl.th >= 0 ? THEMES[sl.th] : THEMES[dk.th] || THEMES[0]; return t; }
+function photoURL(img, w) {
+  if (!img) return '';
+  if (String(img).startsWith('data:')) return img;
+  return 'https://images.unsplash.com/photo-' + img + '?auto=format&fit=crop&w=' + (w || 1600) + '&q=80';
+}
+const DONUT_PAL = ['#6c8cff', '#22c55e', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4'];
+const numVal = (v) => { const n = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? Math.max(0, n) : 0; };
 function slideHTML(sl, dk) {
   const th = themeOf(sl, dk);
   const bg = sl.bg2 || th.bg;
   const ac = sl.ac || th.ac;
-  const vars = `--ps-fg:${th.fg};--ps-mu:${th.mu};--ps-ac:${ac};--ps-fs:${clampNum(sl.fs, 0.6, 1.8, 1)}`;
+  const photo = sl.img ? photoURL(sl.img) : '';
+  const photoLay = !!photo && ['title', 'section', 'closing', 'photo'].includes(sl.lay);
+  const fg = photoLay ? '#ffffff' : th.fg;
+  const mu = photoLay ? 'rgba(255,255,255,.85)' : th.mu;
+  const vars = `--ps-fg:${fg};--ps-mu:${mu};--ps-ac:${ac};--ps-fs:${clampNum(sl.fs, 0.6, 1.8, 1)}`;
   const bullets = (list) => (list || []).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
+  const stList = (sl.st || []).slice(0, 5);
   let inner = '';
   if (sl.lay === 'title') {
     inner = `<div class="ps-center"><h3 class="ps-big">${esc(sl.t) || '…'}</h3>${sl.s ? `<p class="ps-sub">${esc(sl.s)}</p>` : ''}<span class="ps-rule"></span></div>`;
@@ -201,17 +227,41 @@ function slideHTML(sl, dk) {
   } else if (sl.lay === 'agenda') {
     inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3><ol class="ps-agenda">${bullets(sl.bl)}</ol>`;
   } else if (sl.lay === 'stats') {
-    inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3><div class="ps-stats">${(sl.st || []).map((x) => `<div class="ps-stat"><b>${esc(x.v) || '—'}</b><span>${esc(x.l)}</span></div>`).join('')}</div>`;
+    inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3><div class="ps-stats">${stList.slice(0, 3).map((x) => `<div class="ps-stat"><b>${esc(x.v) || '—'}</b><span>${esc(x.l)}</span></div>`).join('')}</div>`;
+  } else if (sl.lay === 'bars') {
+    const vals = stList.map((x) => numVal(x.v));
+    const mx = Math.max(...vals, 1);
+    inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3><div class="ps-bars">${stList.map((x, i) => `<div class="ps-col"><b>${esc(x.v) || '—'}</b><div class="ps-barwrap"><i class="ps-bar" style="height:${Math.max(4, Math.round(vals[i] / mx * 100))}%;animation-delay:${(i * 0.09).toFixed(2)}s"></i></div><span>${esc(x.l)}</span></div>`).join('')}</div>`;
+  } else if (sl.lay === 'donut') {
+    const vals = stList.map((x) => numVal(x.v));
+    const tot = vals.reduce((a, b) => a + b, 0);
+    const C = 2 * Math.PI * 34;
+    let off = 0;
+    const cols = DONUT_PAL.map((c, i) => (i === 0 ? ac : c));
+    const segs = stList.map((x, i) => {
+      const len = tot > 0 ? vals[i] / tot * C : 0;
+      const seg = `<circle cx="50" cy="50" r="34" fill="none" stroke="${cols[i % cols.length]}" stroke-width="13" stroke-dasharray="${len.toFixed(1)} ${(C - len).toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 50 50)"/>`;
+      off += len;
+      return seg;
+    }).join('');
+    const legend = stList.map((x, i) => `<li><i style="background:${cols[i % cols.length]}"></i><span>${esc(x.l)}</span><b>${tot > 0 ? Math.round(vals[i] / tot * 100) : 0}%</b></li>`).join('');
+    inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3><div class="ps-donutrow"><div class="ps-donutbox"><svg viewBox="0 0 100 100" class="ps-donut" aria-hidden="true"><circle cx="50" cy="50" r="34" fill="none" stroke="color-mix(in srgb,var(--ps-fg) 12%,transparent)" stroke-width="13"/>${segs}</svg><div class="ps-donutc"><b>${tot > 0 ? esc(String(Math.round(tot))) : '—'}</b><span>${T('المجموع', 'Total')}</span></div></div><ul class="ps-legend">${legend}</ul></div>`;
   } else if (sl.lay === 'quote') {
     inner = `<div class="ps-center"><div class="ps-qmark">“</div><p class="ps-quote">${esc(sl.t) || '…'}</p>${sl.s ? `<p class="ps-sub">${esc(sl.s)}</p>` : ''}</div>`;
   } else if (sl.lay === 'split') {
-    inner = `<div class="ps-split"><div class="ps-split-txt"><h3 class="ps-h">${esc(sl.t) || '…'}</h3>${sl.b ? `<p class="ps-p">${esc(sl.b)}</p>` : ''}${sl.bl?.length ? `<ul class="ps-ul">${bullets(sl.bl)}</ul>` : ''}</div><div class="ps-art"><span class="ps-art-ring"></span><span class="ps-art-dot"></span></div></div>`;
+    const art = photo
+      ? `<div class="ps-art"><img class="ps-splitimg" src="${esc(photo)}" alt=""></div>`
+      : `<div class="ps-art"><span class="ps-art-ring"></span><span class="ps-art-dot"></span></div>`;
+    inner = `<div class="ps-split"><div class="ps-split-txt"><h3 class="ps-h">${esc(sl.t) || '…'}</h3>${sl.b ? `<p class="ps-p">${esc(sl.b)}</p>` : ''}${sl.bl?.length ? `<ul class="ps-ul">${bullets(sl.bl)}</ul>` : ''}</div>${art}</div>`;
+  } else if (sl.lay === 'photo') {
+    inner = `<div class="ps-caption"><h3 class="ps-h">${esc(sl.t) || '…'}</h3>${sl.s ? `<p class="ps-sub">${esc(sl.s)}</p>` : ''}</div>`;
   } else if (sl.lay === 'closing') {
     inner = `<div class="ps-center"><h3 class="ps-big">${esc(sl.t) || T('شكرًا لكم', 'Thank you')}</h3>${sl.s ? `<p class="ps-sub">${esc(sl.s)}</p>` : ''}${sl.b ? `<p class="ps-p">${esc(sl.b)}</p>` : ''}<span class="ps-rule"></span></div>`;
   } else {
     inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3>${sl.b ? `<p class="ps-p">${esc(sl.b)}</p>` : ''}${sl.bl?.length ? `<ul class="ps-ul">${bullets(sl.bl)}</ul>` : ''}`;
   }
-  return `<div class="pres-slide lay-${esc(sl.lay)} al-${esc(sl.al)}" style="background:${esc(bg)};${vars}">${inner}<span class="ps-brand">XAMİY</span></div>`;
+  const bgLayer = photoLay ? `<img class="ps-bgimg" src="${esc(photo)}" alt="">${sl.lay !== 'photo' ? '<span class="ps-scrim"></span>' : ''}` : '';
+  return `<div class="pres-slide lay-${esc(sl.lay)} al-${esc(sl.al)}" style="background:${esc(bg)};${vars}">${bgLayer}${inner}<span class="ps-brand">XAMİY</span></div>`;
 }
 
 /* ---------- gallery ---------- */
@@ -219,8 +269,8 @@ function tplSlides(tpl) {
   const a = ARCHETYPES[tpl.ai];
   return a.slides.map((sp) => {
     const bl = sp.bl ? sp.bl.map((x) => L(x)) : [];
-    const st = sp.st ? sp.st.map((x) => ({ v: x.v, l: L(x.l) })) : [{ v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }];
-    return cleanSlide({ id: uid(), lay: sp.lay, dur: sp.dur || 6, t: L(sp.t), s: sp.s ? L(sp.s) : '', b: sp.b ? L(sp.b) : '', bl, st, th: -1, bg2: '', ac: '', al: 'start', fs: 1, n: '' });
+    const st = sp.st ? sp.st.map((x) => ({ v: x.v, l: L(x.l) })) : [{ v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }];
+    return cleanSlide({ id: uid(), lay: sp.lay, dur: sp.dur || 6, img: sp.img || '', t: L(sp.t), s: sp.s ? L(sp.s) : '', b: sp.b ? L(sp.b) : '', bl, st, th: -1, bg2: '', ac: '', al: 'start', fs: 1, n: '' });
   });
 }
 function galleryHTML() {
@@ -262,14 +312,16 @@ function inspHTML(sl, dk) {
   const thOpts = `<option value="-1"${sl.th < 0 ? ' selected' : ''}>${T('ثيم العرض كاملًا', 'Whole deck theme')}</option>` + THEMES.map((th) => `<option value="${th.id}"${sl.th === th.id ? ' selected' : ''}>${esc(L(th))}</option>`).join('');
   const bgOpts = BG_PRESETS().map(([v, t]) => `<option value="${esc(v)}"${(sl.bg2 || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const alOpts = [['start', T('من البداية', 'Start')], ['center', T('توسيط', 'Center')]].map(([v, t]) => `<option value="${v}"${sl.al === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
-  const statsFields = [0, 1, 2].map((i) => `<div class="pres-statrow"><input data-pf="stv${i}" value="${esc(sl.st?.[i]?.v || '')}" placeholder="${T('القيمة', 'Value')}"><input data-pf="stl${i}" value="${esc(sl.st?.[i]?.l || '')}" placeholder="${T('العنوان', 'Label')}"></div>`).join('');
+  const trOpts = `<option value=""${!sl.tr ? ' selected' : ''}>${T('انتقال العرض الافتراضي', 'Deck default transition')}</option>` + TRANSITIONS().map(([v, t]) => `<option value="${v}"${sl.tr === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const imgPicker = `<div><span class="pres-flabel">${T('صورة الشريحة', 'Slide image')}</span><div class="pres-imgs">${POOL.map((pid) => `<button type="button" class="pres-imgsel${sl.img === pid ? ' on' : ''}" data-a="presImg" data-id="${pid}" title="${pid}"><img loading="lazy" src="${photoURL(pid, 300)}" alt=""></button>`).join('')}<button type="button" class="pres-imgsel none${!sl.img ? ' on' : ''}" data-a="presImg" data-id="">${T('بدون صورة', 'No image')}</button><label class="pres-upload">${I('upload', 15)} ${T('رفع من الجهاز', 'Upload')}<input type="file" accept="image/*" data-pres-upload hidden></label></div></div>`;
+  const statsFields = [0, 1, 2, 3, 4].map((i) => `<div class="pres-statrow"><input data-pf="stv${i}" value="${esc(sl.st?.[i]?.v || '')}" placeholder="${T('القيمة', 'Value')}"><input data-pf="stl${i}" value="${esc(sl.st?.[i]?.l || '')}" placeholder="${T('العنوان', 'Label')}"></div>`).join('');
   return `
   <div class="pres-sec"><h4>${T('النصوص', 'Text')}</h4>
     <label>${T('العنوان', 'Title')}<input data-pf="t" value="${esc(sl.t)}"></label>
     <label>${T('عنوان فرعي', 'Subtitle')}<input data-pf="s" value="${esc(sl.s)}"></label>
     <label>${T('النص', 'Body')}<textarea data-pf="b" rows="3">${esc(sl.b)}</textarea></label>
     <label>${T('النقاط (سطر لكل نقطة)', 'Bullets (one per line)')}<textarea data-pf="bl" rows="4">${esc((sl.bl || []).join('\n'))}</textarea></label>
-    <div><span class="pres-flabel">${T('أرقام شريحة المؤشرات', 'Stats numbers')}</span>${statsFields}</div>
+    <div><span class="pres-flabel">${T('بيانات الأرقام والرسوم البيانية', 'Numbers & chart data')}</span>${statsFields}</div>
     <label>${T('ملاحظات المقدم', 'Presenter notes')}<textarea data-pf="n" rows="2">${esc(sl.n)}</textarea></label>
   </div>
   <div class="pres-sec"><h4>${T('التصميم والتخطيط', 'Layout & design')}</h4>
@@ -277,6 +329,8 @@ function inspHTML(sl, dk) {
     <label>${T('ثيم الشريحة', 'Slide theme')}<select data-pfs="th">${thOpts}</select></label>
     <label>${T('خلفية الشريحة', 'Background')}<select data-pfs="bg2">${bgOpts}</select></label>
     <label>${T('لون التمييز', 'Accent color')}<input type="color" data-pf="ac" value="${esc(sl.ac || themeOf(sl, dk).ac)}"></label>
+    <label>${T('انتقال هذه الشريحة', 'This slide transition')}<select data-pfs="tr">${trOpts}</select></label>
+    ${imgPicker}
     <label>${T('محاذاة النص', 'Text align')}<select data-pfs="al">${alOpts}</select></label>
     <label>${T('حجم النص', 'Text size')} <b id="presFsVal">${clampNum(sl.fs, 0.6, 1.8, 1).toFixed(2)}</b><input type="range" data-pf="fs" min="0.6" max="1.8" step="0.05" value="${sl.fs || 1}"></label>
   </div>
@@ -325,9 +379,16 @@ function editorHTML() {
     </div>
   </div>`;
 }
-function paintStage() {
+function paintStage(anim) {
   const el = document.getElementById('presStage'); const dk = deck(); const sl = curSlide();
-  if (el && dk && sl) el.innerHTML = slideHTML(sl, dk);
+  if (el && dk && sl) {
+    el.innerHTML = slideHTML(sl, dk);
+    if (anim) {
+      const n = el.firstElementChild; const tr = sl.tr || dk.tr;
+      if (n && tr && tr !== 'none') n.classList.add('enter-' + tr);
+      if (n && sl.img) n.classList.add('kb');
+    }
+  }
 }
 function paintInsp() {
   const el = document.getElementById('presInsp'); const dk = deck(); const sl = curSlide();
@@ -346,7 +407,7 @@ function paintGallery() {
 function selectSlide(i) {
   const dk = deck(); if (!dk) return;
   Sstate.idx = Math.max(0, Math.min(i, dk.slides.length - 1));
-  paintStage(); paintInsp();
+  paintStage(true); paintInsp();
   document.querySelectorAll('.pres-clip[data-pres-clip]').forEach((el) => el.classList.toggle('on', Number(el.dataset.presClip) === Sstate.idx));
   const on = document.querySelector('.pres-clip.on'); on?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
@@ -384,7 +445,7 @@ function playGo(i) {
   if (!stage) return stopPlayer();
   stage.innerHTML = slideHTML(sl, dk);
   const slideEl = stage.firstElementChild;
-  if (slideEl && dk.tr && dk.tr !== 'none') slideEl.classList.add('enter-' + dk.tr);
+  const trv = sl.tr || dk.tr; if (slideEl && trv && trv !== 'none') slideEl.classList.add('enter-' + trv); if (slideEl && sl.img) slideEl.classList.add('kb');
   if (cnt) cnt.textContent = (Sstate.pIdx + 1) + ' / ' + dk.slides.length + ' · ' + fmtDur(totalDur(dk));
   const dur = (Number(sl.dur) || 6) * 1000;
   if (bar) { bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = 'width ' + dur + 'ms linear'; bar.style.width = '100%'; }
@@ -476,15 +537,16 @@ const actions = {
     toast(T('تم ضبط المدد على الهدف', 'Durations fitted to target'));
   },
   presCat: (id) => { Sstate.cat = id; paintGallery(); },
+  presImg: (id) => { const sl = curSlide(); if (!sl) return; sl.img = id || ''; paintStage(); paintInsp(); queueSave(); },
 };
 
 /* ---------- editor events (bound once in mount) ---------- */
 function applyField(name, val) {
   const dk = deck(); const sl = curSlide(); if (!dk || !sl) return;
-  if (/^st[vl][0-2]$/.test(name)) {
-    const i = Number(name[2]); const key = name[1] === 'v' ? 'v' : 'l';
-    sl.st = sl.st || [{ v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }];
-    while (sl.st.length < 3) sl.st.push({ v: '', l: '' });
+  if (/^st[vl][0-4]$/.test(name)) {
+    const i = Number(name[3]); const key = name[2] === 'v' ? 'v' : 'l';
+    sl.st = sl.st || [{ v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }];
+    while (sl.st.length < 5) sl.st.push({ v: '', l: '' });
     sl.st[i][key] = String(val).slice(0, key === 'v' ? 40 : 80);
   } else if (name === 'bl') {
     sl.bl = String(val).split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 14);
@@ -521,6 +583,31 @@ function mount(app) {
   });
   app.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.matches('[data-pres-upload]')) {
+      const f = t.files && t.files[0]; t.value = '';
+      const sl0 = curSlide();
+      if (f && sl0) {
+        const url = URL.createObjectURL(f);
+        const im = new Image();
+        im.onload = () => {
+          let out = '';
+          for (const [mw, q] of [[1280, .82], [1000, .7], [800, .6]]) {
+            const sc = Math.min(1, mw / Math.max(1, im.naturalWidth));
+            const cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(im.naturalWidth * sc)); cv.height = Math.max(1, Math.round(im.naturalHeight * sc));
+            cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+            out = cv.toDataURL('image/jpeg', q);
+            if (out.length <= 450000) break;
+          }
+          URL.revokeObjectURL(url);
+          if (!out || out.length > 450000) return toast(T('الصورة كبيرة جدًا بعد الضغط', 'Image too large after compression'), true);
+          sl0.img = out; paintStage(); paintInsp(); queueSave();
+        };
+        im.onerror = () => { URL.revokeObjectURL(url); toast(T('تعذر قراءة الصورة', 'Could not read image'), true); };
+        im.src = url;
+      }
+      return;
+    }
     if (t.matches('[data-pfs]')) {
       const sl = curSlide(); const dk = deck(); if (!sl || !dk) return;
       const k = t.dataset.pfs;
@@ -528,6 +615,7 @@ function mount(app) {
       else if (k === 'th') sl.th = clampNum(t.value, -1, THEMES.length - 1, -1);
       else if (k === 'bg2') sl.bg2 = t.value;
       else if (k === 'al') sl.al = t.value;
+      else if (k === 'tr') sl.tr = t.value;
       paintStage(); queueSave();
     }
     if (t.matches('[data-pfs-deck]')) {
