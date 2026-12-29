@@ -14,13 +14,6 @@ function dashBalanceDonut(income,expense,c){
  const sales=total?salesValue/total*100:0,purchases=total?purchaseValue/total*100:0;
  return '<div class="dash-balance-donut"><div class="dash-hero-ring"><svg viewBox="0 0 42 42" role="img" aria-label="'+t('dashSales')+' '+sales.toFixed(0)+'% / '+t('dashPurchases')+' '+purchases.toFixed(0)+'%"><circle cx="21" cy="21" r="15.9" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="4.6"/><circle class="dash-hero-arc" cx="21" cy="21" r="15.9" pathLength="100" fill="none" stroke="'+c.incomeColor+'" stroke-width="4.6" stroke-linecap="butt" style="--arc:'+sales+';--offset:0"/><circle class="dash-hero-arc dash-hero-arc-second" cx="21" cy="21" r="15.9" pathLength="100" fill="none" stroke="'+c.expenseColor+'" stroke-width="4.6" stroke-linecap="butt" style="--arc:'+purchases+';--offset:'+(-sales)+'"/></svg><div class="dash-hero-center"><div class="dash-hero-stat"><div class="dash-hero-stat-head"><i style="background:'+c.incomeColor+'"></i><span>'+t('dashSales')+'</span><small>'+sales.toFixed(0)+'%</small></div><b class="dash-hero-amount" data-count="'+salesValue+'" title="'+$m(salesValue)+'">'+dashCompactMoney(salesValue)+'</b></div><div class="dash-hero-stat"><div class="dash-hero-stat-head"><i style="background:'+c.expenseColor+'"></i><span>'+t('dashPurchases')+'</span><small>'+purchases.toFixed(0)+'%</small></div><b class="dash-hero-amount" data-count="'+purchaseValue+'" title="'+$m(purchaseValue)+'">'+dashCompactMoney(purchaseValue)+'</b></div></div></div></div>';
 }
-function dashLayoutPrefs(){
- const d={sections:['hero','kpis','actions','chart','recent'],hidden:[],actions:['income','expense','tx','rep','bud','wal','goals','calc'],hiddenActions:['goals','calc']};
- const s=S.p.dashboardLayout=Object.assign({},d,S.p.dashboardLayout||{});
- for(const k of ['sections','actions'])if(!Array.isArray(s[k])||!s[k].length)s[k]=d[k].slice();
- for(const k of ['hidden','hiddenActions'])if(!Array.isArray(s[k]))s[k]=[];
- return s;
-}
 const DASH_SEC_LABELS={hero:()=>t('dashSecHero'),kpis:()=>t('dashSecKpis'),actions:()=>t('dashSecActions'),chart:()=>t('dashTrend'),recent:()=>t('tx')};
 const DASH_ACTION_POOL=['income','expense','tx','rep','bud','wal','goals','calc'];
 const DASH_ACTION_LABELS={income:()=>t('qIncome'),expense:()=>t('qExpense'),tx:()=>t('tx'),rep:()=>t('rep'),bud:()=>t('bud'),wal:()=>t('wal'),goals:()=>t('goals'),calc:()=>t('calc')};
@@ -29,34 +22,18 @@ function dashQuick(k){
  if(k==='income'||k==='expense'){nav('tx');const tt=document.getElementById('tt');if(tt)tt.value=k==='income'?'i':'e';const ta=document.getElementById('ta');if(ta)ta.focus();return}
  if(dashActionAvailable(k))nav(k);
 }
-function dashLayoutMove(kind,idx,dir){
- const L=dashLayoutPrefs(),arr=L[kind],j=idx+dir;
- if(j<0||j>=arr.length)return;
- const x=arr[idx];arr[idx]=arr[j];arr[j]=x;
- save();nav(cur);
-}
-function dashLayoutToggle(kind,id){
- const L=dashLayoutPrefs(),h=L[kind==='sections'?'hidden':'hiddenActions'],i=h.indexOf(id);
- if(i>=0)h.splice(i,1);else h.push(id);
- save();nav(cur);
-}
-function dashLayoutReset(){
- S.p.dashboardLayout={sections:['hero','kpis','actions','chart','recent'],hidden:[],actions:['income','expense','tx','rep','bud','wal','goals','calc'],hiddenActions:['goals','calc']};
- save();nav(cur);
-}
 function dashKpis(i,o,d){
  const net=i-o,n=(d.tx||[]).length;
  const cell=(icon,label,value,cls)=>'<div class="dash-kpi '+cls+'"><span class="dash-kpi-icon">'+ic(icon,18)+'</span><div class="dash-kpi-copy"><small>'+label+'</small><h3>'+value+'</h3></div></div>';
  return cell('plus',t('tin'),$m(i),'k-in')+cell('minus',t('tout'),$m(o),'k-out')+cell('swap',t('bal'),$m(net),'k-net')+cell('tx',t('tx'),String(n),'k-n');
 }
 function dashActions(){
- const L=dashLayoutPrefs();
- return L.actions.filter(a=>DASH_ACTION_POOL.indexOf(a)>=0&&!L.hiddenActions.includes(a)).map(a=>{
+ return ['income','expense','tx','rep','bud','wal'].map(a=>{
   const av=dashActionAvailable(a),primary=a==='income'||a==='expense',icon=a==='income'?'plus':a==='expense'?'minus':a;
   return '<button class="dash-action'+(primary?(a==='income'?' primary':' out'):'')+(av?'':' off')+'"'+(av?'':' disabled')+' onclick="dashQuick(\''+a+'\')">'+ic(icon,17)+'<span>'+DASH_ACTION_LABELS[a]()+'</span></button>';
  }).join('');
 }
-P.dash=()=>{const d=Dt(),i=sum(d.tx,'i'),o=sum(d.tx,'e'),k=sec(),c=dashChartPrefs(),rows=dashRows(),keys=c.metric==='both'?['income','expense']:[c.metric];const L=dashLayoutPrefs();const blocks={hero:()=>'<section class="bal dash-balance dash-balance-hero" style="--g:'+SG[k]+'"><div class="dash-balance-main"><div class="dash-balance-copy"><div class="dash-hero-head"><span class="tg">'+ic(SI[k],16)+'<span>'+t('bal')+'</span></span><span class="dash-live-dot">●</span></div><div class="bn" data-count="'+(i-o)+'">'+$m(i-o)+'</div><p class="dash-balance-caption">'+t('dashBalanceCaption')+'</p></div>'+dashBalanceDonut(i,o,c)+'</div></section>',kpis:()=>'<div class="dash-kpis">'+dashKpis(i,o,d)+'</div>',actions:()=>'<div class="dash-actions">'+dashActions()+'</div>',chart:()=>'<div class="dash-charts-grid"><section class="card dash-chart-card"><div class="dash-chart-head"><div><h3>'+t('dashTrend')+'</h3><small>'+t('dashTrendSub')+'</small></div><span class="dash-chart-tag">'+t(c.barType==='line'?'dashLine':c.barType==='area'?'dashArea':'dashBars')+'</span></div>'+dashBarChart(rows,c)+'<div class="dash-legend">'+keys.map(x=>'<span><i style="background:'+(x==='income'?c.incomeColor:c.expenseColor)+'"></i>'+dashMetricLabel(x,c)+'</span>').join('')+'</div></section></div>',recent:()=>'<div class="card dash-recent"><div class="dash-recent-head"><h4>'+t('tx')+'</h4><button class="dash-more" onclick="nav(\'tx\')">'+t('more')+'</button></div>'+txList(d.tx.slice(-6).reverse(),0)+'</div>'};const html=L.sections.filter(s=>blocks[s]&&!L.hidden.includes(s)).map(s=>blocks[s]()).join('');return html?'<div class="dash-stack">'+html+'</div>':'<div class="card dash-empty">'+t('dashEmptyHint')+'</div>';};
+P.dash=()=>{const d=Dt(),i=sum(d.tx,'i'),o=sum(d.tx,'e'),k=sec(),c=dashChartPrefs(),rows=dashRows(),keys=c.metric==='both'?['income','expense']:[c.metric];const blocks={hero:()=>'<section class="bal dash-balance dash-balance-hero" style="--g:'+SG[k]+'"><div class="dash-balance-main"><div class="dash-balance-copy"><div class="dash-hero-head"><span class="tg">'+ic(SI[k],16)+'<span>'+t('bal')+'</span></span><span class="dash-live-dot">●</span></div><div class="bn" data-count="'+(i-o)+'">'+$m(i-o)+'</div><p class="dash-balance-caption">'+t('dashBalanceCaption')+'</p></div>'+dashBalanceDonut(i,o,c)+'</div></section>',kpis:()=>'<div class="dash-kpis">'+dashKpis(i,o,d)+'</div>',actions:()=>'<div class="dash-actions">'+dashActions()+'</div>',chart:()=>'<div class="dash-charts-grid"><section class="card dash-chart-card"><div class="dash-chart-head"><div><h3>'+t('dashTrend')+'</h3><small>'+t('dashTrendSub')+'</small></div><span class="dash-chart-tag">'+t(c.barType==='line'?'dashLine':c.barType==='area'?'dashArea':'dashBars')+'</span></div>'+dashBarChart(rows,c)+'<div class="dash-legend">'+keys.map(x=>'<span><i style="background:'+(x==='income'?c.incomeColor:c.expenseColor)+'"></i>'+dashMetricLabel(x,c)+'</span>').join('')+'</div></section></div>',recent:()=>'<div class="card dash-recent"><div class="dash-recent-head"><h4>'+t('tx')+'</h4><button class="dash-more" onclick="nav(\'tx\')">'+t('more')+'</button></div>'+txList(d.tx.slice(-6).reverse(),0)+'</div>'};return '<div class="dash-stack">'+['hero','kpis','actions','chart','recent'].map(s=>blocks[s]()).join('')+'</div>';};
 P.acc=()=>{const u=U(),ms=mySecs();const secLbl=x=>x=='businesspro'?t('s4'):t('s'+SN[x]);const secsShow=ms.slice();if(entitled()&&!secsShow.includes('businesspro'))secsShow.push('businesspro');
 const editForm=accEdit?`<div class="accEdit"><label>${t('name')}<input id="accName" value="${escX(u.name||'')}" autocomplete="name"></label><label>${t('cur')}<select id="accCur">${curOpts(u.cur)}</select></label><div class="row"><button class="btn" onclick="accSave()">${t('saveChanges')}</button><button class="btn g" onclick="accToggleEdit()">${t('cancel')}</button></div></div>`:'';
 return `<h2 class="pt">${t('acc')}</h2>
@@ -102,13 +79,6 @@ ${bpOwned().length?`<h4 style="margin:1.4rem 0 .6rem">${t('s4')} — ${t('bpComp
 function setDashChart(k,v){const c=dashChartPrefs();c[k]=k==='period'?Number(v):v;save();nav(cur==='dash'?'dash':'set')}
 const baseSettingsRenderer=P.set;
 P.set=function(){
- if(settingsPage==='layout'){
-  const L=dashLayoutPrefs(),back=S.p.lang==='ar'?'رجوع':'Back';
-  const row=(kind,id,idx,label)=>{const hiddenList=kind==='sections'?L.hidden:L.hiddenActions,isHidden=hiddenList.includes(id),avail=kind==='actions'?dashActionAvailable(id):true;return '<div class="layout-row'+(isHidden?' hidden-row':'')+(avail?'':' off')+'"><span class="layout-label">'+label+(avail?'':' <small>'+t('dashUnavailable')+'</small>')+(isHidden?' <b class="layout-hidden-tag">'+t('dashHidden')+'</b>':'')+'</span><span class="layout-ctrls"><button class="ib" onclick="dashLayoutMove(\''+kind+'\','+idx+',-1)"'+(idx===0?' disabled':'')+' aria-label="Up">'+ic('up',16)+'</button><button class="ib" onclick="dashLayoutMove(\''+kind+'\','+idx+',1)"'+(idx===L[kind].length-1?' disabled':'')+' aria-label="Down">'+ic('down',16)+'</button><button class="ib" onclick="dashLayoutToggle(\''+kind+'\',\''+id+'\')" aria-label="Toggle">'+ic(isHidden?'eyeOff':'eye',16)+'</button></span></div>'};
-  const secRows=L.sections.map((id,idx)=>row('sections',id,idx,DASH_SEC_LABELS[id]?DASH_SEC_LABELS[id]():id)).join('');
-  const actRows=L.actions.map((id,idx)=>row('actions',id,idx,DASH_ACTION_LABELS[id]?DASH_ACTION_LABELS[id]():id)).join('');
-  return '<div class="settings-head settings-subhead"><button class="settings-back" onclick="settingsBack()">‹ <span>'+back+'</span></button><div class="settings-page-title"><h2 class="pt">'+t('dashLayout')+'</h2></div></div><p class="set-help">'+t('dashLayoutDesc')+'</p><div class="card settings-card layout-card"><h3 class="layout-title">'+t('dashBlocksT')+'</h3>'+secRows+'</div><div class="card settings-card layout-card"><h3 class="layout-title">'+t('dashActionsT')+'</h3>'+actRows+'</div><div class="row" style="margin-top:1rem"><button class="btn g" onclick="dashLayoutReset()">'+ic('swap',16)+' '+t('dashReset')+'</button></div>';
- }
  if(settingsPage==='charts'){
   const c=dashChartPrefs(),swatches=['#20b981','#38bdf8','#818cf8','#a78bfa','#f472b6','#fb923c','#facc15','#f45c78'];
   const select=(key,label,opts)=>'<label>'+label+'<select onchange="setDashChart(\''+key+'\',this.value)">'+opts.map(([v,l])=>'<option value="'+v+'" '+(c[key]===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>';
@@ -117,7 +87,7 @@ P.set=function(){
   return '<div class="settings-head settings-subhead"><button class="settings-back" onclick="settingsBack()">‹ <span>'+back+'</span></button><div class="settings-page-title"><h2 class="pt">'+t('charts')+'</h2></div></div><div class="card settings-card"><section class="set-section"><h3>'+t('dashTrend')+'</h3>'+select('barType',t('dashChartType'),[['bar',t('dashBars')],['line',t('dashLine')],['area',t('dashArea')]])+select('source',t('dashSource'),[['finance',t('dashFinance')],['staff',t('staff')],['attendance',t('att')],['inventory',t('inventory')],['invoices',t('inv')]])+select('period',t('dashPeriod'),[['3','3'],['6','6'],['12','12']])+select('metric',t('dashMetric'),[['both',t('dashBoth')],['income',dashMetricLabel('income',c)],['expense',dashMetricLabel('expense',c)]])+'<div class="dash-color-settings">'+palette('incomeColor',t('tin'))+palette('expenseColor',t('tout'))+'</div><p class="set-help">'+t('dashColorHelp')+'</p></section></div>';
  }
  let html=baseSettingsRenderer();
- if(settingsPage==='home')html=html.slice(0,-6)+'<button class="settings-link" onclick="settingsPage=\'layout\';nav(\'set\')"><span class="settings-link-icon">✦</span><span class="settings-link-copy"><b>'+t('dashLayout')+'</b><small>'+(S.p.lang==='ar'?'رتّب العناصر والأزرار كما تشاء':'Reorder and shape your home')+'</small></span><span class="settings-chevron">‹</span></button>'+'<button class="settings-link" onclick="settingsPage=\'charts\';nav(\'set\')"><span class="settings-link-icon">◷</span><span class="settings-link-copy"><b>'+t('charts')+'</b><small>'+(S.p.lang==='ar'?'تخصيص الرسوم والبيانات والألوان':'Customize charts, data and colors')+'</small></span><span class="settings-chevron">‹</span></button></div>';
+ if(settingsPage==='home')html=html.slice(0,-6)+'<button class="settings-link" onclick="settingsPage=\'charts\';nav(\'set\')"><span class="settings-link-icon">◷</span><span class="settings-link-copy"><b>'+t('charts')+'</b><small>'+(S.p.lang==='ar'?'تخصيص الرسوم والبيانات والألوان':'Customize charts, data and colors')+'</small></span><span class="settings-chevron">‹</span></button></div>';
  return html;
 };
 Object.assign(D.ar,{dashSales:'المبيعات',dashPurchases:'المشتريات',dashBalanceCaption:'إجمالي المبيعات والمشتريات',dashTrend:'الحركة المالية',dashTrendSub:'ملخص شهري للدخل والمصروفات',dashBreakdown:'توزيع التصنيفات',dashChart:'الرسم البياني',dashDonut:'الرسم الدائري',dashBars:'أعمدة',dashLine:'خطي',dashArea:'مساحة',dashSource:'مجموعة البيانات',dashFinance:'المالية',dashCustomColor:'لون مخصص',dashColorHelp:'اختر لوناً جاهزاً أو افتح منتقي اللون المخصص.',dashChartType:'شكل الرسم',dashPeriod:'الفترة بالأشهر',dashMetric:'البيانات المعروضة',dashBoth:'البيانات معاً',dashDonutMetric:'مصدر التوزيع',dashPalette:'ألوان الرسم',dashVivid:'ألوان واضحة',dashSoft:'ألوان هادئة',dashDonutHelp:'يُقسّم الرسم وفق تصنيفات الدخل أو المصروفات المسجلة.',dashLayout:'تخصيص الصفحة الرئيسية',dashLayoutDesc:'رتّب العناصر كما تشاء بالأزرار، أخفِ ما لا تحتاجه، وخصص الأزرار السريعة.',dashBlocksT:'عناصر الصفحة',dashActionsT:'الأزرار المتاحة',dashSecHero:'بطاقة الرصيد',dashSecKpis:'الإحصائيات',dashSecActions:'الأزرار السريعة',dashReset:'إعادة الترتيب الافتراضي',dashHidden:'مخفي',dashUnavailable:'غير متاح في هذا القسم',dashEmptyHint:'كل عناصر الصفحة مخفية — يمكنك إظهارها من الإعدادات.',qIncome:'دخل جديد',qExpense:'مصروف جديد',charts:'الرسوم البيانية'});

@@ -246,8 +246,8 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     await ev(() => { try { window.nav('dash'); } catch (e) {} });
     await sleep(700);
     const onDash = await ev(() => !!document.querySelector('#xamiy-edit-launch'));
-    if (onDash) ok('dashboard editor launch button present on home page');
-    else fail('dashboard editor launch button present on home page');
+    if (!onDash) ok('home editor button removed from home page');
+    else fail('home editor button removed from home page');
 
     /* ---------- enable Business Pro section ---------- */
     await ev(() => { try { window.nav('acc'); } catch (e) {} });
