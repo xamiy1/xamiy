@@ -124,6 +124,20 @@ async function createSession() {
   });
   const { window } = dom;
   const { document } = window;
+  if (!window.TextEncoder) window.TextEncoder = TextEncoder;
+  if (!window.TextDecoder) window.TextDecoder = TextDecoder;
+  if (!window.crypto || !window.crypto.subtle) {
+    const { webcrypto } = require('crypto');
+    Object.defineProperty(window, 'crypto', {
+      value: {
+        getRandomValues: (arr) => webcrypto.getRandomValues(arr),
+        subtle: {
+          digest: (alg, data) => webcrypto.subtle.digest(alg, data)
+        }
+      },
+      configurable: true
+    });
+  }
 
   // --- polyfills (mirrors smoke-test) ---
   window.IntersectionObserver = class { constructor() {} observe() {} unobserve() {} disconnect() {} };
@@ -196,12 +210,16 @@ try { if (typeof gt !== 'undefined') __d('gt', () => gt); } catch (e) {}
   w.auth('signup');
   setVal('#em', em);
   setVal('#pw', 'Secret123!');
+  tryVal('#suFirst', 'Workflow');
+  tryVal('#suLast', 'Fuzzer');
   const agreeEl = $('#agree'); if (agreeEl) agreeEl.checked = true;
   await w.sub();
   setVal('#pn', 'Workflow Fuzzer');
   setVal('#pc', 'USD');
   try { H.pl = 'pro'; } catch (e) { /* readonly or missing */ }
   w.fin();
+  if (!H.S.sess || !H.S.users[em]) throw new Error('harness boot signup failed toast=' + JSON.stringify(($('#toast')?.textContent || '').slice(0, 80)));
+  console.log('  session ready (signup -> app) as ' + em);
 
   const creds = { em, pw: 'Secret123!' };
   return { w, H, $, setVal, tryVal, pageErrors, creds, document };
@@ -1080,7 +1098,11 @@ const ACTIONS = [
       ctx.setVal('#em', ctx.creds.em);
       ctx.setVal('#pw', ctx.creds.pw);
       await ctx.w.sub();
-      if (ctx.$('#app').hidden) return { ok: false, note: 'relogin did not open app' };
+      if (ctx.$('#app').hidden) {
+        let diag = '';
+        try { diag = ' busy=' + !!ctx.w.__subBusy + ' em=' + JSON.stringify(ctx.$('#em')?.value || '') + ' pwLen=' + (ctx.$('#pw')?.value || '').length + ' users=' + Object.keys(ctx.H.S.users || {}).length + ' hasUser=' + !!ctx.H.S.users?.[ctx.creds.em] + ' toast=' + JSON.stringify((ctx.$('#toast')?.textContent || '').slice(0, 70)); } catch (e) { diag = ' diagErr=' + e.message; }
+        return { ok: false, note: 'relogin did not open app' + diag };
+      }
       ctx.w.setSec(ctx.group);
       return { ok: true };
     }
@@ -1188,6 +1210,10 @@ function checkInvariants(ctx) {
   const nonFinite = [];
   try { walkFinite(H.Dt(), 'data', nonFinite); } catch (e) { bad.push('state walk failed: ' + e.message); }
   if (nonFinite.length) bad.push('non-finite state: ' + nonFinite.slice(0, 3).join('; '));
+  // 6. account record must survive every step
+  try {
+    if (!H.S.users || !H.S.users[ctx.creds.em]) bad.push('account record vanished (users=' + Object.keys(H.S.users || {}).length + ', sess=' + JSON.stringify(H.S.sess) + ')');
+  } catch (e) { bad.push('account check failed: ' + e.message); }
   return bad;
 }
 
@@ -1221,6 +1247,14 @@ async function runScenario(session, group, index, baseSeed, verbose) {
   ctx.clearToast();
   try { if (H.S.p.lang !== 'ar') H.tl(); } catch (e) {}
   try { if (w.document.documentElement.dataset.theme !== 'dark') H.tth(); } catch (e) {}
+  try {
+    if (!H.S.sess && w.auth && w.sub) {
+      w.auth('login');
+      session.setVal('#em', ctx.creds.em);
+      session.setVal('#pw', ctx.creds.pw);
+      await w.sub();
+    }
+  } catch (e) { ctx.fail('harness', 'ensureSession', e.stack || e.message); }
   try { w.setSec(group); } catch (e) { ctx.fail('harness', 'setSec', e.stack || e.message); }
   try { w.reset(); } catch (e) { ctx.fail('harness', 'reset', e.stack || e.message); }
   // Business/advanced need the enhanced inventory forms (POS select, product

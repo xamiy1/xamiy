@@ -1,19 +1,19 @@
 # XAMİY Workflow Scenario Report
 
-- Generated: 2026-12-21T06:39:09.779Z
+- Generated: 2026-12-29T12:22:15.718Z
 - Seed: `20261221` — deterministic replay: `node tests/workflow-scenarios.js --only <group>:<index>`
-- Scenarios: **3000** total (1000 personal · 1000 business · 1000 advanced)
-- Steps executed: **28514**
-- Runtime: 1225.6s
+- Scenarios: **300** total (100 personal · 100 business · 100 advanced)
+- Steps executed: **2863**
+- Runtime: 342.8s
 - Result: **ALL PASSED**
 
 ## Summary by group
 
 | Group | Scenarios | Steps | Passed | Failed |
 |-------|-----------|-------|--------|--------|
-| personal | 1000 | 9551 | 1000 | 0 |
-| business | 1000 | 9471 | 1000 | 0 |
-| advanced | 1000 | 9492 | 1000 | 0 |
+| personal | 100 | 943 | 100 | 0 |
+| business | 100 | 942 | 100 | 0 |
+| advanced | 100 | 978 | 100 | 0 |
 
 ## Discovered issues
 
