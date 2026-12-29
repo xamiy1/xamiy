@@ -541,6 +541,8 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   click('presUse', d.querySelector('[data-a="presUse"]').dataset.id);
   await until(() => $('.pres-stage'), 'presentation editor stage');
   assert(comp().decks.length === 1 && comp().decks[0].slides.length >= 4, 'template deck created and saved');
+  const bpCss4 = read('assets/css/business-pro.css');
+  assert(bpCss4.includes('.pres-main{grid-template-columns:minmax(0,1fr)}') && bpCss4.includes('.pres-stagecol,.pres-insp{min-width:0}') && bpCss4.includes('.pres-toolbar>*{min-width:0}'), 'mobile editor grids cannot blow out horizontally');
   const presClips = d.querySelectorAll('[data-pres-clip]').length;
   click('slideAdd');
   assert(d.querySelector('[data-a="presAddType"][data-id="bullets"]'), 'slide type picker opens on add');
