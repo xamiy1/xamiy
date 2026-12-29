@@ -787,3 +787,22 @@ dialog::backdrop{backdrop-filter:none}
 .pres-draghint{font-size:.82rem;margin:.45rem 0 0}
 @media(hover:none){.pres-stage [data-el]:hover{outline:none}}
 @media(prefers-reduced-motion:reduce){.ps-linepath,.ps-areafill,.ps-linedot,.ps-hb{animation:none!important}}
+
+/* Mobile polish 3: calmer drawer, compact presentation toolbar */
+@media(max-width:900px){
+  .shell.open .scrim{background:rgba(3,6,14,.45)}
+  .side{width:min(80vw,288px);border-inline-end:1px solid var(--b)}
+  .side .nav{min-height:46px;padding:.68rem .8rem}
+}
+@media(max-width:760px){
+  .pres-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .6rem;align-items:end}
+  .pres-toolbar .pres-name{grid-column:1/-1}
+  .pres-toolbar label{min-width:0}
+  .pres-toolbar .pres-total{grid-column:1/-1;justify-self:start}
+  .pres-toolbar .grow{display:none}
+  .pres-toolbar .btn{min-height:40px}
+  .pres-fitrow{flex-wrap:wrap;gap:.4rem .5rem;font-size:.8rem}
+  .pres-fitrow input{width:88px;flex:none}
+  .pres-clip{min-height:52px}
+  .pres-stage{margin-inline:0}
+}

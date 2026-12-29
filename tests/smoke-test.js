@@ -564,6 +564,15 @@ const assert = (cond, msg) => {
     assert(T.U().setup === 1 && T.U().secs.includes('businesspro') && !T.U().secs.includes('business'), 'legacy sections stored (advanced only)');
   });
 
+  await step('refresh restore: current tab persisted and reopened', async () => {
+    window.nav('tx');
+    const sv = JSON.parse(window.sessionStorage.getItem('xamiy-ui-view') || 'null');
+    assert(sv && sv.cur === 'tx' && typeof sv.sec === 'string', 'current tab persisted on navigation: ' + JSON.stringify(sv));
+    window.openApp();
+    const on = document.querySelector('#side .on');
+    assert(on && (on.getAttribute('onclick') || '').includes("nav('tx')"), 'openApp (boot path) restores the saved tab');
+    window.nav('dash');
+  });
   await step('logout returns to landing', () => {
     w.logout();
     assert(!$('#land').hidden, 'landing visible');

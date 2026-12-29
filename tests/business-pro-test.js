@@ -619,7 +619,10 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   await sleep(600);
   const resetSlide = comp().decks[0].slides[dIdx];
   assert(!(resetSlide.pos && resetSlide.pos.t), 'double-click resets element position');
-  ok('presentations: 240 templates, type picker (line/photo), chart styles, fonts, drag positions, add/edit/autosave escaped, player no progress bar');
+  assert(JSON.parse(w.sessionStorage.getItem('xamiy-bp-view') || 'null')?.name === 'presentations', 'BP view persisted so refresh restores the same screen');
+  const presSv = JSON.parse(w.sessionStorage.getItem('xamiy-bp-pres') || 'null');
+  assert(presSv && presSv.deckId === comp().decks[0].id && presSv.mode === 'editor' && typeof presSv.idx === 'number', 'open deck and slide persisted for refresh restore');
+  ok('presentations: 240 templates, type picker (line/photo), chart styles, fonts, drag positions, add/edit/autosave escaped, player no progress bar, refresh restores same screen');
 
   // Phase 3: an employee with a key signs in on a fresh device (empty local DB) via the cloud RPC mock
   const savedRaw = w.localStorage.getItem('xamiy-business-pro-v1');
@@ -712,6 +715,12 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   mergeCore.mergeInto({}, JSON.parse('{"constructor":{"prototype":{"polluted2":"z"}}}'));
   assert.strictEqual(w.eval('Object.prototype.polluted2'), undefined, 'prototype polluted via constructor.prototype');
   ok('mergeInto prototype-pollution guard');
+
+  click('go', 'presentations');
+  await until(() => $('.pres-stage'), 'presentations editor before reboot');
+  w.eval(read('assets/js/business-pro.js'));
+  assert($('.pres-stage') && d.querySelectorAll('[data-pres-clip]').length >= 4, 'refresh (reboot) restores presentations editor with the same deck');
+  ok('refresh restores current BP screen and open presentation deck');
 
   assert.deepStrictEqual(errors, []);
   console.log('\nBUSINESS PRO TEST ALL PASSED');
