@@ -478,7 +478,26 @@ function bpVerifyModal(email) {
 /* ---------- public screens ---------- */
 let view = { name: 'home' };
 let drawer = false, customizing = false;
-const go = (name, extra) => { view = Object.assign({ name }, extra); drawer = false; customizing = false; render(); window.scrollTo?.(0, 0); };
+/* Refresh restore: remember the current screen (per tab) and reopen it after a reload. */
+const BP_VIEW_KEY = 'xamiy-bp-view';
+const BP_VIEW_SAVE = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings'];
+function bpSaveView() {
+  try {
+    if (!BP_VIEW_SAVE.includes(view.name)) return;
+    sessionStorage.setItem(BP_VIEW_KEY, JSON.stringify({ name: view.name, dept: view.dept || '', tool: view.name === 'tool' ? (view.tool || '') : '' }));
+  } catch (e) {}
+}
+function bpLoadView() {
+  try {
+    const sv = JSON.parse(sessionStorage.getItem(BP_VIEW_KEY) || 'null');
+    if (sv && BP_VIEW_SAVE.includes(sv.name)) {
+      view = { name: sv.name };
+      if (sv.dept) view.dept = String(sv.dept);
+      if (sv.tool) view.tool = String(sv.tool);
+    }
+  } catch (e) {}
+}
+const go = (name, extra) => { view = Object.assign({ name }, extra); drawer = false; customizing = false; document.body.style.overflow = ''; bpSaveView(); render(); window.scrollTo?.(0, 0); };
 
 const brand = '<a href="/" class="logo">XAMİY <em>Business Pro</em></a>';
 const publicHeader = (right) => `<header class="top">${brand}<div class="actions">${right}${btn(I('globe', 17) + (LANG === 'ar' ? 'EN' : 'ع'), 'lang', '', 'ghost')}</div></header>`;
@@ -1017,6 +1036,7 @@ function render() {
   if (inside.includes(view.name) && !session) view = { name: 'home' };
   if (session && !inside.includes(view.name)) view = { name: 'dash' };
   if (session && ['builder', 'templates', 'flows', 'staff', 'profile', 'stats', 'office', 'presentations'].includes(view.name) && !isOwner()) view = { name: 'dash' };
+  bpSaveView();
   applyUI();
   if (view.name !== 'office') office.leavePage();
   // In full screen the video frame must stay in the page, so only its overlay is rebuilt.
@@ -1183,8 +1203,8 @@ const memberActions = {
   coquick: () => { if (!isOwner()) return; closeModal(); setSession(null); go('quick'); },
   coreg: () => { if (!isOwner()) return; closeModal(); setSession(null); go('register'); },
   sideToggle: () => toggleSide(),
-  drawer: () => { drawer = !drawer; app.querySelector('.shell')?.classList.toggle('open', drawer); },
-  logout: () => { if (!isOwner()) office.leave(session.employee); bpSetMemberKey(''); setSession(null); closeModal(); contact.clear(); stats.reset(); go('home'); },
+  drawer: () => { drawer = !drawer; app.querySelector('.shell')?.classList.toggle('open', drawer); document.body.style.overflow = drawer && innerWidth <= 900 ? 'hidden' : ''; },
+  logout: () => { if (!isOwner()) office.leave(session.employee); bpSetMemberKey(''); setSession(null); try { sessionStorage.removeItem(BP_VIEW_KEY); } catch (e) {} closeModal(); contact.clear(); stats.reset(); go('home'); },
   dept: (id) => go('dept', { dept: id }),
   tool: (id) => go('tool', { tool: id, dept: deptOf(id)?.id }),
   addRow: () => { const t = tool(view.tool); if (canCreate(t)) rowModal(t, null, C.flowOf(t)[0]); },
@@ -1349,6 +1369,7 @@ if (!window.crypto?.subtle) app.innerHTML = '<p class="notice">Web Crypto غير
 else {
   const wanted = { '#register': 'register', '#login': 'login', '#quick': 'quick' }[location.hash];
   if (wanted) { view = { name: wanted }; history.replaceState(null, '', location.pathname); }
+  else bpLoadView();
   render();
   bpPullMemberCompanies();
   queueBpSync();

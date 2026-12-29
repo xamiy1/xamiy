@@ -205,6 +205,17 @@ const tplName = (tpl) => L(ARCHETYPES[tpl.ai].name) + ' — ' + L(THEMES[tpl.th]
 
 /* ---------- state & data ---------- */
 const Sstate = { mode: 'gallery', deckId: null, idx: 0, q: '', cat: 'all', playing: false, pIdx: 0, pTimer: null, pRaf: 0, saveT: null, dragFrom: -1 };
+const PRES_KEY = 'xamiy-bp-pres';
+function savePresState() { try { sessionStorage.setItem(PRES_KEY, JSON.stringify({ mode: Sstate.mode, deckId: Sstate.deckId, idx: Sstate.idx })); } catch (e) {} }
+function loadPresState() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(PRES_KEY) || 'null');
+    if (!v) return;
+    const dk = v.deckId ? decks().find((d) => d.id === v.deckId) : null;
+    if (dk) { Sstate.deckId = dk.id; Sstate.mode = 'editor'; Sstate.idx = Math.max(0, Math.min(dk.slides.length - 1, +v.idx || 0)); }
+    else if (v.mode === 'gallery') Sstate.mode = 'gallery';
+  } catch (e) {}
+}
 const decks = () => (co().decks ||= []);
 const deck = () => decks().find((d) => d.id === Sstate.deckId) || null;
 const curSlide = () => { const d = deck(); return d ? d.slides[Math.min(Sstate.idx, d.slides.length - 1)] : null; };
@@ -855,7 +866,9 @@ function mount(app) {
 
 /* ---------- view ---------- */
 function view() {
+  if (!Sstate._loaded) { Sstate._loaded = true; loadPresState(); }
   if (!isOwner()) return pageHead(T('العروض التقديمية', 'Presentations')) + `<div class="panel">${T('هذه الشاشة للمالك فقط.', 'This screen is for the owner only.')}</div>`;
+  savePresState();
   if (Sstate.mode === 'editor' && deck()) return pageHead(T('محرر العروض', 'Presentation editor'), T('حرّر النصوص والألوان والمدد، ثم اعرض بملء الشاشة.', 'Edit text, colors and timings, then present fullscreen.')) + editorHTML();
   return pageHead(T('العروض التقديمية', 'Presentations'), T('مئات القوالب الجاهزة: اختر قالبًا وابدأ التخصيص.', 'Hundreds of ready templates: pick one and start customizing.'),
     btn(I('plus', 17) + T('عرض جديد فارغ', 'New blank deck'), 'presNew', '', 'primary')) + galleryHTML();
