@@ -7,7 +7,7 @@
     "test": "node tests/smoke-test.js && node tests/toast-test.js && node tests/business-pro-test.js",
     "test:smoke": "node tests/smoke-test.js",
     "test:toast": "node tests/toast-test.js && node tests/business-pro-test.js",
-    "test:workflows": "node tests/workflow-scenarios.js"
+    "test:workflows": "node tests/workflow-scenarios.js --personal 15 --business 15 --advanced 15"
   },
   "devDependencies": {
     "jsdom": "^25.0.1"

@@ -7,7 +7,7 @@
  * silent validation failures and DOM inconsistencies.
  *
  * Run:
- *   npm install --prefix .devtools jsdom
+ *   npm install   (jsdom is a devDependency; a .devtools copy is also accepted)
  *   node tests/workflow-scenarios.js                      # 1000 x 3 groups
  *   node tests/workflow-scenarios.js --personal 50        # smaller pilot
  *   node tests/workflow-scenarios.js --only business:42   # replay one scenario
@@ -21,7 +21,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const { JSDOM, VirtualConsole } = require(path.join(__dirname, '..', '.devtools', 'node_modules', 'jsdom'));
+let JSDOM, VirtualConsole;
+try { ({ JSDOM, VirtualConsole } = require('jsdom')); }
+catch { ({ JSDOM, VirtualConsole } = require(path.join(__dirname, '..', '.devtools', 'node_modules', 'jsdom'))); }
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');

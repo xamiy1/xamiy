@@ -33,6 +33,9 @@ jobs:
       - name: Run automated tests
         run: npm test
 
+      - name: Run workflow scenarios (fuzz gate)
+        run: node tests/workflow-scenarios.js --personal 10 --business 10 --advanced 10
+
   build:
     needs: test
     runs-on: ubuntu-latest
