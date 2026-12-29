@@ -292,6 +292,11 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     ok('BP registration completes');
     await clickA('go', 'dash');
     await sleep(1800);
+    await clickA('go', 'office');
+    await sleep(3800);
+    await shot('bp-office-phone');
+    await clickA('go', 'dash');
+    await sleep(1200);
     await clickA('go', 'presentations');
     await sleep(1600);
     await ev(() => { const el = document.querySelector('[data-a="presUse"]'); if (el) el.click(); });

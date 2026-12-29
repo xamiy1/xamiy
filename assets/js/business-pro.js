@@ -984,8 +984,8 @@ function permsModal(e) {
     save(); closeModal(); render(); toast(T('حُفظت الصلاحيات', 'Permissions saved'));
   });
 }
-/* Rooms hold at most 6 active employees each (up to 6 rooms); the office screen mirrors these counts. */
-const ROOM_MAX = 6;
+/* Rooms hold at most 30 active employees each; rooms are unlimited — a new one is created automatically when all are full. */
+const ROOM_MAX = 30;
 function companyOffices(company) {
   if (!company.offices?.length) company.offices = [{ id: uid(), name: '' }];
   return company.offices;
@@ -1001,8 +1001,8 @@ function keyPeersFor(excludeId) {
 }
 async function addEmployee(company, name, title, code, officeId = '', email = '') {
   const chosen = companyOffices(company).find((o) => o.id === officeId);
-  const room = (chosen && roomLoad(company, chosen.id) < ROOM_MAX) ? chosen : freeRoom(company);
-  if (!room) throw new Error(T('كل الغرف ممتلئة (٦ موظفين في كل غرفة). أنشئ غرفة جديدة أولاً.', 'All rooms are full (6 employees per room). Create a new room first.'));
+  let room = (chosen && roomLoad(company, chosen.id) < ROOM_MAX) ? chosen : freeRoom(company);
+  if (!room) { room = { id: uid(), name: '' }; companyOffices(company).push(room); }
   const e = { id: uid(), name, title, ...(email ? { email: String(email).trim().toLowerCase() } : {}), perms: {}, active: true, seat: { o: room.id } };
   let key = null;
   if (code) key = await C.setEmployeeKey(company, e, code, keyPeersFor(e.id)); else e.noKey = true; // no code: no key, no permissions — just an employee
@@ -1266,7 +1266,7 @@ const ownerActions = {
       + `<p class="muted wide">${T('رمز الأمان هنا هو رمز المدير نفسه: به يُختم مفتاح الموظف. اختر «بدون رمز أمان» لمن لا يحتاج حساباً — يُضاف للسجل والمكتب فقط، ويمكن إصدار مفتاح له لاحقاً.', 'The security code here is the manager’s own code: it seals the employee’s key. Choose “No security code” for anyone who needs no account — they join the roster and the office only, and a key can be issued later.')}</p>`,
       async (form) => {
         const d = data(form);
-        if (d.room && roomLoad(co(), d.room) >= ROOM_MAX) return fail(form, T('هذه الغرفة ممتلئة (٦ موظفين). اختر غرفة أخرى أو أنشئ غرفة جديدة من شاشة المكتب.', 'This room is full (6 employees). Choose another room or create a new one from the office screen.'));
+        if (d.room && roomLoad(co(), d.room) >= ROOM_MAX) return fail(form, T('هذه الغرفة ممتلئة (٣٠ موظفاً). اختر غرفة أخرى أو أنشئ غرفة جديدة من شاشة المكتب.', 'This room is full (30 employees). Choose another room or create a new one from the office screen.'));
         if (d.email && !bpValidEmail(d.email)) return fail(form, T('بريد الموظف غير صحيح', 'Invalid employee email'));
         if (!d.nocode && !(await checkCode(co(), d.code || ''))) return fail(form, T('رمز الأمان غير صحيح', 'Wrong security code'));
         const { e, key } = await addEmployee(co(), d.name, d.title, d.nocode ? null : d.code.toUpperCase(), d.room, d.email || '');
@@ -1284,11 +1284,11 @@ const ownerActions = {
   toggleEmp: (id) => {
     const e = emp(id);
     if (!e) return;
-    if (!e.active) { // re-enabling must respect the 6-per-room cap
+    if (!e.active) { // re-enabling must respect the 30-per-room cap (a new room is created when all are full)
       const here = roomOf(co(), e);
       if (roomLoad(co(), here) >= ROOM_MAX) {
-        const free = freeRoom(co());
-        if (!free) return toast(T('كل الغرف ممتلئة (٦ موظفين في كل غرفة). أنشئ غرفة جديدة أولاً.', 'All rooms are full (6 employees per room). Create a new room first.'), true);
+        let free = freeRoom(co());
+        if (!free) { free = { id: uid(), name: '' }; companyOffices(co()).push(free); }
         e.seat = { o: free.id };
       }
     }
