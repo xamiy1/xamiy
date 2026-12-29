@@ -9,5 +9,7 @@ window.XAM_SUPA = window.XAM_SUPA || {
   anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwanJxd3lxbWdwaGpyZ2J0YXJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNTU4MjMsImV4cCI6MjExMzczMTgyM30.BSEsqhQ2WQUypc-JWfN5SFZLmAcpvx1jVnlzHoAHxvQ',
   /* Public Google OAuth client id (not a secret) — enables the in-page GIS
      sign-in so Google shows the XAMİY branding instead of the supabase.co host. */
-  googleClientId: '1080184523898-kgi77slk0fgnv7rcjv44ff1j3kedrdj0.apps.googleusercontent.com'
+  googleClientId: '1080184523898-kgi77slk0fgnv7rcjv44ff1j3kedrdj0.apps.googleusercontent.com',
+  /* VAPID public key for Web Push (public — safe to commit). */
+  vapidPublicKey: 'BDE4TXIi0bJdeZjtkk-AsqYzx4BXjY8sXv0G1tyex1aEx90rt9kHx_BLhL8kJXu7EL7ABxUAzDBCT58GFSy1f1k'
 };

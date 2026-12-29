@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAMİY فاتورة</title>
+<meta name="description" content="عرض فاتورة XAMİY مشتركة — XAMİY shared invoice">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;background:#0d1226;color:#e8ecf7;padding:1.2rem}
+  .wrap{max-width:640px;margin:0 auto}
+  .top{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem}
+  .logo{font-weight:900;letter-spacing:.06em;font-size:1.25rem}
+  .lang{margin-inline-start:auto;background:#1b233d;color:#cdd6f4;border:1px solid #2b3557;border-radius:999px;padding:.35rem .8rem;cursor:pointer;font:inherit;font-size:.85rem}
+  .card{background:#141b31;border:1px solid #26304f;border-radius:18px;padding:1.4rem;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+  h1{margin:.2rem 0 .1rem;font-size:1.4rem}
+  .muted{color:#8b96b8;font-size:.9rem}
+  table{width:100%;border-collapse:collapse;margin:1rem 0}
+  td,th{padding:.55rem .3rem;border-bottom:1px solid #26304f;text-align:start}
+  th{color:#8b96b8;font-weight:600;font-size:.85rem}
+  td.num,th.num{text-align:end}
+  .row{display:flex;justify-content:space-between;padding:.35rem 0}
+  .total{font-size:1.5rem;font-weight:800;border-top:2px solid #2b3557;margin-top:.6rem;padding-top:.7rem}
+  .badge{display:inline-block;background:#123c2a;color:#4ade80;border-radius:999px;padding:.15rem .7rem;font-size:.8rem;font-weight:700}
+  .err{background:#3a1626;border:1px solid #6d243f;border-radius:14px;padding:1rem}
+  a{color:#8fb0ff}
+  .foot{text-align:center;color:#62709c;font-size:.8rem;margin-top:1.2rem}
+  @media print{body{background:#fff;color:#172033}.card{background:#fff;border-color:#ddd;box-shadow:none}.muted,th{color:#667}.lang{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo">XAMİY</div>
+    <button class="lang" id="langBtn" type="button">EN</button>
+  </div>
+  <div id="app"><p class="muted">…</p></div>
+  <p class="foot"><a href="../" id="footLink">افتح تطبيق XAMİY لإدارة أموالك وأعمالك</a></p>
+</div>
+<script>
+(function () {
+  var S = {
+    ar: { invoice: 'فاتورة', seller: 'البائع', customer: 'الزبون', date: 'التاريخ', item: 'البند', qty: 'الكمية', price: 'السعر', subtotal: 'المجموع الفرعي', tax: 'الضريبة', total: 'الإجمالي', paid: 'مدفوعة', unpaid: 'غير مسددة', bad: 'رابط الفاتورة غير صالح أو منتهٍ.', foot: 'افتح تطبيق XAMİY لإدارة أموالك وأعمالك' },
+    en: { invoice: 'Invoice', seller: 'Seller', customer: 'Customer', date: 'Date', item: 'Item', qty: 'Qty', price: 'Price', subtotal: 'Subtotal', tax: 'Tax', total: 'Total', paid: 'Paid', unpaid: 'Unpaid', bad: 'This invoice link is invalid or expired.', foot: 'Open the XAMİY app to manage your money and business' }
+  };
+  var lang = (navigator.language || 'ar').toLowerCase().indexOf('en') === 0 ? 'en' : 'ar';
+  var data = null;
+  try {
+    var h = location.hash || '';
+    var p = h.indexOf('#d=');
+    if (p >= 0) {
+      var code = h.slice(p + 3).split('&')[0].replace(/-/g, '+').replace(/_/g, '/');
+      while (code.length % 4) code += '=';
+      data = JSON.parse(decodeURIComponent(escape(atob(code))));
+    }
+  } catch (e) { data = null; }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(v) {
+    try { return new Intl.NumberFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { style: 'currency', currency: data.cur || 'USD' }).format(+v || 0); }
+    catch (e) { return (+v || 0).toFixed(2) + ' ' + (data.cur || ''); }
+  }
+  function render() {
+    var t = S[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.getElementById('langBtn').textContent = lang === 'ar' ? 'EN' : 'عربي';
+    document.getElementById('footLink').textContent = t.foot;
+    var app = document.getElementById('app');
+    if (!data || typeof data !== 'object') { app.innerHTML = '<div class="err">' + esc(t.bad) + '</div>'; return; }
+    var items = Array.isArray(data.items) ? data.items : [];
+    var taxVal = Math.round(((+data.a || 0) * (+data.r || 0) / 100) * 100) / 100;
+    var total = data.t != null ? +data.t : (+data.a || 0) + taxVal;
+    var html = '<div class="card">'
+      + '<h1>' + esc(t.invoice) + ' #' + esc(data.n || '—') + '</h1>'
+      + '<p class="muted">' + esc(t.seller) + ': ' + esc(data.s || 'XAMİY') + '</p>'
+      + '<div class="row"><span class="muted">' + esc(t.customer) + '</span><b>' + esc(data.c || '—') + '</b></div>'
+      + '<div class="row"><span class="muted">' + esc(t.date) + '</span><span>' + esc(data.d || '—') + '</span></div>'
+      + '<div class="row"><span class="muted">' + esc(t.seller) + '</span><span>' + esc(data.s || 'XAMİY') + '</span></div>';
+    if (items.length) {
+      html += '<table><thead><tr><th>' + esc(t.item) + '</th><th class="num">' + esc(t.qty) + '</th><th class="num">' + esc(t.price) + '</th></tr></thead><tbody>';
+      items.forEach(function (it) {
+        html += '<tr><td>' + esc(it.n) + '</td><td class="num">' + esc(it.q) + '</td><td class="num">' + esc(money((+it.q || 0) * (+it.p || 0))) + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    html += '<div class="row"><span class="muted">' + esc(t.subtotal) + '</span><span>' + esc(money(data.a)) + '</span></div>'
+      + ((+data.r) ? '<div class="row"><span class="muted">' + esc(t.tax) + ' (' + esc(data.r) + '%)</span><span>' + esc(money(taxVal)) + '</span></div>' : '')
+      + '<div class="row total"><span>' + esc(t.total) + '</span><span>' + esc(money(total)) + '</span></div>'
+      + '<p>' + (data.p ? '<span class="badge">' + esc(t.paid) + '</span>' : '<span class="muted">' + esc(t.unpaid) + '</span>') + '</p>'
+      + '</div>';
+    app.innerHTML = html;
+    document.title = 'XAMİY ' + t.invoice + ' #' + (data.n || '');
+  }
+  document.getElementById('langBtn').addEventListener('click', function () { lang = lang === 'ar' ? 'en' : 'ar'; render(); });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -585,6 +585,36 @@
     if (cl) { try { await cl.auth.signOut(); } catch (e) {} }
   }
 
+  function urlB64ToUint8(b64) { const pad = '='.repeat((4 - b64.length % 4) % 4); const s = (b64 + pad).replace(/-/g, '+').replace(/_/g, '/'); const raw = window.atob(s); const out = new Uint8Array(raw.length); for (let i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i); return out; }
+  async function ensureUid() { if (uid) return uid; const cl = getClient(); if (!cl) return null; try { const ses = await cl.auth.getSession(); const usr = ses && ses.data && ses.data.session && ses.data.session.user; if (usr) { uid = usr.id; email = usr.email; } } catch (e) {} return uid; }
+  function pushToast(k, err) { try { toast(t(k), err); } catch (e) {} }
+  function pushSetStatus(k) { try { const el = document.getElementById('pushStatus'); if (el) el.textContent = t(k); } catch (e) {} }
+  window.enablePushNotifications = async function () {
+    try {
+      const cfg = window.XAM_SUPA || {};
+      if (!cfg.vapidPublicKey) return pushToast('pushFail', true);
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return pushToast('pushUnsupported', true);
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return pushToast('denied', true);
+      const id = await ensureUid(); if (!id) return pushToast('pushFail', true);
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(cfg.vapidPublicKey) });
+      const cl = getClient(); if (!cl) return pushToast('pushFail', true);
+      const r = await cl.from('push_subscriptions').upsert({ user_id: id, endpoint: sub.endpoint, subscription: sub.toJSON(), updated_at: new Date().toISOString() }, { onConflict: 'endpoint' });
+      if (r.error) return pushToast('pushFail', true);
+      pushSetStatus('pushStatusOn'); pushToast('pushOn');
+    } catch (e) { pushToast('pushFail', true); }
+  };
+  window.testPushNotification = async function () {
+    try {
+      const cl = getClient(); if (!cl) return pushToast('pushFail', true);
+      const id = await ensureUid(); if (!id) return pushToast('pushFail', true);
+      const r = await cl.functions.invoke('send-push', { body: { title: 'XAMİY', body: t('pushTestBody'), url: './' } });
+      if (r.error) return pushToast('pushFail', true);
+      pushToast('pushTestBody');
+    } catch (e) { pushToast('pushFail', true); }
+  };
+  try { if ('serviceWorker' in navigator && 'PushManager' in window) { let __pt = 0; const __piv = setInterval(() => { const __el = document.getElementById('pushStatus'); if (__el) { clearInterval(__piv); navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((s) => { if (s) pushSetStatus('pushStatusOn'); else pushSetStatus('pushStatusOff'); }).catch(() => {}); } else if (++__pt > 60) clearInterval(__piv); }, 1000); } } catch (e) {}
   async function pushNow() {
     var cl = getClient(); if (!cl) return false;
     try {
