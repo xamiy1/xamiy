@@ -222,6 +222,33 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     await sleep(900);
     await assertNoOverflow(page, 'app transactions phone (#app)', '#app');
 
+    /* ---------- 3b) refresh keeps page WITHOUT leaking the dashboard editor button ---------- */
+    await ev(() => { try { window.nav('recurring'); } catch (e) {} });
+    await sleep(700);
+    const preReload = await ev(() => ({
+      cur: (typeof cur !== 'undefined' ? cur : null),
+      pill: !!document.querySelector('#xamiy-edit-launch'),
+    }));
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await waitFor(page, () => {
+      const v = document.getElementById('xVeil');
+      const a = document.getElementById('app');
+      return (!v || v.hidden) && a && !a.hidden && typeof cur !== 'undefined';
+    }, 'app restored after reload', 25000);
+    await sleep(600);
+    const postReload = await ev(() => ({
+      cur: (typeof cur !== 'undefined' ? cur : null),
+      pill: !!document.querySelector('#xamiy-edit-launch'),
+    }));
+    if (postReload.cur === 'recurring' && !postReload.pill) ok('reload restores page without dashboard-editor leak');
+    else fail('reload restores page without dashboard-editor leak', JSON.stringify({ preReload, postReload }));
+    await shot('app-reload-recurring');
+    await ev(() => { try { window.nav('dash'); } catch (e) {} });
+    await sleep(700);
+    const onDash = await ev(() => !!document.querySelector('#xamiy-edit-launch'));
+    if (onDash) ok('dashboard editor launch button present on home page');
+    else fail('dashboard editor launch button present on home page');
+
     /* ---------- enable Business Pro section ---------- */
     await ev(() => { try { window.nav('acc'); } catch (e) {} });
     await sleep(1200);

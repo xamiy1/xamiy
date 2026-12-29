@@ -655,9 +655,15 @@
       var usr = ses && ses.data && ses.data.session && ses.data.session.user;
       if (usr && typeof S !== 'undefined' && S.sess === usr.email) {
         uid = usr.id; email = usr.email;
-        if (!window.__xDirty) await pullAll(uid, usr.email, '');
-        else await pushAll(uid, usr.email);
-        try { if (typeof refresh === 'function') refresh(); } catch (e) {}
+        window.__xBootPullPending = 1;
+        try {
+          if (!window.__xDirty) await pullAll(uid, usr.email, '');
+          else await pushAll(uid, usr.email);
+          try { if (typeof refresh === 'function') refresh(); } catch (e) {}
+        } finally {
+          window.__xBootPullPending = 0;
+          try { if (window.__xBootVeilDone) window.__xBootVeilDone(); } catch (e) {}
+        }
       }
     } catch (e) {}
   }
