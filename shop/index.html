@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAMİY — متجر</title>
+<meta name="description" content="كتالوج منتجات للطلب عبر واتساب — XAMİY shop catalog">
+<meta name="robots" content="noindex,nofollow">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;background:#0d1226;color:#e8ecf7;padding:1.2rem}
+  .wrap{max-width:760px;margin:0 auto}
+  .top{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem}
+  .logo{font-weight:900;letter-spacing:.06em;font-size:1.25rem}
+  .card{background:#141b31;border:1px solid #26304f;border-radius:18px;padding:1.4rem;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+  h1{margin:.2rem 0 .1rem;font-size:1.5rem}
+  .muted{color:#8b96b8;font-size:.9rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.9rem;margin-top:1rem}
+  .prod{background:#1b233d;border:1px solid #2b3557;border-radius:14px;padding:1rem}
+  .prod b{display:block;margin-bottom:.3rem}
+  .price{color:#4ade80;font-weight:800}
+  .qtyrow{display:flex;align-items:center;gap:.5rem;margin-top:.7rem}
+  .qtyrow button{width:32px;height:32px;border-radius:9px;background:#26304f;color:#e8ecf7;border:1px solid #33406b;font-size:1.05rem;cursor:pointer}
+  .qtyrow input{width:52px;text-align:center;background:#0d1226;color:#e8ecf7;border:1px solid #33406b;border-radius:9px;padding:.4rem;font:inherit}
+  .bar{position:sticky;bottom:0;margin-top:1.2rem;background:#141b31;border:1px solid #26304f;border-radius:16px;padding:1rem;display:flex;align-items:center;gap:1rem}
+  .bar .total{font-weight:800;font-size:1.15rem}
+  .bar button{margin-inline-start:auto;background:#25d366;color:#052e16;border:none;border-radius:12px;padding:.8rem 1.4rem;font:inherit;font-weight:800;cursor:pointer}
+  .bar button:disabled{opacity:.45;cursor:default}
+  .err{background:#3a1626;border:1px solid #6d243f;border-radius:14px;padding:1rem}
+  .foot{margin-top:1rem;text-align:center;color:#8b96b8;font-size:.85rem}
+  a{color:#7dd3fc}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="logo">XAMİY</span><span class="muted" id="sub"></span></div>
+  <div class="card" id="main"><p>…</p></div>
+  <p class="foot"><a href="https://xamiy.com/">XAMİY</a></p>
+</div>
+<script>
+(function(){
+  var L={
+    ar:{shop:'متجر',orderWa:'إرسال الطلب عبر واتساب',empty:'لا منتجات متاحة حالياً',err:'رابط غير صحيح أو منتهٍ أو تم إلغاؤه.',loading:'جارٍ التحميل…',total:'المجموع',qty:'الكمية',hello:'مرحباً، أود طلب:'},
+    en:{shop:'Shop',orderWa:'Send order via WhatsApp',empty:'No products available right now',err:'This link is invalid, expired or revoked.',loading:'Loading…',total:'Total',qty:'Qty',hello:'Hello, I would like to order:'},
+    tr:{shop:'Mağaza',orderWa:'Siparişi WhatsApp ile gönder',empty:'Şu anda ürün yok',err:'Bu bağlantı geçersiz, süresi dolmuş veya iptal edilmiş.',loading:'Yükleniyor…',total:'Toplam',qty:'Adet',hello:'Merhaba, sipariş vermek istiyorum:'}
+  };
+  var lang=(navigator.language||'ar').slice(0,2); if(!L[lang])lang='ar';
+  var t=L[lang];
+  document.documentElement.lang=lang; document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.title='XAMİY — '+t.shop;
+  document.getElementById('sub').textContent=t.shop;
+  var main=document.getElementById('main'); main.innerHTML='<p>'+t.loading+'</p>';
+  var m=/[#?&]t=([^&#]+)/.exec(location.hash+location.search);
+  var token=m?decodeURIComponent(m[1]):'';
+  var SUPA='https://xpjrqwyqmgphjrgbtaro.supabase.co';
+  var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwanJxd3lxbWdwaGpyZ2J0YXJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNTU4MjMsImV4cCI6MjExMzczMTgyM30.BSEsqhQ2WQUypc-JWfN5SFZLmAcpvx1jVnlzHoAHxvQ';
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function fail(){main.innerHTML='<div class="err">'+t.err+'</div>'}
+  if(!token){fail();return}
+  fetch(SUPA+'/rest/v1/shared_snapshots?token=eq.'+encodeURIComponent(token)+'&select=title,data,expires_at',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}})
+    .then(function(r){return r.json()})
+    .then(function(rows){
+      var row=rows&&rows[0]; if(!row||!row.data||!row.data.shop)return fail();
+      if(row.expires_at&&Date.now()>new Date(row.expires_at).getTime())return fail();
+      var shop=row.data.shop, prods=shop.products||[], wa=String(shop.wa||'').replace(/[^\d]/g,'');
+      var cur=(row.data.currency||'USD');
+      function money(v){try{return new Intl.NumberFormat(lang==='ar'?'ar-u-nu-latn':'en',{style:'currency',currency:cur}).format(+v||0)}catch(e){return (+v||0)+' '+cur}}
+      if(!prods.length){main.innerHTML='<h1>'+esc(row.data.title||'XAMİY')+'</h1><p class="muted">'+t.empty+'</p>';return}
+      var cart={};
+      var grid=prods.map(function(p,i){return '<div class="prod"><b>'+esc(p.n)+'</b><span class="price">'+money(p.p)+'</span><div class="qtyrow"><button data-dec="'+i+'" aria-label="-">−</button><input data-qty="'+i+'" type="number" min="0" value="0" aria-label="'+t.qty+'"><button data-inc="'+i+'" aria-label="+">+</button></div></div>'}).join('');
+      main.innerHTML='<h1>'+esc(row.data.title||'XAMİY')+'</h1><div class="grid">'+grid+'</div>'
+        +'<div class="bar"><span>'+t.total+':</span><span class="total" id="shopTotal">'+money(0)+'</span><button id="shopOrder" disabled>'+t.orderWa+'</button></div>';
+      function recalc(){
+        var sum=0; prods.forEach(function(p,i){var q=parseInt((main.querySelector('[data-qty="'+i+'"]')||{}).value||'0',10)||0; cart[i]=q; sum+=q*(+p.p||0);});
+        document.getElementById('shopTotal').textContent=money(sum);
+        document.getElementById('shopOrder').disabled=!(sum>0&&wa);
+      }
+      main.querySelectorAll('[data-inc]').forEach(function(b){b.onclick=function(){var i=b.dataset.inc;var inp=main.querySelector('[data-qty="'+i+'"]');inp.value=(parseInt(inp.value||'0',10)||0)+1;recalc()}});
+      main.querySelectorAll('[data-dec]').forEach(function(b){b.onclick=function(){var i=b.dataset.dec;var inp=main.querySelector('[data-qty="'+i+'"]');inp.value=Math.max(0,(parseInt(inp.value||'0',10)||0)-1);recalc()}});
+      main.querySelectorAll('[data-qty]').forEach(function(inp){inp.oninput=recalc});
+      document.getElementById('shopOrder').onclick=function(){
+        var lines=[t.hello];
+        prods.forEach(function(p,i){if(cart[i]>0)lines.push('• '+p.n+' × '+cart[i]+' = '+money(cart[i]*(+p.p||0)))});
+        lines.push(t.total+': '+document.getElementById('shopTotal').textContent);
+        window.open('https://wa.me/'+wa+'?text='+encodeURIComponent(lines.join('\n')),'_blank');
+      };
+      recalc();
+    })
+    .catch(fail);
+})();
+</script>
+</body>
+</html>

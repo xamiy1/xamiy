@@ -1,7 +1,9 @@
 // XAMİY email reports & backups — sends a summary email (or a backup JSON
 // attachment) via Resend. Requires secret RESEND_API_KEY (optional MAIL_FROM).
-// Callers: authenticated user (own report) or the service role (scheduled send).
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+// Callers: authenticated user (own report), the service role, or pg_cron
+// (header x-cron-secret + {cron:true} sends the latest stored snapshot to
+// every active email_reports subscriber).
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 function jsonRes(obj: unknown, status = 200) { return new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } }); }
 function esc(s: unknown): string { return String(s ?? "").replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" }[c])); }
 function summaryHtml(s: any): string {
@@ -22,12 +24,39 @@ Deno.serve(async (req) => {
   const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
   const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const RESEND_KEY = Deno.env.get("RESEND_API_KEY") || "";
+  const CRON_SECRET = Deno.env.get("CRON_SECRET") || "";
   const FROM = Deno.env.get("MAIL_FROM") || "XAMİY Reports <reports@xamiy.com>";
+  const H = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY };
+  const sendMail = async (recipient: string, subject: string, html: string) => {
+    const res = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + RESEND_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: FROM, to: [recipient], subject, html }) });
+    const data: any = await res.json().catch(() => ({}));
+    return res.ok ? { ok: true, id: data.id || null } : { ok: false, error: data?.message || "send failed" };
+  };
   let payload: any = {};
   try { payload = await req.json(); } catch { payload = {}; }
   const authHeader = req.headers.get("Authorization") || "";
   const token = authHeader.replace(/^Bearer\s+/i, "");
-  const isService = token === SERVICE_KEY;
+  const cronOk = CRON_SECRET && req.headers.get("x-cron-secret") === CRON_SECRET;
+  const isService = (SERVICE_KEY && token === SERVICE_KEY) || !!cronOk;
+  // ---- scheduled mode: send latest stored snapshot to every active subscriber
+  if (payload.cron && (isService || cronOk)) {
+    if (!RESEND_KEY) return jsonRes({ configured: false });
+    const rRes = await fetch(SUPABASE_URL + "/rest/v1/email_reports?active=eq.true&select=user_id,recipient", { headers: H });
+    if (!rRes.ok) return jsonRes({ error: "db read failed" }, 500);
+    const subs = await rRes.json();
+    let sent = 0;
+    for (const s of subs || []) {
+      if (!s.recipient) continue;
+      const snapRes = await fetch(SUPABASE_URL + "/rest/v1/report_snapshots?user_id=eq." + encodeURIComponent(s.user_id) + "&order=week.desc&limit=1&select=summary", { headers: H });
+      if (!snapRes.ok) continue;
+      const snaps = await snapRes.json();
+      const summary = snaps?.[0]?.summary;
+      if (!summary) continue;
+      const r = await sendMail(s.recipient, "XAMİY Report", summaryHtml(summary));
+      if (r.ok) sent++;
+    }
+    return jsonRes({ sent, total: (subs || []).length });
+  }
   let userId: string | null = null, userEmail = "";
   if (!isService) {
     const userRes = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: SERVICE_KEY, Authorization: authHeader } });
@@ -36,7 +65,7 @@ Deno.serve(async (req) => {
   } else if (payload.user_id) userId = payload.user_id;
   let recipient = String(payload.recipient || "");
   if (!recipient && userId) {
-    const rRes = await fetch(SUPABASE_URL + "/rest/v1/email_reports?user_id=eq." + encodeURIComponent(userId) + "&select=recipient", { headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY } });
+    const rRes = await fetch(SUPABASE_URL + "/rest/v1/email_reports?user_id=eq." + encodeURIComponent(userId) + "&select=recipient", { headers: H });
     if (rRes.ok) { const rows = await rRes.json(); if (rows?.[0]?.recipient) recipient = rows[0].recipient; }
   }
   if (!recipient) recipient = userEmail;
@@ -44,16 +73,19 @@ Deno.serve(async (req) => {
   if (!RESEND_KEY) return jsonRes({ configured: false });
   const isBackup = payload.type === "backup";
   const subject = String(payload.subject || (isBackup ? "XAMİY Backup" : "XAMİY Report"));
-  const body: any = {
-    from: FROM, to: [recipient], subject,
-    html: isBackup ? "<p>Your XAMİY backup is attached.</p>" : summaryHtml(payload.summary || {}),
-  };
-  if (isBackup && payload.contentB64) body.attachments = [{ filename: String(payload.filename || "xamiy-backup.json"), content: String(payload.contentB64) }];
-  const res = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + RESEND_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data: any = await res.json().catch(() => ({}));
-  if (!res.ok) return jsonRes({ error: data?.message || "send failed" }, 502);
-  if (userId) {
-    await fetch(SUPABASE_URL + "/rest/v1/email_reports?user_id=eq." + encodeURIComponent(userId), { method: "PATCH", headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ updated_at: new Date().toISOString() }) });
+  // ---- backup with attachment goes through Resend directly (needs attachments field)
+  if (isBackup) {
+    const body: any = { from: FROM, to: [recipient], subject, html: "<p>Your XAMİY backup is attached.</p>" };
+    if (payload.contentB64) body.attachments = [{ filename: String(payload.filename || "xamiy-backup.json"), content: String(payload.contentB64) }];
+    const res = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + RESEND_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data: any = await res.json().catch(() => ({}));
+    if (!res.ok) return jsonRes({ error: data?.message || "send failed" }, 502);
+    return jsonRes({ sent: true, id: data.id || null });
   }
-  return jsonRes({ sent: true, id: data.id || null });
+  const r = await sendMail(recipient, subject, summaryHtml(payload.summary || {}));
+  if (!r.ok) return jsonRes({ error: r.error }, 502);
+  if (userId) {
+    await fetch(SUPABASE_URL + "/rest/v1/email_reports?user_id=eq." + encodeURIComponent(userId), { method: "PATCH", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ updated_at: new Date().toISOString() }) });
+  }
+  return jsonRes({ sent: true, id: r.id || null });
 });

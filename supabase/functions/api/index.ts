@@ -1,0 +1,39 @@
+// XAMİY personal API — token-authenticated read access to your own summary.
+// Auth: header x-api-token, or ?token=, or JSON body {token}.
+// Returns { ok, email, currency, balance, incomeMonth, expensesMonth, plan, proUntil }.
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-api-token", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+function jsonRes(obj: unknown, status = 200) { return new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } }); }
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
+  const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (!SUPABASE_URL || !SERVICE_KEY) return jsonRes({ error: "missing config" }, 500);
+  const u = new URL(req.url);
+  let token = req.headers.get("x-api-token") || u.searchParams.get("token") || "";
+  if (!token && req.method === "POST") { try { const b = await req.json(); token = String(b?.token || ""); } catch { /* ignore */ } }
+  if (!token) return jsonRes({ error: "missing token" }, 401);
+  const H = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY };
+  const pRes = await fetch(SUPABASE_URL + "/rest/v1/profiles?api_token=eq." + encodeURIComponent(token) + "&select=id,email,cur,plan,pro_until", { headers: H });
+  if (!pRes.ok) return jsonRes({ error: "lookup failed" }, 500);
+  const profs = await pRes.json();
+  const prof = profs?.[0];
+  if (!prof) return jsonRes({ error: "invalid token" }, 401);
+  const dRes = await fetch(SUPABASE_URL + "/rest/v1/user_data?user_id=eq." + encodeURIComponent(prof.id) + "&bucket=eq.&select=data", { headers: H });
+  let balance = 0, incomeMonth = 0, expensesMonth = 0;
+  if (dRes.ok) {
+    const rows = await dRes.json();
+    const tx = rows?.[0]?.data?.tx || [];
+    const mk = new Date().toISOString().slice(0, 7);
+    for (const x of tx) {
+      if (x.t === "i") balance += +x.a || 0; else balance -= +x.a || 0;
+      if (x.m === mk) { if (x.t === "i") incomeMonth += +x.a || 0; else expensesMonth += +x.a || 0; }
+    }
+  }
+  return jsonRes({
+    ok: true, email: prof.email || "", currency: prof.cur || "USD",
+    balance: Math.round(balance * 100) / 100,
+    incomeMonth: Math.round(incomeMonth * 100) / 100,
+    expensesMonth: Math.round(expensesMonth * 100) / 100,
+    plan: prof.plan || "free", proUntil: prof.pro_until || null,
+  });
+});
