@@ -3,7 +3,7 @@
    custom themes/layouts, and a full-screen auto-playing presenter. */
 window.BPPresentations = function (ui) {
 'use strict';
-const { T, L, esc, I, btn, confirmBox, save, render, go, pageHead, uid, co, isOwner, toast } = ui;
+const { T, L, esc, I, btn, confirmBox, modal, closeModal, save, render, go, pageHead, uid, co, isOwner, toast } = ui;
 
 /* ---------- themes (20) ---------- */
 const THEMES = [
@@ -53,6 +53,7 @@ const LAYOUTS = () => [
   ['photo', T('صورة بملء الشاشة', 'Fullscreen photo')],
   ['bars', T('رسم أعمدة', 'Bar chart')],
   ['donut', T('رسم دائري', 'Donut chart')],
+  ['line', T('خط بياني', 'Line chart')],
 ];
 const TRANSITIONS = () => [
   ['fade', T('تلاشي', 'Fade')],
@@ -62,6 +63,34 @@ const TRANSITIONS = () => [
   ['wipe', T('مسح ستاري', 'Wipe')],
   ['rise', T('صعود', 'Rise')],
 ];
+const FONTS = [
+  ['', T('خط العرض الافتراضي', 'Deck default font')],
+  ['Cairo', 'القاهرة (Cairo)'], ['Tajawal', 'تجول (Tajawal)'], ['Almarai', 'المراعي (Almarai)'],
+  ['El Messiri', 'المسيري (El Messiri)'], ['Amiri', 'أميري (Amiri)'], ['Reem Kufi', 'ريم كوفي (Reem Kufi)'], ['Lalezar', 'لاله زار (Lalezar)'],
+  ['Inter', 'Inter'], ['Poppins', 'Poppins'], ['Montserrat', 'Montserrat'], ['Playfair Display', 'Playfair Display'],
+  ['Bebas Neue', 'Bebas Neue'], ['Lobster', 'Lobster'], ['Orbitron', 'Orbitron'],
+];
+const FONT_KEYS = FONTS.map((f) => f[0]);
+const CS_KEYS = ['col', 'row', 'ring', 'pie', 'half', 'line', 'area', 'step', 'cards', 'rows', 'hero'];
+const CS_OPTS = (lay) => ({
+  bars: [['col', T('أعمدة عمودية', 'Vertical bars')], ['row', T('أعمدة أفقية', 'Horizontal bars')]],
+  donut: [['ring', T('حلقة مجوفة', 'Hollow ring')], ['pie', T('دائرة ممتلئة', 'Filled pie')], ['half', T('نصف دائري', 'Semicircle')]],
+  line: [['line', T('خط ونقاط', 'Line & dots')], ['area', T('منطقة مظللة', 'Filled area')], ['step', T('خط متدرج', 'Stepped line')]],
+  stats: [['cards', T('بطاقات', 'Cards')], ['rows', T('صفوف', 'Rows')], ['hero', T('رقم رئيسي', 'Hero number')]],
+}[lay] || []);
+const cleanPos = (p) => {
+  const o = {};
+  if (p && typeof p === 'object' && !Array.isArray(p)) {
+    for (const k of ['t', 's', 'b', 'c']) {
+      const v = p[k];
+      if (v && typeof v === 'object') {
+        const x = Number(v.x), y = Number(v.y);
+        if (Number.isFinite(x) && Number.isFinite(y)) o[k] = { x: Math.round(Math.min(48, Math.max(-48, x))), y: Math.round(Math.min(48, Math.max(-48, y))) };
+      }
+    }
+  }
+  return o;
+};
 
 /* ---------- archetypes: 12 ready deck outlines (x20 themes = 240 templates) ---------- */
 const B = (ar, en) => ({ ar, en });
@@ -165,6 +194,7 @@ const AR_IMG = { 0: POOL[8], 1: POOL[5], 3: POOL[10], 5: POOL[9], 7: POOL[13], 1
 ARCHETYPES.forEach((a, ai) => { const im = AR_IMG[ai]; if (!im) return; a.slides.forEach((sp, si) => { if (sp.lay === 'split') sp.img = im; if (si === 0 && (ai === 3 || ai === 7)) sp.img = im; }); });
 const CL = (v, ar, en) => ({ v: String(v), l: B(ar, en) });
 ARCHETYPES[2].slides.splice(4, 0, { lay: 'bars', dur: 8, t: B('المبيعات الشهرية', 'Monthly sales'), st: [CL(42, 'يناير', 'Jan'), CL(58, 'فبراير', 'Feb'), CL(51, 'مارس', 'Mar'), CL(74, 'أبريل', 'Apr'), CL(96, 'مايو', 'May')] });
+ARCHETYPES[2].slides.splice(5, 0, { lay: 'line', dur: 8, t: B('منحنى النمو الشهري', 'Monthly growth curve'), st: [CL(42, 'يناير', 'Jan'), CL(58, 'فبراير', 'Feb'), CL(51, 'مارس', 'Mar'), CL(74, 'أبريل', 'Apr'), CL(96, 'مايو', 'May')] });
 ARCHETYPES[8].slides.splice(5, 0, { lay: 'donut', dur: 8, t: B('إيراداتنا حسب القناة', 'Revenue by channel'), st: [CL(45, 'المتجر الإلكتروني', 'Online store'), CL(30, 'الفروع', 'Branches'), CL(25, 'الشركات', 'B2B')] });
 ARCHETYPES[4].slides.splice(4, 0, { lay: 'bars', dur: 8, t: B('المبيعات حسب القناة', 'Sales by channel'), st: [CL(72, 'إلكتروني', 'Online'), CL(54, 'فروع', 'Branches'), CL(38, 'جملة', 'Wholesale'), CL(25, 'شركات', 'B2B')] });
 ARCHETYPES[0].slides.splice(4, 0, { lay: 'donut', dur: 8, t: B('شرائح السوق', 'Market segments'), st: [CL(40, 'شركات صغيرة', 'Small business'), CL(35, 'أفراد', 'Individuals'), CL(25, 'شركات كبيرة', 'Enterprises')] });
@@ -182,7 +212,7 @@ const clampNum = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFin
 const fmtDur = (sec) => { sec = Math.round(sec); const m = Math.floor(sec / 60), s = sec % 60; return m ? m + ':' + String(s).padStart(2, '0') : s + 's'; };
 const totalDur = (d) => (d ? d.slides.reduce((a, s) => a + (Number(s.dur) || 6), 0) : 0);
 function blankSlide(dk) {
-  return { id: uid(), lay: 'bullets', t: '', s: '', b: '', bl: [], st: [{ v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }], dur: dk?.defDur || 6, th: -1, bg2: '', ac: '', al: 'start', fs: 1, n: '', img: '', tr: '' };
+  return { id: uid(), lay: 'bullets', t: '', s: '', b: '', bl: [], st: [{ v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }, { v: '', l: '' }], dur: dk?.defDur || 6, th: -1, bg2: '', ac: '', al: 'start', fs: 1, n: '', img: '', tr: '', cs: '', fn: '', pos: {} };
 }
 function cleanSlide(s) {
   const str = (v, n) => String(v || '').slice(0, n);
@@ -192,10 +222,11 @@ function cleanSlide(s) {
     st: (Array.isArray(s.st) ? s.st : []).slice(0, 5).map((x) => ({ v: str(x?.v, 40), l: str(x?.l, 80) })),
     dur: clampNum(s.dur, 1, 600, 6), th: clampNum(s.th, -1, THEMES.length - 1, -1), bg2: str(s.bg2, 400), img: String(s.img || '').slice(0, 600000), tr: ['', 'fade', 'slide', 'zoom', 'wipe', 'rise'].includes(s.tr) ? s.tr : '',
     ac: /^#[0-9a-f]{6}$/i.test(s.ac || '') ? s.ac : '', al: s.al === 'center' ? 'center' : 'start', fs: clampNum(s.fs, 0.6, 1.8, 1), n: str(s.n, 800),
+    cs: CS_KEYS.includes(s.cs) ? s.cs : '', fn: FONT_KEYS.includes(s.fn) ? s.fn : '', pos: cleanPos(s.pos),
   };
 }
 function cleanDeck(d) {
-  return { id: d.id || uid(), name: String(d.name || '').slice(0, 120), tr: ['fade', 'slide', 'zoom', 'none'].includes(d.tr) ? d.tr : 'fade', defDur: clampNum(d.defDur, 1, 120, 6), th: clampNum(d.th, 0, THEMES.length - 1, 0), slides: (Array.isArray(d.slides) && d.slides.length ? d.slides : [blankSlide(d)]).slice(0, 60).map(cleanSlide) };
+  return { id: d.id || uid(), name: String(d.name || '').slice(0, 120), tr: ['fade', 'slide', 'zoom', 'none', 'wipe', 'rise'].includes(d.tr) ? d.tr : 'fade', fn: FONT_KEYS.includes(d.fn) ? d.fn : '', defDur: clampNum(d.defDur, 1, 120, 6), th: clampNum(d.th, 0, THEMES.length - 1, 0), slides: (Array.isArray(d.slides) && d.slides.length ? d.slides : [blankSlide(d)]).slice(0, 60).map(cleanSlide) };
 }
 function queueSave() { clearTimeout(Sstate.saveT); Sstate.saveT = setTimeout(() => { const d = deck(); if (d) { const i = decks().indexOf(d); if (i >= 0) decks()[i] = cleanDeck(d); } save(); }, 350); }
 
@@ -216,49 +247,106 @@ function slideHTML(sl, dk) {
   const photoLay = !!photo && ['title', 'section', 'closing', 'photo'].includes(sl.lay);
   const fg = photoLay ? '#ffffff' : th.fg;
   const mu = photoLay ? 'rgba(255,255,255,.85)' : th.mu;
-  const vars = `--ps-fg:${fg};--ps-mu:${mu};--ps-ac:${ac};--ps-fs:${clampNum(sl.fs, 0.6, 1.8, 1)}`;
+  const fnK = FONT_KEYS.includes(sl.fn) ? sl.fn : (FONT_KEYS.includes(dk.fn) ? dk.fn : '');
+  const vars = `--ps-fg:${fg};--ps-mu:${mu};--ps-ac:${ac};--ps-fs:${clampNum(sl.fs, 0.6, 1.8, 1)};--ps-fn:${fnK ? "'" + fnK + "',sans-serif" : 'inherit'}`;
+  const posS = (k) => { const p = sl.pos && sl.pos[k]; return p && (p.x || p.y) ? ` style="position:relative;left:${p.x}%;top:${p.y}%"` : ''; };
   const bullets = (list) => (list || []).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
   const stList = (sl.st || []).slice(0, 5);
   let inner = '';
   if (sl.lay === 'title') {
-    inner = `<div class="ps-center"><h3 class="ps-big">${esc(sl.t) || '…'}</h3>${sl.s ? `<p class="ps-sub">${esc(sl.s)}</p>` : ''}<span class="ps-rule"></span></div>`;
+    inner = `<div class="ps-center" data-el="t"${posS('t')}><h3 class="ps-big">${esc(sl.t) || '…'}</h3>${sl.s ? `<p class="ps-sub" data-el="s"${posS('s')}>${esc(sl.s)}</p>` : ''}<span class="ps-rule"></span></div>`;
   } else if (sl.lay === 'section') {
-    inner = `<div class="ps-center"><span class="ps-kicker">XAMİY</span><h3 class="ps-huge">${esc(sl.t) || '…'}</h3><span class="ps-rule"></span></div>`;
+    inner = `<div class="ps-center" data-el="t"${posS('t')}><span class="ps-kicker">XAMİY</span><h3 class="ps-huge">${esc(sl.t) || '…'}</h3><span class="ps-rule"></span></div>`;
   } else if (sl.lay === 'agenda') {
-    inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3><ol class="ps-agenda">${bullets(sl.bl)}</ol>`;
+    inner = `<h3 class="ps-h" data-el="t"${posS('t')}>${esc(sl.t) || '…'}</h3><ol class="ps-agenda" data-el="b"${posS('b')}>${bullets(sl.bl)}</ol>`;
   } else if (sl.lay === 'stats') {
-    inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3><div class="ps-stats">${stList.slice(0, 3).map((x) => `<div class="ps-stat"><b>${esc(x.v) || '—'}</b><span>${esc(x.l)}</span></div>`).join('')}</div>`;
+    const statItem = (x) => `<div class="ps-stat"><b>${esc(x.v) || '—'}</b><span>${esc(x.l)}</span></div>`;
+    let box;
+    if (sl.cs === 'rows') box = `<div class="ps-statrows" data-el="c"${posS('c')}>${stList.map((x) => `<div class="ps-strow"><b>${esc(x.v) || '—'}</b><span>${esc(x.l)}</span></div>`).join('')}</div>`;
+    else if (sl.cs === 'hero') box = `<div class="ps-hero" data-el="c"${posS('c')}><div class="ps-heronum">${esc(stList[0]?.v) || '—'}</div><div class="ps-herosub">${esc(stList[0]?.l || '')}</div><div class="ps-stats">${stList.slice(1).map(statItem).join('')}</div></div>`;
+    else box = `<div class="ps-stats" data-el="c"${posS('c')}>${stList.map(statItem).join('')}</div>`;
+    inner = `<h3 class="ps-h" data-el="t"${posS('t')}>${esc(sl.t) || '…'}</h3>${box}`;
   } else if (sl.lay === 'bars') {
     const vals = stList.map((x) => numVal(x.v));
     const mx = Math.max(...vals, 1);
-    inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3><div class="ps-bars">${stList.map((x, i) => `<div class="ps-col"><b>${esc(x.v) || '—'}</b><div class="ps-barwrap"><i class="ps-bar" style="height:${Math.max(4, Math.round(vals[i] / mx * 100))}%;animation-delay:${(i * 0.09).toFixed(2)}s"></i></div><span>${esc(x.l)}</span></div>`).join('')}</div>`;
+    const head = `<h3 class="ps-h" data-el="t"${posS('t')}>${esc(sl.t) || '…'}</h3>`;
+    if (sl.cs === 'row') {
+      inner = head + `<div class="ps-hbars" data-el="c"${posS('c')}>${stList.map((x, i) => `<div class="ps-hbrow"><span class="ps-hblab">${esc(x.l)}</span><div class="ps-hbtr"><i class="ps-hb" style="width:${Math.max(3, Math.round(vals[i] / mx * 100))}%;animation-delay:${(i * 0.09).toFixed(2)}s"></i></div><b class="ps-hbval">${esc(x.v) || '—'}</b></div>`).join('')}</div>`;
+    } else {
+      inner = head + `<div class="ps-bars" data-el="c"${posS('c')}>${stList.map((x, i) => `<div class="ps-col"><b>${esc(x.v) || '—'}</b><div class="ps-barwrap"><i class="ps-bar" style="height:${Math.max(4, Math.round(vals[i] / mx * 100))}%;animation-delay:${(i * 0.09).toFixed(2)}s"></i></div><span>${esc(x.l)}</span></div>`).join('')}</div>`;
+    }
   } else if (sl.lay === 'donut') {
     const vals = stList.map((x) => numVal(x.v));
     const tot = vals.reduce((a, b) => a + b, 0);
-    const C = 2 * Math.PI * 34;
-    let off = 0;
     const cols = DONUT_PAL.map((c, i) => (i === 0 ? ac : c));
-    const segs = stList.map((x, i) => {
-      const len = tot > 0 ? vals[i] / tot * C : 0;
-      const seg = `<circle cx="50" cy="50" r="34" fill="none" stroke="${cols[i % cols.length]}" stroke-width="13" stroke-dasharray="${len.toFixed(1)} ${(C - len).toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 50 50)"/>`;
-      off += len;
-      return seg;
-    }).join('');
+    let chart = '';
+    if (sl.cs === 'pie') {
+      let ang = -Math.PI / 2;
+      const wedges = stList.map((x, i) => {
+        const f = tot > 0 ? vals[i] / tot : 0;
+        if (f <= 0) return '';
+        if (f >= 0.999) return `<circle cx="50" cy="50" r="36" fill="${cols[i % cols.length]}"/>`;
+        const a1 = ang + f * 2 * Math.PI;
+        const P = (a) => (50 + 36 * Math.cos(a)).toFixed(2) + ',' + (50 + 36 * Math.sin(a)).toFixed(2);
+        const d = `M50,50 L${P(ang)} A36,36 0 ${f > 0.5 ? 1 : 0} 1 ${P(a1)} Z`;
+        ang = a1;
+        return `<path d="${d}" fill="${cols[i % cols.length]}"/>`;
+      }).join('');
+      chart = `<svg viewBox="0 0 100 100" class="ps-donut" aria-hidden="true">${wedges}</svg>`;
+    } else if (sl.cs === 'half') {
+      let offH = 0;
+      const segsH = stList.map((x, i) => {
+        const len = tot > 0 ? vals[i] / tot * 100 : 0;
+        const seg = `<path d="M14,84 A36,36 0 0 1 86,84" pathLength="100" fill="none" stroke="${cols[i % cols.length]}" stroke-width="13" stroke-dasharray="${len.toFixed(1)} ${(100 - len).toFixed(1)}" stroke-dashoffset="${(-offH).toFixed(1)}"/>`;
+        offH += len;
+        return seg;
+      }).join('');
+      chart = `<svg viewBox="0 0 100 100" class="ps-donut" aria-hidden="true"><path d="M14,84 A36,36 0 0 1 86,84" pathLength="100" fill="none" stroke="color-mix(in srgb,var(--ps-fg) 12%,transparent)" stroke-width="13"/>${segsH}</svg>`;
+    } else {
+      const C = 2 * Math.PI * 34;
+      let off = 0;
+      const segs = stList.map((x, i) => {
+        const len = tot > 0 ? vals[i] / tot * C : 0;
+        const seg = `<circle cx="50" cy="50" r="34" fill="none" stroke="${cols[i % cols.length]}" stroke-width="13" stroke-dasharray="${len.toFixed(1)} ${(C - len).toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 50 50)"/>`;
+        off += len;
+        return seg;
+      }).join('');
+      chart = `<svg viewBox="0 0 100 100" class="ps-donut" aria-hidden="true"><circle cx="50" cy="50" r="34" fill="none" stroke="color-mix(in srgb,var(--ps-fg) 12%,transparent)" stroke-width="13"/>${segs}</svg>`;
+    }
     const legend = stList.map((x, i) => `<li><i style="background:${cols[i % cols.length]}"></i><span>${esc(x.l)}</span><b>${tot > 0 ? Math.round(vals[i] / tot * 100) : 0}%</b></li>`).join('');
-    inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3><div class="ps-donutrow"><div class="ps-donutbox"><svg viewBox="0 0 100 100" class="ps-donut" aria-hidden="true"><circle cx="50" cy="50" r="34" fill="none" stroke="color-mix(in srgb,var(--ps-fg) 12%,transparent)" stroke-width="13"/>${segs}</svg><div class="ps-donutc"><b>${tot > 0 ? esc(String(Math.round(tot))) : '—'}</b><span>${T('المجموع', 'Total')}</span></div></div><ul class="ps-legend">${legend}</ul></div>`;
+    inner = `<h3 class="ps-h" data-el="t"${posS('t')}>${esc(sl.t) || '…'}</h3><div class="ps-donutrow" data-el="c"${posS('c')}><div class="ps-donutbox${sl.cs === 'half' ? ' ps-halfbox' : ''}">${chart}<div class="ps-donutc"><b>${tot > 0 ? esc(String(Math.round(tot))) : '—'}</b><span>${T('المجموع', 'Total')}</span></div></div><ul class="ps-legend">${legend}</ul></div>`;
+  } else if (sl.lay === 'line') {
+    const vals = stList.map((x) => numVal(x.v));
+    const mx = Math.max(...vals, 1);
+    const W = 100, H = 56, PAD = 7, BASE = H - 9;
+    const pts = stList.map((x, i) => {
+      const px = stList.length < 2 ? 50 : PAD + i * (W - 2 * PAD) / (stList.length - 1);
+      const py = BASE - (vals[i] / mx) * (H - 24);
+      return [px, py];
+    });
+    const ptStr = pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    let lineD;
+    if (sl.cs === 'step') {
+      lineD = 'M' + pts.map((p, i) => (i === 0 ? p[0].toFixed(1) + ',' + p[1].toFixed(1) : 'H' + p[0].toFixed(1) + 'V' + p[1].toFixed(1))).join(' ');
+    } else {
+      lineD = 'M' + ptStr.replace(/ /g, ' L');
+    }
+    const areaD = lineD + ` L${pts.length ? pts[pts.length - 1][0].toFixed(1) : W - PAD},${BASE} L${pts.length ? pts[0][0].toFixed(1) : PAD},${BASE} Z`;
+    const dots = sl.cs === 'step' || sl.cs === 'area' ? '' : pts.map((p, i) => `<circle class="ps-linedot" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="0.62" style="animation-delay:${(0.25 + i * 0.12).toFixed(2)}s"/><text class="ps-lineval" x="${p[0].toFixed(1)}" y="${(p[1] - 1.7).toFixed(1)}">${esc(stList[i].v) || '—'}</text>`).join('');
+    inner = `<h3 class="ps-h" data-el="t"${posS('t')}>${esc(sl.t) || '…'}</h3><div class="ps-linewrap" data-el="c"${posS('c')}><svg viewBox="0 0 100 56" class="ps-line" aria-hidden="true"><line class="ps-lineaxis" x1="${PAD}" y1="${BASE}" x2="${W - PAD}" y2="${BASE}"/>${sl.cs === 'step' ? '' : `<path class="ps-areafill" d="${areaD}"/>`}<path class="ps-linepath" pathLength="100" d="${lineD}"/>${dots}</svg><div class="ps-linelabels">${stList.map((x) => `<span>${esc(x.l)}</span>`).join('')}</div></div>`;
   } else if (sl.lay === 'quote') {
-    inner = `<div class="ps-center"><div class="ps-qmark">“</div><p class="ps-quote">${esc(sl.t) || '…'}</p>${sl.s ? `<p class="ps-sub">${esc(sl.s)}</p>` : ''}</div>`;
+    inner = `<div class="ps-center" data-el="t"${posS('t')}><div class="ps-qmark">“</div><p class="ps-quote">${esc(sl.t) || '…'}</p>${sl.s ? `<p class="ps-sub">${esc(sl.s)}</p>` : ''}</div>`;
   } else if (sl.lay === 'split') {
     const art = photo
       ? `<div class="ps-art"><img class="ps-splitimg" src="${esc(photo)}" alt=""></div>`
       : `<div class="ps-art"><span class="ps-art-ring"></span><span class="ps-art-dot"></span></div>`;
-    inner = `<div class="ps-split"><div class="ps-split-txt"><h3 class="ps-h">${esc(sl.t) || '…'}</h3>${sl.b ? `<p class="ps-p">${esc(sl.b)}</p>` : ''}${sl.bl?.length ? `<ul class="ps-ul">${bullets(sl.bl)}</ul>` : ''}</div>${art}</div>`;
+    inner = `<div class="ps-split"><div class="ps-split-txt" data-el="t"${posS('t')}><h3 class="ps-h">${esc(sl.t) || '…'}</h3>${sl.b ? `<p class="ps-p">${esc(sl.b)}</p>` : ''}${sl.bl?.length ? `<ul class="ps-ul">${bullets(sl.bl)}</ul>` : ''}</div>${art}</div>`;
   } else if (sl.lay === 'photo') {
-    inner = `<div class="ps-caption"><h3 class="ps-h">${esc(sl.t) || '…'}</h3>${sl.s ? `<p class="ps-sub">${esc(sl.s)}</p>` : ''}</div>`;
+    inner = `<div class="ps-caption"><h3 class="ps-h" data-el="t"${posS('t')}>${esc(sl.t) || '…'}</h3>${sl.s ? `<p class="ps-sub" data-el="s"${posS('s')}>${esc(sl.s)}</p>` : ''}</div>`;
   } else if (sl.lay === 'closing') {
-    inner = `<div class="ps-center"><h3 class="ps-big">${esc(sl.t) || T('شكرًا لكم', 'Thank you')}</h3>${sl.s ? `<p class="ps-sub">${esc(sl.s)}</p>` : ''}${sl.b ? `<p class="ps-p">${esc(sl.b)}</p>` : ''}<span class="ps-rule"></span></div>`;
+    inner = `<div class="ps-center" data-el="t"${posS('t')}><h3 class="ps-big">${esc(sl.t) || T('شكرًا لكم', 'Thank you')}</h3>${sl.s ? `<p class="ps-sub" data-el="s"${posS('s')}>${esc(sl.s)}</p>` : ''}${sl.b ? `<p class="ps-p" data-el="b"${posS('b')}>${esc(sl.b)}</p>` : ''}<span class="ps-rule"></span></div>`;
   } else {
-    inner = `<h3 class="ps-h">${esc(sl.t) || '…'}</h3>${sl.b ? `<p class="ps-p">${esc(sl.b)}</p>` : ''}${sl.bl?.length ? `<ul class="ps-ul">${bullets(sl.bl)}</ul>` : ''}`;
+    inner = `<h3 class="ps-h" data-el="t"${posS('t')}>${esc(sl.t) || '…'}</h3>${sl.b ? `<p class="ps-p" data-el="b"${posS('b')}>${esc(sl.b)}</p>` : ''}${sl.bl?.length ? `<ul class="ps-ul" data-el="b"${posS('b')}>${bullets(sl.bl)}</ul>` : ''}`;
   }
   const bgLayer = photoLay ? `<img class="ps-bgimg" src="${esc(photo)}" alt="">${sl.lay !== 'photo' ? '<span class="ps-scrim"></span>' : ''}` : '';
   return `<div class="pres-slide lay-${esc(sl.lay)} al-${esc(sl.al)}" style="background:${esc(bg)};${vars}">${bgLayer}${inner}<span class="ps-brand">XAMİY</span></div>`;
@@ -313,6 +401,9 @@ function inspHTML(sl, dk) {
   const bgOpts = BG_PRESETS().map(([v, t]) => `<option value="${esc(v)}"${(sl.bg2 || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const alOpts = [['start', T('من البداية', 'Start')], ['center', T('توسيط', 'Center')]].map(([v, t]) => `<option value="${v}"${sl.al === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const trOpts = `<option value=""${!sl.tr ? ' selected' : ''}>${T('انتقال العرض الافتراضي', 'Deck default transition')}</option>` + TRANSITIONS().map(([v, t]) => `<option value="${v}"${sl.tr === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const fnOpts = FONTS.map(([v, t]) => `<option value="${esc(v)}"${(sl.fn || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const csList = CS_OPTS(sl.lay);
+  const csField = csList.length ? `<label>${T('أسلوب الرسم البياني', 'Chart style')}<select data-pfs="cs">${csList.map(([v, t]) => `<option value="${v}"${(sl.cs || csList[0][0]) === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : '';
   const imgPicker = `<div><span class="pres-flabel">${T('صورة الشريحة', 'Slide image')}</span><div class="pres-imgs">${POOL.map((pid) => `<button type="button" class="pres-imgsel${sl.img === pid ? ' on' : ''}" data-a="presImg" data-id="${pid}" title="${pid}"><img loading="lazy" src="${photoURL(pid, 300)}" alt=""></button>`).join('')}<button type="button" class="pres-imgsel none${!sl.img ? ' on' : ''}" data-a="presImg" data-id="">${T('بدون صورة', 'No image')}</button><label class="pres-upload">${I('upload', 15)} ${T('رفع من الجهاز', 'Upload')}<input type="file" accept="image/*" data-pres-upload hidden></label></div></div>`;
   const statsFields = [0, 1, 2, 3, 4].map((i) => `<div class="pres-statrow"><input data-pf="stv${i}" value="${esc(sl.st?.[i]?.v || '')}" placeholder="${T('القيمة', 'Value')}"><input data-pf="stl${i}" value="${esc(sl.st?.[i]?.l || '')}" placeholder="${T('العنوان', 'Label')}"></div>`).join('');
   return `
@@ -326,12 +417,15 @@ function inspHTML(sl, dk) {
   </div>
   <div class="pres-sec"><h4>${T('التصميم والتخطيط', 'Layout & design')}</h4>
     <label>${T('التخطيط', 'Layout')}<select data-pfs="lay">${layOpts}</select></label>
+    ${csField}
     <label>${T('ثيم الشريحة', 'Slide theme')}<select data-pfs="th">${thOpts}</select></label>
     <label>${T('خلفية الشريحة', 'Background')}<select data-pfs="bg2">${bgOpts}</select></label>
     <label>${T('لون التمييز', 'Accent color')}<input type="color" data-pf="ac" value="${esc(sl.ac || themeOf(sl, dk).ac)}"></label>
     <label>${T('انتقال هذه الشريحة', 'This slide transition')}<select data-pfs="tr">${trOpts}</select></label>
+    <label>${T('خط الشريحة', 'Slide font')}<select data-pfs="fn">${fnOpts}</select></label>
     ${imgPicker}
     <label>${T('محاذاة النص', 'Text align')}<select data-pfs="al">${alOpts}</select></label>
+    <div>${btn(I('x', 15) + ' ' + T('إعادة مواضع العناصر', 'Reset element positions'), 'presResetPos', '', 'ghost')}</div>
     <label>${T('حجم النص', 'Text size')} <b id="presFsVal">${clampNum(sl.fs, 0.6, 1.8, 1).toFixed(2)}</b><input type="range" data-pf="fs" min="0.6" max="1.8" step="0.05" value="${sl.fs || 1}"></label>
   </div>
   <div class="pres-sec"><h4>${T('الشريحة والعرض', 'Slide & timing')}</h4>
@@ -350,12 +444,14 @@ function editorHTML() {
   Sstate.idx = Math.min(Sstate.idx, dk.slides.length - 1);
   const sl = curSlide();
   const trOpts = TRANSITIONS().map(([v, t]) => `<option value="${v}"${dk.tr === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const fnDeckOpts = FONTS.map(([v, t]) => `<option value="${esc(v)}"${(dk.fn || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const thOpts = THEMES.map((th) => `<option value="${th.id}"${dk.th === th.id ? ' selected' : ''}>${esc(L(th))}</option>`).join('');
   return `<div class="pres-ed">
     <div class="pres-toolbar panel">
       <input class="pres-name" data-pf-deck="name" value="${esc(dk.name)}" placeholder="${T('اسم العرض', 'Deck name')}">
       <label>${T('ثيم العرض', 'Deck theme')}<select data-pfs-deck="th">${thOpts}</select></label>
       <label>${T('الانتقال بين الشرائح', 'Transition')}<select data-pfs-deck="tr">${trOpts}</select></label>
+      <label>${T('خط العرض', 'Deck font')}<select data-pfs-deck="fn">${fnDeckOpts}</select></label>
       <label>${T('المدة الافتراضية للجديد', 'Default new-slide duration')}<input type="number" data-pf-deck="defDur" min="1" max="120" value="${dk.defDur || 6}"></label>
       <span class="pres-total badge">${T('المدة الكلية', 'Total')} ${fmtDur(totalDur(dk))} · ${dk.slides.length} ${T('شرائح', 'slides')}</span>
       <span class="grow"></span>
@@ -374,6 +470,7 @@ function editorHTML() {
       <aside class="panel pres-insp" id="presInsp">${inspHTML(sl, dk)}</aside>
       <div class="pres-stagecol">
         <div class="pres-stage" id="presStage">${slideHTML(sl, dk)}</div>
+        <p class="muted pres-draghint">${T('اضغط مطولًا على أي عنصر في الشريحة ثم اسحبه لوضعه في أي مكان — ونقر مزدوج على العنصر يعيده لمكانه الأصلي.', 'Long-press any element on the slide and drag it anywhere — double-click an element to reset it.')}</p>
         <div class="pres-tl panel" id="presTl">${tlHTML(dk)}</div>
       </div>
     </div>
@@ -409,7 +506,7 @@ function selectSlide(i) {
   Sstate.idx = Math.max(0, Math.min(i, dk.slides.length - 1));
   paintStage(true); paintInsp();
   document.querySelectorAll('.pres-clip[data-pres-clip]').forEach((el) => el.classList.toggle('on', Number(el.dataset.presClip) === Sstate.idx));
-  const on = document.querySelector('.pres-clip.on'); on?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const on = document.querySelector('.pres-clip.on'); on?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 function newDeck(name, th, slides, tr) {
   const dk = cleanDeck({ id: uid(), name: name || T('عرض جديد', 'New presentation'), th, tr: tr || 'fade', defDur: 6, slides });
@@ -441,14 +538,13 @@ function playGo(i) {
   clearTimeout(Sstate.pTimer); cancelAnimationFrame(Sstate.pRaf);
   Sstate.pIdx = Math.max(0, Math.min(i, dk.slides.length - 1));
   const sl = dk.slides[Sstate.pIdx];
-  const stage = document.getElementById('presPlayStage'); const bar = document.getElementById('presPlayBar'); const cnt = document.getElementById('presPlayCount');
+  const stage = document.getElementById('presPlayStage'); const cnt = document.getElementById('presPlayCount');
   if (!stage) return stopPlayer();
   stage.innerHTML = slideHTML(sl, dk);
   const slideEl = stage.firstElementChild;
   const trv = sl.tr || dk.tr; if (slideEl && trv && trv !== 'none') slideEl.classList.add('enter-' + trv); if (slideEl && sl.img) slideEl.classList.add('kb');
   if (cnt) cnt.textContent = (Sstate.pIdx + 1) + ' / ' + dk.slides.length + ' · ' + fmtDur(totalDur(dk));
   const dur = (Number(sl.dur) || 6) * 1000;
-  if (bar) { bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = 'width ' + dur + 'ms linear'; bar.style.width = '100%'; }
   Sstate.pTimer = setTimeout(() => playGo(Sstate.pIdx + 1 <= dk.slides.length - 1 ? Sstate.pIdx + 1 : Sstate.pIdx), dur);
   if (Sstate.pIdx >= dk.slides.length - 1) { clearTimeout(Sstate.pTimer); Sstate.pTimer = setTimeout(stopPlayer, dur); }
 }
@@ -458,7 +554,6 @@ function startPlayer() {
   const ov = document.createElement('div');
   ov.id = 'presPlayOverlay'; ov.className = 'pres-play';
   ov.innerHTML = `<div class="pres-playstage" id="presPlayStage"></div>
-    <div class="pres-playbar"><i id="presPlayBar"></i></div>
     <div class="pres-playui"><span id="presPlayCount" class="badge"></span><span class="grow"></span>
     <button type="button" class="btn ghost" id="presPlayPrev">‹</button>
     <button type="button" class="btn ghost" id="presPlayNext">›</button>
@@ -476,6 +571,40 @@ function startPlayer() {
   document.addEventListener('keydown', playKeys, true);
   try { const p = ov.requestFullscreen?.(); if (p?.catch) p.catch(() => {}); } catch (e) {}
   playGo(Sstate.pIdx);
+}
+
+/* ---------- slide type picker + typed blank slides ---------- */
+const tpGlyph = (v) => ({
+  title: '<i class="tp-t"></i>',
+  section: '<i class="tp-s"></i>',
+  bullets: '<i class="tp-b"></i><i class="tp-b sh"></i><i class="tp-b sh"></i>',
+  split: '<i class="tp-sp"></i><i class="tp-im"></i>',
+  stats: '<i class="tp-n"></i><i class="tp-n"></i><i class="tp-n"></i>',
+  quote: '<i class="tp-q"></i>',
+  agenda: '<i class="tp-a"></i><i class="tp-a"></i><i class="tp-a"></i>',
+  closing: '<i class="tp-t"></i>',
+  photo: '<i class="tp-ph"></i>',
+  bars: '<i class="tp-bar" style="height:55%"></i><i class="tp-bar" style="height:88%"></i><i class="tp-bar" style="height:70%"></i>',
+  donut: '<i class="tp-do"></i>',
+  line: '<i class="tp-ln"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="4,34 30,18 55,26 80,8 96,14" fill="none" stroke="var(--a,#6c8cff)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg></i>',
+}[v] || '<i class="tp-b"></i>');
+function blankForType(lay, dk) {
+  const sl = blankSlide(dk);
+  sl.lay = lay;
+  const st = (arr) => { sl.st = arr.map(([v, l]) => ({ v, l })); while (sl.st.length < 5) sl.st.push({ v: '', l: '' }); };
+  if (lay === 'title') { sl.t = T('عنوان العرض', 'Presentation title'); sl.s = T('عنوان فرعي يصف الفكرة باختصار', 'A short subtitle describing the idea'); }
+  else if (lay === 'section') { sl.t = T('عنوان القسم', 'Section title'); }
+  else if (lay === 'bullets') { sl.t = T('عنوان الشريحة', 'Slide title'); sl.bl = [T('نقطة أولى', 'First point'), T('نقطة ثانية', 'Second point'), T('نقطة ثالثة', 'Third point')]; }
+  else if (lay === 'split') { sl.t = T('عنوان الشريحة', 'Slide title'); sl.b = T('اكتب هنا نص الشريحة الذي تريد عرضه بجانب الصورة.', 'Write the slide text you want to show beside the image here.'); sl.img = POOL[3]; }
+  else if (lay === 'stats') { sl.t = T('أرقام مهمة', 'Key numbers'); st([['120+', T('عميل', 'Clients')], ['95%', T('رضا العملاء', 'Satisfaction')], ['24/7', T('دعم متواصل', 'Support')]]); }
+  else if (lay === 'bars') { sl.t = T('المبيعات الشهرية', 'Monthly sales'); st([['40', T('يناير', 'Jan')], ['65', T('فبراير', 'Feb')], ['52', T('مارس', 'Mar')], ['80', T('أبريل', 'Apr')]]); }
+  else if (lay === 'donut') { sl.t = T('توزيع القنوات', 'Channel mix'); st([['45', T('المتجر الإلكتروني', 'Online store')], ['30', T('الفروع', 'Branches')], ['25', T('الشركات', 'B2B')]]); }
+  else if (lay === 'line') { sl.t = T('النمو عبر الأشهر', 'Growth over months'); st([['20', T('يناير', 'Jan')], ['38', T('فبراير', 'Feb')], ['31', T('مارس', 'Mar')], ['55', T('أبريل', 'Apr')], ['72', T('مايو', 'May')]]); }
+  else if (lay === 'quote') { sl.t = T('اكتب الاقتباس هنا', 'Write the quote here'); sl.s = T('— صاحب الاقتباس', '— Quote author'); }
+  else if (lay === 'agenda') { sl.t = T('محاور العرض', 'Agenda'); sl.bl = [T('المحور الأول', 'First'), T('المحور الثاني', 'Second'), T('المحور الثالث', 'Third'), T('المحور الرابع', 'Fourth')]; }
+  else if (lay === 'photo') { sl.t = T('عنوان الصورة', 'Photo title'); sl.s = T('نص قصير يظهر فوق الصورة', 'Short text over the photo'); sl.img = POOL[5]; }
+  else if (lay === 'closing') { sl.t = T('شكرًا لكم', 'Thank you'); sl.s = T('يسعدنا الإجابة عن أسئلتكم', 'We are happy to take your questions'); }
+  return sl;
 }
 
 /* ---------- actions ---------- */
@@ -499,8 +628,15 @@ const actions = {
   slideAdd: () => {
     const dk = deck(); if (!dk) return;
     if (dk.slides.length >= 60) return toast(T('الحد الأقصى ٦٠ شريحة', 'Maximum 60 slides'), true);
-    dk.slides.splice(Sstate.idx + 1, 0, blankSlide(dk)); Sstate.idx++; save(); render();
+    modal(T('اختر نوع الشريحة الجديدة', 'Choose the new slide type'), `<div class="pres-typegrid wide">${LAYOUTS().map(([v, t]) => `<button type="button" class="pres-typecard" data-a="presAddType" data-id="${v}"><span class="pres-tp tp-${v}">${tpGlyph(v)}</span><b>${esc(t)}</b></button>`).join('')}</div><p class="wide muted">${T('بعد الإضافة يمكنك تغيير كل شيء من محرر الشريحة على اليمين.', 'After adding, you can change everything from the slide editor.')}</p>`, null);
   },
+  presAddType: (id) => {
+    const dk = deck(); if (!dk) return;
+    if (dk.slides.length >= 60) return toast(T('الحد الأقصى ٦٠ شريحة', 'Maximum 60 slides'), true);
+    dk.slides.splice(Sstate.idx + 1, 0, blankForType(id, dk)); Sstate.idx++;
+    closeModal(); save(); render();
+  },
+  presResetPos: () => { const sl = curSlide(); if (!sl) return; sl.pos = {}; paintStage(); queueSave(); toast(T('أعيدت مواضع عناصر الشريحة', 'Slide element positions reset')); },
   slideDup: () => {
     const dk = deck(); const sl = curSlide(); if (!dk || !sl) return;
     if (dk.slides.length >= 60) return toast(T('الحد الأقصى ٦٠ شريحة', 'Maximum 60 slides'), true);
@@ -611,17 +747,20 @@ function mount(app) {
     if (t.matches('[data-pfs]')) {
       const sl = curSlide(); const dk = deck(); if (!sl || !dk) return;
       const k = t.dataset.pfs;
-      if (k === 'lay') sl.lay = t.value;
+      if (k === 'lay') { sl.lay = t.value; paintInsp(); }
       else if (k === 'th') sl.th = clampNum(t.value, -1, THEMES.length - 1, -1);
       else if (k === 'bg2') sl.bg2 = t.value;
       else if (k === 'al') sl.al = t.value;
       else if (k === 'tr') sl.tr = t.value;
+      else if (k === 'cs') sl.cs = t.value;
+      else if (k === 'fn') sl.fn = t.value;
       paintStage(); queueSave();
     }
     if (t.matches('[data-pfs-deck]')) {
       const dk = deck(); if (!dk) return;
       if (t.dataset.pfsDeck === 'th') { dk.th = clampNum(t.value, 0, THEMES.length - 1, 0); }
       else if (t.dataset.pfsDeck === 'tr') { dk.tr = t.value; }
+      else if (t.dataset.pfsDeck === 'fn') { dk.fn = t.value; }
       paintStage(); queueSave();
     }
   });
@@ -656,6 +795,59 @@ function mount(app) {
     }
     Sstate.dragFrom = -1;
   });
+  /* long-press drag: hold an element on the stage, then move it anywhere */
+  const drag = { el: null, key: '', timer: null, sx: 0, sy: 0, bx: 0, by: 0, x: 0, y: 0, on: false };
+  function dragMove(ev) {
+    if (!drag.el) return;
+    if (!drag.on) { if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 8) { clearTimeout(drag.timer); drag.timer = null; drag.el = null; } return; }
+    const st = document.getElementById('presStage');
+    const r = st ? st.getBoundingClientRect() : { width: 1000, height: 562 };
+    drag.x = Math.round(Math.max(-48, Math.min(48, drag.bx + (ev.clientX - drag.sx) / Math.max(1, r.width) * 100)));
+    drag.y = Math.round(Math.max(-48, Math.min(48, drag.by + (ev.clientY - drag.sy) / Math.max(1, r.height) * 100)));
+    drag.el.style.position = 'relative'; drag.el.style.left = drag.x + '%'; drag.el.style.top = drag.y + '%';
+  }
+  function dragEnd(commit) {
+    clearTimeout(drag.timer); drag.timer = null;
+    document.removeEventListener('pointermove', dragMove);
+    document.removeEventListener('pointerup', dragUp);
+    document.removeEventListener('pointercancel', dragUp);
+    if (drag.el) {
+      drag.el.classList.remove('drag-on');
+      if (commit && drag.on) {
+        const sl = curSlide();
+        if (sl) { sl.pos = sl.pos || {}; sl.pos[drag.key] = { x: drag.x, y: drag.y }; queueSave(); }
+      }
+      if (drag.on) paintStage();
+    }
+    drag.el = null; drag.on = false;
+  }
+  function dragUp() { dragEnd(true); }
+  app.addEventListener('pointerdown', (e) => {
+    dragEnd(false);
+    const el = e.target.closest?.('#presStage [data-el]');
+    if (!el) return;
+    const sl = curSlide(); if (!sl) return;
+    drag.el = el; drag.key = el.dataset.el; drag.sx = e.clientX; drag.sy = e.clientY;
+    drag.bx = (sl.pos && sl.pos[drag.key]?.x) || 0; drag.by = (sl.pos && sl.pos[drag.key]?.y) || 0;
+    drag.x = drag.bx; drag.y = drag.by; drag.on = false;
+    drag.timer = setTimeout(() => {
+      if (!drag.el || drag.el !== el) return;
+      drag.on = true; el.classList.add('drag-on');
+      try { el.setPointerCapture?.(e.pointerId); } catch (err) {}
+      if (!Sstate.dragHinted) { Sstate.dragHinted = true; toast(T('اسحب العنصر لوضعه في أي مكان ثم اتركه — نقر مزدوج يعيده لمكانه', 'Drag it anywhere and release — double-click resets it')); }
+    }, 320);
+    document.addEventListener('pointermove', dragMove);
+    document.addEventListener('pointerup', dragUp);
+    document.addEventListener('pointercancel', dragUp);
+  });
+  app.addEventListener('dblclick', (e) => {
+    const el = e.target.closest?.('#presStage [data-el]');
+    if (!el) return;
+    const sl = curSlide(); if (!sl || !sl.pos) return;
+    delete sl.pos[el.dataset.el];
+    paintStage(); queueSave();
+  });
+  app.addEventListener('contextmenu', (e) => { if (e.target.closest?.('#presStage [data-el]')) e.preventDefault(); });
   document.addEventListener('fullscreenchange', () => {
     if (Sstate.playing && !document.fullscreenElement && document.getElementById('presPlayOverlay')) stopPlayer();
   });
