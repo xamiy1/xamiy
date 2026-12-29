@@ -480,7 +480,7 @@ let view = { name: 'home' };
 let drawer = false, customizing = false;
 /* Refresh restore: remember the current screen (per tab) and reopen it after a reload. */
 const BP_VIEW_KEY = 'xamiy-bp-view';
-const BP_VIEW_SAVE = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings'];
+const BP_VIEW_SAVE = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'tasks'];
 function bpSaveView() {
   try {
     if (!BP_VIEW_SAVE.includes(view.name)) return;
@@ -587,7 +587,8 @@ function register() {
 /* ---------- workspace shell: one sidebar for desktop and phone ---------- */
 function navItems() {
   const count = pending().length, mail = contact.unread();
-  const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count], ['contact', 'mail', 'XContact', mail]];
+  const tcount = ((co() && co().tasks) || []).filter((t) => !t.done).length;
+  const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count], ['contact', 'mail', 'XContact', mail], ['tasks', 'check', T('المهام', 'Tasks'), tcount]];
   if (isOwner()) main.splice(1, 0, ['stats', 'chart', T('الإحصائيات والأرباح', 'Statistics & profit')], ['office', 'camera', 'XCompany 2D'], ['presentations', 'screen', T('العروض التقديمية', 'Presentations')]);
   const manage = isOwner() ? [['builder', 'tool', T('محرر النظام', 'System editor')], ['templates', 'grid', T('القوالب الجاهزة', 'Ready templates')], ['flows', 'flow', T('مسارات التوقيع', 'Signature flows')], ['staff', 'users', T('الموظفون', 'Employees')], ['profile', 'building', T('ملف الشركة', 'Company')]] : [];
   return { main, manage };
@@ -978,6 +979,19 @@ async function bpImportEmployees(input) {
   } catch (e) { toast(T('تعذر الاستيراد', 'Import failed'), true); }
 }
 window.bpImportEmployees = bpImportEmployees;
+function tasksView() {
+  const c = co(); c.tasks = c.tasks || [];
+  const owner = isOwner();
+  const list = c.tasks.slice().sort((a, b) => (a.done === b.done) ? String(a.due || '9999-99-99').localeCompare(String(b.due || '9999-99-99')) : (a.done ? 1 : -1));
+  const done = c.tasks.filter((t) => t.done).length;
+  const byPerson = {};
+  c.tasks.forEach((t) => { if (t.assignee) { byPerson[t.assignee] = byPerson[t.assignee] || { done: 0, all: 0 }; byPerson[t.assignee].all++; if (t.done) byPerson[t.assignee].done++; } });
+  const rows = list.map((t) => `<div class="li section-item"><span><b style="${t.done ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(t.title)}</b><br><small>${esc(t.assignee || '—')}${t.due ? ' · ' + esc(t.due) : ''}${t.due && !t.done && t.due < today() ? ' · <b class="neg">' + T('متأخرة', 'Overdue') + '</b>' : ''}</small></span><span class="row"><button class="chip ${t.done ? 'on' : ''}" data-a="taskToggle" data-id="${t.id}">${t.done ? T('تم', 'Done') : T('إتمام', 'Complete')}</button>${owner ? `<button class="ib" data-a="taskDel" data-id="${t.id}" aria-label="Delete">${I('x', 16)}</button>` : ''}</span></div>`).join('');
+  const people = Object.entries(byPerson).map(([n, v]) => `<div class="li"><span>${esc(n)}</span><b>${v.done}/${v.all}</b></div>`).join('');
+  return pageHead(T('لوحة المهام', 'Tasks board'), T('مهام الفريق — الإنجاز يظهر هنا مباشرة', 'Team tasks — achievement shows here live') + ` — ${done}/${c.tasks.length}`, owner ? btn(I('plus', 17) + T('مهمة جديدة', 'New task'), 'taskAdd', '', 'primary') : '')
+    + `<div class="card">${rows || `<p>${T('لا مهام بعد', 'No tasks yet')}</p>`}</div>`
+    + (people ? `<div class="card"><h3>${T('الإنجاز حسب الشخص', 'Achievement by person')}</h3>${people}</div>` : '');
+}
 function staffView() {
   return shell('<input type="file" id="bpEmpCsvInput" accept=".csv,text/csv" hidden onchange="bpImportEmployees(this)">' + pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary') + btn(T('استيراد CSV', 'Import CSV'), 'importEmpCsv'))
     + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}${e.email ? ' • ' + esc(e.email) : ''}</small></div>${e.noKey ? `<span class="badge bad">${T('بدون رمز أمان', 'No security code')}</span>` : e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
@@ -1050,7 +1064,7 @@ function settings() {
 let lastPage = '';
 function render() {
   if (session && (!co() || (!isOwner() && !me()?.active))) setSession(null);
-  const inside = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'welcome'];
+  const inside = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'tasks', 'welcome'];
   if (inside.includes(view.name) && !session) view = { name: 'home' };
   if (session && !inside.includes(view.name)) view = { name: 'dash' };
   if (session && ['builder', 'templates', 'flows', 'staff', 'profile', 'stats', 'office', 'presentations'].includes(view.name) && !isOwner()) view = { name: 'dash' };
@@ -1059,7 +1073,7 @@ function render() {
   if (view.name !== 'office') office.leavePage();
   // In full screen the video frame must stay in the page, so only its overlay is rebuilt.
   else if (office.isFull()) { office.sync(); contact.check(); return; }
-  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, settings };
+  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, tasks: () => shell(tasksView()), settings };
   app.innerHTML = screens[view.name]();
   pwEyes(app);
   if (view.name === 'register' && view.step === 3) { const codeInput = app.querySelector('[name=code]'); if (codeInput) { const meter = () => bpPwMeter(codeInput); codeInput.addEventListener('input', meter); meter(); } }
@@ -1216,6 +1230,7 @@ const actions = {
   copy: (text) => navigator.clipboard?.writeText(text).then(() => toast(T('تم النسخ', 'Copied'))).catch(() => toast(T('تعذر النسخ، انسخه يدوياً', 'Copy failed, copy it manually'), true))
 };
 const memberActions = {
+  taskToggle: (id) => { const t = (co().tasks || []).find((x) => x.id === id); if (!t) return; t.done = !t.done; if (t.done) t.doneAt = Date.now(); save(); render(); },
   coswitch: () => { if (!isOwner()) return; const list = ownedCompanies(mainAccount()?.email || co().email); if (!list.some((c) => c.id === co().id)) list.unshift(co()); modal(T('شركاتي ومتاجري', 'My companies and stores'), `<div class="wide stack">${list.map((c) => `<button type="button" class="btn ${c.id === co().id ? 'primary' : 'ghost'} block" data-a="coset" data-id="${c.id}">${esc(c.name)} — ${c.kind === 'store' ? T('متجر', 'Store') : T('شركة', 'Company')}${c.id === co().id ? ' ✓' : ''}</button>`).join('')}<button type="button" class="btn primary block" data-a="coquick">${T('إنشاء سريع بنفس الحساب', 'Quick create with this account')}</button><button type="button" class="btn primary block" data-a="coreg">${T('إنشاء شركة أو متجر جديد', 'Create a new company or store')}</button></div>`, null); },
   coset: (id) => { if (!isOwner()) return; closeModal(); setSession({ company: id, role: 'owner' }); go('dash'); },
   coquick: () => { if (!isOwner()) return; closeModal(); setSession(null); go('quick'); },
@@ -1265,6 +1280,8 @@ const memberActions = {
   full: () => { const el = document.getElementById('queue'); if (el?.requestFullscreen) el.requestFullscreen().catch(() => {}); }
 };
 const ownerActions = {
+  taskAdd: () => modal(T('مهمة جديدة', 'New task'), `<label>${T('العنوان', 'Title')}<input name="title" required></label><label>${T('المسؤول', 'Assignee')}<input name="assignee"></label><label>${T('تاريخ الاستحقاق', 'Due date')}<input name="due" type="date"></label>`, (form) => { const d = data(form); if (!d.title) return; co().tasks = co().tasks || []; co().tasks.push({ id: uid(), title: d.title, assignee: d.assignee || '', due: d.due || '', done: false, createdAt: Date.now() }); save(); render(); }),
+  taskDel: (id) => { co().tasks = (co().tasks || []).filter((t) => t.id !== id); save(); render(); },
   newDept: () => nameModal(T('قسم جديد', 'New department'), '', (name) => { co().depts.push({ id: uid(), name, tools: [] }); save(); render(); }),
   delDept: (id) => confirmBox(T('حذف القسم وكل أدواته وسجلاته؟', 'Delete the section with all its tools and records?'), () => { C.removeTools(co(), dept(id).tools.map((t) => t.id)); co().depts = co().depts.filter((d) => d.id !== id); save(); render(); }),
   buildTool: (id) => { editor.select(id); if (view.name === 'builder') render(); else go('builder'); },
