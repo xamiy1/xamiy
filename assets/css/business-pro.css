@@ -806,3 +806,34 @@ dialog::backdrop{backdrop-filter:none}
   .pres-clip{min-height:52px}
   .pres-stage{margin-inline:0}
 }
+
+/* Mobile layout fix 4: kill grid blowout (timeline + toolbar), compact toolbar */
+@media(max-width:900px){
+  .pres-main{grid-template-columns:minmax(0,1fr)}
+  .pres-stagecol,.pres-insp{min-width:0}
+  .pres-ed{min-width:0}
+  .pres-tl{max-width:100%}
+  .pres-tpls,.pres-decks{grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr))}
+  .pres-gal{min-width:0}
+  .pres-cats{flex-wrap:wrap}
+}
+@media(max-width:760px){
+  .pres-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem .6rem;align-items:end}
+  .pres-toolbar>*{min-width:0}
+  .pres-toolbar .pres-name{grid-column:1/-1;width:100%}
+  .pres-toolbar label{min-width:0}
+  .pres-toolbar label select,.pres-toolbar label input{width:100%;max-width:100%;font-size:.9rem}
+  .pres-toolbar .pres-total{grid-column:1/-1;justify-self:start}
+  .pres-toolbar .grow{display:none}
+  .pres-toolbar .btn{white-space:normal;line-height:1.25;font-size:.82rem;padding:.5rem .45rem;min-height:42px;justify-content:center}
+  .pres-toolbar .btn.primary{grid-column:1/-1}
+  .pres-toolbar .btn:last-child{grid-column:1/-1}
+  .pres-fitrow{gap:.4rem .5rem;font-size:.8rem}
+  .pres-fitrow>*{min-width:0}
+  .pres-fitrow input{width:96px;flex:0 1 96px}
+  .pagehead h1{font-size:1.45rem}
+}
+@media(max-width:640px){
+  .side{width:min(76vw,264px)}
+  .shell.open .scrim{background:rgba(3,6,14,.4)}
+}
