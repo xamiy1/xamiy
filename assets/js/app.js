@@ -31,7 +31,7 @@ const usd=n=>new Intl.NumberFormat('en',{style:'currency',currency:'USD'}).forma
 let cur='dash',authM='login',gt=null,gsel='BTC',tabSet='gen';
 document.addEventListener('click',function(e){try{var b=e.target&&e.target.closest?e.target.closest('.btn'):null;if(!b)return;var k=b.getAttribute('onclick')||b.textContent.trim();var n=Date.now();if(window.__lastBtnKey===k&&n-(window.__lastBtnTs||0)<550){e.preventDefault();e.stopPropagation();return}window.__lastBtnKey=k;window.__lastBtnTs=n}catch(_){}},true);
 function toast(m,err){const e=$('#toast'),E=['bad','exists','nofund','nohold','notifsupported','backupFail','backupBad','posInvalid','posInsufficient'];e.textContent=m;e.classList.toggle('err',typeof err==='boolean'?err:E.some(k=>m===t(k)));e.hidden=false;e.classList.remove('show');void e.offsetWidth;e.classList.add('show');clearTimeout(toast.i);toast.i=setTimeout(()=>{e.classList.remove('show');toast.i=setTimeout(()=>{e.hidden=true},340)},2600)}
-function applyP(){const p=S.p,h=document.documentElement;h.lang=p.lang;h.dir=p.lang=='ar'?'rtl':'ltr';h.dataset.theme=p.theme;h.dataset.bg=p.bg;h.style.setProperty('--active-bg',({photo1: "url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2200&q=85')",photo2: "url('https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2200&q=85')",photo3: "url('https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2200&q=85')",photo4: "url('https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=2200&q=85')",photo5: "url('https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=2200&q=85')",photo6: "url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2200&q=85')",photo7: "url('https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=2200&q=85')",photo8: "url('https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2200&q=85')",p01:"url('assets/bg/bg01.jpg')",p02:"url('assets/bg/bg02.jpg')",p03:"url('assets/bg/bg03.jpg')",p04:"url('assets/bg/bg04.jpg')",p05:"url('assets/bg/bg05.jpg')",p06:"url('assets/bg/bg06.jpg')",p07:"url('assets/bg/bg07.jpg')",p08:"url('assets/bg/bg08.jpg')",p09:"url('assets/bg/bg09.jpg')",p10:"url('assets/bg/bg10.jpg')",p11:"url('assets/bg/bg11.jpg')",p12:"url('assets/bg/bg12.jpg')",p13:"url('assets/bg/bg13.jpg')",p14:"url('assets/bg/bg14.jpg')",p15:"url('assets/bg/bg15.jpg')",p16:"url('assets/bg/bg16.jpg')",p17:"url('assets/bg/bg17.jpg')",p18:"url('assets/bg/bg18.jpg')",p19:"url('assets/bg/bg19.jpg')",p20:"url('assets/bg/bg20.jpg')",p21:"url('assets/bg/bg21.jpg')",p22:"url('assets/bg/bg22.jpg')",p23:"url('assets/bg/bg23.jpg')",p24:"url('assets/bg/bg24.jpg')",p25:"url('assets/bg/bg25.jpg')",p26:"url('assets/bg/bg26.jpg')",p27:"url('assets/bg/bg27.jpg')",p28:"url('assets/bg/bg28.jpg')",p29:"url('assets/bg/bg29.jpg')",p30:"url('assets/bg/bg30.jpg')"})[p.bg]||'none');h.dataset.mo=p.mo;h.dataset.hv=p.hover;h.style.setProperty('--a',(/^p\d\d$|^photo\d$/.test(p.bg)&&p.imgAcc)?p.imgAcc:p.color);h.style.setProperty('--f',`'${p.font}',system-ui,sans-serif`);h.style.setProperty('--sp',p.speed);
+function applyP(){const p=S.p,h=document.documentElement;h.lang=p.lang;h.dir=p.lang=='ar'?'rtl':'ltr';h.dataset.theme=p.theme;h.dataset.bg=p.bg;h.style.setProperty('--active-bg',({photo1: "url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2200&q=85')",photo2: "url('https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2200&q=85')",photo3: "url('https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2200&q=85')",photo4: "url('https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=2200&q=85')",photo5: "url('https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=2200&q=85')",photo6: "url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2200&q=85')",photo7: "url('https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=2200&q=85')",photo8: "url('https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2200&q=85')",p01:"url('assets/bg/bg01.webp')",p02:"url('assets/bg/bg02.webp')",p03:"url('assets/bg/bg03.webp')",p04:"url('assets/bg/bg04.webp')",p05:"url('assets/bg/bg05.webp')",p06:"url('assets/bg/bg06.webp')",p07:"url('assets/bg/bg07.webp')",p08:"url('assets/bg/bg08.webp')",p09:"url('assets/bg/bg09.webp')",p10:"url('assets/bg/bg10.webp')",p11:"url('assets/bg/bg11.webp')",p12:"url('assets/bg/bg12.webp')",p13:"url('assets/bg/bg13.webp')",p14:"url('assets/bg/bg14.webp')",p15:"url('assets/bg/bg15.webp')",p16:"url('assets/bg/bg16.webp')",p17:"url('assets/bg/bg17.webp')",p18:"url('assets/bg/bg18.webp')",p19:"url('assets/bg/bg19.webp')",p20:"url('assets/bg/bg20.webp')",p21:"url('assets/bg/bg21.webp')",p22:"url('assets/bg/bg22.webp')",p23:"url('assets/bg/bg23.webp')",p24:"url('assets/bg/bg24.webp')",p25:"url('assets/bg/bg25.webp')",p26:"url('assets/bg/bg26.webp')",p27:"url('assets/bg/bg27.webp')",p28:"url('assets/bg/bg28.webp')",p29:"url('assets/bg/bg29.webp')",p30:"url('assets/bg/bg30.webp')"})[p.bg]||'none');h.dataset.mo=p.mo;h.dataset.hv=p.hover;h.style.setProperty('--a',(/^p\d\d$|^photo\d$/.test(p.bg)&&p.imgAcc)?p.imgAcc:p.color);h.style.setProperty('--f',`'${p.font}',system-ui,sans-serif`);h.style.setProperty('--sp',p.speed);
 $$('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));$$('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
 $$('.fct').forEach(setFact);landR();$$('.lg').forEach(b=>{b.innerHTML=ic('globe');b.setAttribute('aria-label',p.lang=='ar'?'تبديل اللغة':'Switch language')});
 $('#menu').innerHTML=ic('menu');$('#bacc').innerHTML=ic('user');$('#bset').innerHTML=ic('gear');$('#bth').innerHTML=ic(p.theme=='dark'?'sun':'moon');if($('#sideToggle'))$('#sideToggle').innerHTML=ic('panel');const L=p.lang=='ar';const lab=(id,a,e)=>{const el=$(id);if(el)el.setAttribute('aria-label',L?a:e)};lab('#menu','القائمة','Menu');lab('#bacc','الحساب','Account');lab('#bth',p.theme=='dark'?'الوضع النهاري':'الوضع الليلي',p.theme=='dark'?'Light mode':'Dark mode');lab('#bset','الإعدادات','Settings');
@@ -305,7 +305,7 @@ addEventListener('resize',()=>{if(!$('#app').hidden)sideR()});try{if(localStorag
 /* settings — refined experience */
 const COL=['#1d9e57','#22c55e','#14b8a6','#6c8cff','#8b5cf6','#ec4899','#f97316','#eab308','#06b6d4','#64748b'],FN=['Cairo','Tajawal','Almarai','Inter','Poppins'],BG=['plain','grad','grid','dots','aurora','mesh','waves','glass','photo1','photo2','photo3','photo4','photo5','photo6','photo7','photo8'],MO=['slide','fade','zoom','rise','none'];
 const bgNames={plain:'plain',grad:'grad',grid:'grid',dots:'dots',aurora:'aurora',mesh:'mesh',waves:'waves',glass:'glass',photo1:'bgPhoto1',photo2:'bgPhoto2',photo3:'bgPhoto3',photo4:'bgPhoto4',photo5:'bgPhoto5',photo6:'bgPhoto6',photo7:'bgPhoto7',photo8:'bgPhoto8'};
-const bgImages={photo1:'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2200&q=85',photo2:'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2200&q=85',photo3:'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2200&q=85',photo4:'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=2200&q=85',photo5:'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=2200&q=85',photo6:'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2200&q=85',photo7:'https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=2200&q=85',photo8:'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2200&q=85',p01:'assets/bg/bg01.jpg',p02:'assets/bg/bg02.jpg',p03:'assets/bg/bg03.jpg',p04:'assets/bg/bg04.jpg',p05:'assets/bg/bg05.jpg',p06:'assets/bg/bg06.jpg',p07:'assets/bg/bg07.jpg',p08:'assets/bg/bg08.jpg',p09:'assets/bg/bg09.jpg',p10:'assets/bg/bg10.jpg',p11:'assets/bg/bg11.jpg',p12:'assets/bg/bg12.jpg',p13:'assets/bg/bg13.jpg',p14:'assets/bg/bg14.jpg',p15:'assets/bg/bg15.jpg',p16:'assets/bg/bg16.jpg',p17:'assets/bg/bg17.jpg',p18:'assets/bg/bg18.jpg',p19:'assets/bg/bg19.jpg',p20:'assets/bg/bg20.jpg',p21:'assets/bg/bg21.jpg',p22:'assets/bg/bg22.jpg',p23:'assets/bg/bg23.jpg',p24:'assets/bg/bg24.jpg',p25:'assets/bg/bg25.jpg',p26:'assets/bg/bg26.jpg',p27:'assets/bg/bg27.jpg',p28:'assets/bg/bg28.jpg',p29:'assets/bg/bg29.jpg',p30:'assets/bg/bg30.jpg'};
+const bgImages={photo1:'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2200&q=85',photo2:'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2200&q=85',photo3:'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2200&q=85',photo4:'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=2200&q=85',photo5:'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=2200&q=85',photo6:'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2200&q=85',photo7:'https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=2200&q=85',photo8:'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2200&q=85',p01:'assets/bg/bg01.webp',p02:'assets/bg/bg02.webp',p03:'assets/bg/bg03.webp',p04:'assets/bg/bg04.webp',p05:'assets/bg/bg05.webp',p06:'assets/bg/bg06.webp',p07:'assets/bg/bg07.webp',p08:'assets/bg/bg08.webp',p09:'assets/bg/bg09.webp',p10:'assets/bg/bg10.webp',p11:'assets/bg/bg11.webp',p12:'assets/bg/bg12.webp',p13:'assets/bg/bg13.webp',p14:'assets/bg/bg14.webp',p15:'assets/bg/bg15.webp',p16:'assets/bg/bg16.webp',p17:'assets/bg/bg17.webp',p18:'assets/bg/bg18.webp',p19:'assets/bg/bg19.webp',p20:'assets/bg/bg20.webp',p21:'assets/bg/bg21.webp',p22:'assets/bg/bg22.webp',p23:'assets/bg/bg23.webp',p24:'assets/bg/bg24.webp',p25:'assets/bg/bg25.webp',p26:'assets/bg/bg26.webp',p27:'assets/bg/bg27.webp',p28:'assets/bg/bg28.webp',p29:'assets/bg/bg29.webp',p30:'assets/bg/bg30.webp'};
 const PHOTOS=[['p01','office'],['p02','office'],['p03','office'],['p04','office'],['p05','office'],['p06','office'],['p07','office'],['p08','office'],['p09','office'],['p10','office'],['p11','city'],['p12','city'],['p13','city'],['p14','city'],['p15','city'],['p16','nature'],['p17','nature'],['p18','nature'],['p19','nature'],['p20','nature'],['p21','arch'],['p22','arch'],['p23','arch'],['p24','arch'],['p25','arch'],['p26','nature'],['p27','nature'],['p28','nature'],['p29','nature'],['p30','nature']];
 const bgPhotoFilter={v:'all'};
 function setBgPhotoFilter(f){bgPhotoFilter.v=f;nav('set')}
@@ -433,7 +433,7 @@ Object.assign(D.ar,{
  backupHint:'لا تتضمن النسخة كلمات المرور أو بيانات تسجيل الدخول. تشمل بيانات أقسام حسابك وإعدادات العرض.',
  backupReady:'تم إنشاء النسخة الاحتياطية.',backupBad:'ملف النسخة الاحتياطية غير صالح أو غير مدعوم.',
  backupConfirm:'سيتم استبدال بيانات أقسام حسابك الحالية بالنسخة المختارة. لن تتغير بيانات الدخول. هل تريد المتابعة؟',
- backupDone:'تمت استعادة النسخة الاحتياطية.',backupFail:'تعذرت الاستعادة؛ لم يتم تغيير بياناتك.'
+ backupDone:'تمت استعادة النسخة الاحتياطية.',backupFail:'تعذرت الاستعادة؛ لم يتم تغيير بياناتك.',snapAuto:'نسخة تلقائية محفوظة على هذا الجهاز',snapNone:'لا توجد نسخة تلقائية بعد. ستُحفظ تلقائياً كل يوم أثناء استخدامك التطبيق، ويمكنك استعادة أيٍّ منها هنا.',snapRestore:'استعادة',snapLast:'آخر نسخة تلقائية',cloudLast:'آخر مزامنة سحابية'
 });
 Object.assign(D.en,{
  recurring:'Recurring transactions',recurringDesc:'Automatically create income or expenses on a schedule.',
@@ -448,7 +448,7 @@ Object.assign(D.en,{
  backupHint:'Backups exclude passwords and sign-in credentials. They include your account sections and display preferences.',
  backupReady:'Backup created.',backupBad:'The backup file is invalid or unsupported.',
  backupConfirm:'This will replace the current data in your account sections with the selected backup. Sign-in details will not change. Continue?',
- backupDone:'Backup restored.',backupFail:'Restore failed; your data was not changed.'
+ backupDone:'Backup restored.',backupFail:'Restore failed; your data was not changed.',snapAuto:'Automatic snapshot saved on this device',snapNone:'No automatic snapshot yet. One is saved automatically every day while you use the app, and you can restore any of them here.',snapRestore:'Restore',snapLast:'Latest automatic snapshot',cloudLast:'Last cloud sync'
 });
 IC.recurring=IC.att;IC.backup=IC.shield;
 for(const k of Object.keys(SEC)){const i=SEC[k].indexOf('tx');if(i>=0)SEC[k].splice(i+1,0,'recurring','backup')}
@@ -515,11 +515,31 @@ const BACKUP_FORMAT='xamiy-backup',BACKUP_VERSION=1;
 const BACKUP_PREF_KEYS=['lang','theme','color','font','bg','mo','speed','hover','sound','notifications','dashboardCharts','dashboardLayout'];
 function backupPreferences(){const p={};for(const k of BACKUP_PREF_KEYS)if(S.p&&Object.prototype.hasOwnProperty.call(S.p,k))p[k]=S.p[k];return p}
 function currentUserData(){const out={};for(const k of Object.keys(S.d||{})){if(k===S.sess||k.startsWith(S.sess+':'))out[k.slice(S.sess.length)]=JSON.parse(JSON.stringify(S.d[k]))}return out}
+function backupPayload(){return{format:BACKUP_FORMAT,version:BACKUP_VERSION,exportedAt:new Date().toISOString(),account:{cur:U()?.cur||'USD',sec:U()?.sec||'personal',secs:U()?.secs||null,setup:U()?.setup||0,secTools:U()?.secTools||null,toolOrder:U()?.toolOrder||null,secCfg:U()?.secCfg||null,links:U()?.links||null,bizs:U()?.bizs||null,curBiz:U()?.curBiz||null},preferences:backupPreferences(),data:currentUserData()}}
 function downloadBackup(){
  try{
-  const payload={format:BACKUP_FORMAT,version:BACKUP_VERSION,exportedAt:new Date().toISOString(),account:{cur:U()?.cur||'USD',sec:U()?.sec||'personal',secs:U()?.secs||null,setup:U()?.setup||0,secTools:U()?.secTools||null,toolOrder:U()?.toolOrder||null,secCfg:U()?.secCfg||null,links:U()?.links||null,bizs:U()?.bizs||null,curBiz:U()?.curBiz||null},preferences:backupPreferences(),data:currentUserData()};
+  const payload=backupPayload();
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='xamiy-backup-'+localDateISO(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(t('backupReady'))
+ }catch(e){toast(t('backupFail'))}
+}
+function readSnapshots(){try{const a=JSON.parse(localStorage.getItem('xamiy-snapshots')||'[]');return(Array.isArray(a)?a:[]).filter(s=>s&&s.payload&&s.payload.format===BACKUP_FORMAT&&s.owner===S.sess)}catch(e){return[]}}
+function maybeAutoSnapshot(){
+ try{
+  if(!S.sess||!U())return;
+  const snaps=readSnapshots();
+  if(snaps.length&&Date.now()-snaps[0].at<20*3600*1000)return;
+  if(!Object.keys(currentUserData()).length)return;
+  snaps.unshift({at:Date.now(),owner:S.sess,payload:backupPayload()});
+  const trimmed=snaps.slice(0,3);
+  try{localStorage.setItem('xamiy-snapshots',JSON.stringify(trimmed))}catch(e){try{localStorage.setItem('xamiy-snapshots',JSON.stringify(trimmed.slice(0,1)))}catch(e2){}}
+ }catch(e){}
+}
+function restoreSnapshot(i){
+ try{
+  const s=readSnapshots()[i];if(!s)return toast(t('backupBad'));
+  if(!validateBackup(s.payload))return toast(t('backupBad'));
+  applyBackupObject(s.payload);
  }catch(e){toast(t('backupFail'))}
 }
 function safeBackupObject(v,depth=0){
@@ -561,7 +581,12 @@ async function restoreBackupFile(input){
  if(file.size>10*1024*1024)return toast(t('backupBad'));
  try{
   const parsed=JSON.parse(await file.text());if(!validateBackup(parsed))return toast(t('backupBad'));
-  if(!confirm(t('backupConfirm')))return;
+  applyBackupObject(parsed);
+ }catch(e){toast(t('backupFail'))}
+}
+function applyBackupObject(parsed){
+ if(!confirm(t('backupConfirm')))return;
+ try{
   const next=JSON.parse(JSON.stringify(S)),prefix=S.sess;
   for(const k of Object.keys(next.d||{}))if(k===prefix||k.startsWith(prefix+':'))delete next.d[k];
   for(const [suffix,data] of Object.entries(parsed.data))next.d[prefix+suffix]=data;
@@ -572,9 +597,14 @@ async function restoreBackupFile(input){
   localStorage.setItem('xamiy',serialized);S=next;applyP();nav(cur);toast(t('backupDone'))
  }catch(e){toast(t('backupFail'))}
 }
-P.backup=()=>'<h2 class="pt">'+t('backup')+'</h2><section class="card"><p class="set-help">'+t('backupDesc')+'</p><p class="set-help">'+t('backupHint')+'</p><div class="backup-actions"><button class="btn" onclick="downloadBackup()">'+t('exportBackup')+'</button><button class="btn g" onclick="document.getElementById(&quot;backupFile&quot;).click()">'+t('importBackup')+'</button></div><input id="backupFile" type="file" accept="application/json,.json" hidden onchange="restoreBackupFile(this)"></section>';
+P.backup=()=>{
+ const snaps=readSnapshots(),lastCloud=+localStorage.getItem('xamiy-cloud-lastpush')||0;
+ const fmt=ts=>ts?new Date(ts).toLocaleString(S.p&&S.p.lang=='ar'?'ar-EG':'en-GB',{dateStyle:'medium',timeStyle:'short'}):'—';
+ const rows=snaps.map((s,i)=>'<div class="li section-item"><span>'+t('snapAuto')+'<br><small>'+fmt(s.at)+'</small></span><span class="row"><button class="chip" onclick="restoreSnapshot('+i+')">'+t('snapRestore')+'</button></span></div>').join('');
+ return '<h2 class="pt">'+t('backup')+'</h2><section class="card"><p class="set-help">'+t('backupDesc')+'</p><p class="set-help">'+t('backupHint')+'</p><div class="backup-actions"><button class="btn" onclick="downloadBackup()">'+t('exportBackup')+'</button><button class="btn g" onclick="document.getElementById(&quot;backupFile&quot;).click()">'+t('importBackup')+'</button></div><input id="backupFile" type="file" accept="application/json,.json" hidden onchange="restoreBackupFile(this)"><p class="set-help">'+t('snapLast')+': '+fmt(snaps.length?snaps[0].at:0)+(lastCloud?'<br>'+t('cloudLast')+': '+fmt(lastCloud):'')+'</p>'+(rows?'<div class="recurring-list">'+rows+'</div>':'<p class="set-help">'+t('snapNone')+'</p>')+'</section>'};
+
 const originalNav=nav;nav=function(k){processRecurring();return originalNav(k)};
-setInterval(()=>{if(S.sess&&U())processRecurring()},60000);
+setInterval(()=>{if(S.sess&&U()){processRecurring();maybeAutoSnapshot()}},60000);maybeAutoSnapshot();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.sess&&U())processRecurring()});
 
 

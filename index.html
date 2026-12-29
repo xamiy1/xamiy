@@ -61,6 +61,7 @@
 
 </head>
 <body>
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى الرئيسي · Skip to content</a>
 <div id="xVeil" hidden><div class="xspin" aria-hidden="true"></div><p id="xVeilTxt" data-i="loadingData"></p></div>
 <script>try{var _xs=JSON.parse(localStorage.getItem('xamiy')||'{}');if(_xs&&_xs.sess){document.getElementById('xVeil').hidden=false;window.__xBootPullPending=1}}catch(e){}</script>
 <div id="land">
@@ -118,8 +119,8 @@
 <div class="pl secs4"><div class="card secchoice on" id="sc-personal" onclick="pick('personal')"><h3 data-i="s1"></h3><small data-i="f1"></small></div><div class="card secchoice" id="sc-businesspro" onclick="pick('businesspro')"><h3 data-i="s4"></h3><small data-i="bpF"></small></div></div>
 <input id="pn" data-ph="name"><select id="pc"></select><br><button class="btn" style="width:100%;margin-top:.8rem" data-i="cont" onclick="fin()"></button></div></div>
 <div id="app" hidden>
-<div class="bar"><button class="ib" id="menu" onclick="drw(1)"></button><button class="ib desktop-side-toggle" id="sideToggle" onclick="toggleDesktopSide()" aria-label="Toggle sidebar"></button><b class="logo">XAMİY</b><span class="sp"></span><div class="cs"><button class="ib lg" onclick="tl()" aria-label="Language"></button><button class="ib" id="bacc" onclick="nav('acc')"></button><button class="ib" id="bth" onclick="tth()"></button><button class="ib" id="bset" onclick="nav('set')"></button></div></div>
-<aside id="side"></aside><main id="main"></main><div id="scrim" onclick="drw(0)"></div><aside id="drw"></aside></div>
+<div class="bar"><button class="ib" id="menu" onclick="drw(1)" aria-label="Open menu"></button><button class="ib desktop-side-toggle" id="sideToggle" onclick="toggleDesktopSide()" aria-label="Toggle sidebar"></button><b class="logo">XAMİY</b><span class="sp"></span><div class="cs"><button class="ib lg" onclick="tl()" aria-label="Language"></button><button class="ib" id="bacc" onclick="nav('acc')" aria-label="Account"></button><button class="ib" id="bth" onclick="tth()" aria-label="Toggle theme"></button><button class="ib" id="bset" onclick="nav('set')" aria-label="Settings"></button></div></div>
+<aside id="side"></aside><main id="main" tabindex="-1"></main><div id="scrim" onclick="drw(0)"></div><aside id="drw"></aside></div>
 <div id="toast" hidden></div>
 <noscript>
   <main style="max-width:720px;margin:2rem auto;padding:1rem;font-family:system-ui,sans-serif;line-height:1.8">

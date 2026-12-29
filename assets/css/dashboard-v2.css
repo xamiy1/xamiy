@@ -136,3 +136,5 @@
 
 /* Flat dashboard pass 2: balance hero and chart card sit flat */
 .dash-chart-card,.dash-balance-hero{box-shadow:var(--sh)!important}
+
+:focus-visible{outline:2px solid var(--a,#6c8cff);outline-offset:2px}

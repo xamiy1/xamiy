@@ -246,7 +246,7 @@ function view() {
   if (!emp(state.focus) || officeOf(emp(state.focus)) !== state.office) { state.focus = ''; state.mode = 'room'; }
   return pageHead('XCompany 2D', T('شركتك كأنك تراها من كاميرات المراقبة.', 'Your company as seen from security cameras.'), btn(I('sliders', 17) + T('ساعات الدوام', 'Working hours'), 'officeShift', '') + btn(I('users', 17) + T('إضافة موظف', 'Add employee'), 'go', 'staff'))
     + `<div class="actions chips" id="office-tabs">${tabsHTML()}</div>
-    <div class="studio" id="office-frame" dir="${dirNow()}"><canvas id="office-canvas" aria-label="${T('مشهد الشركة', 'Company scene')}"></canvas><span class="scan"></span><div id="office-hud"></div></div>
+    <div class="studio" id="office-frame" dir="${dirNow()}"><canvas id="office-canvas" role="img" aria-label="${T('مشهد متحرك لمكتب الشركة: موظفون يعملون ويتحركون، وماكينة قهوة وبراد ماء وقطة. انقر ماكينة القهوة لتشغيلها أو إطفائها، وانقر أي موظف للتركيز عليه.', 'Animated company office scene: employees working and moving, a coffee machine, a water dispenser and a cat. Click the coffee machine to toggle it; click an employee to focus on them.')}"></canvas><p class="visually-hidden">${T('مشهد مكتب متحرك للتوضيح؛ المعلومات النصية الكاملة متاحة في صفحات الموقع الأخرى.', 'Animated office scene for illustration; all text information is available on other pages of the site.')}</p><span class="scan"></span><div id="office-hud"></div></div>
     <div id="office-below">${belowHTML()}</div>`;
 }
 

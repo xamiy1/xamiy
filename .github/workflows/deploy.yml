@@ -49,6 +49,17 @@ jobs:
           cp index.html 404.html CNAME favicon.svg favicon.ico manifest.webmanifest robots.txt sitemap.xml sw.js _site/
           cp -r assets icons personal business advanced pos inventory invoices payroll budgets reports business-pro privacy faq about security apps support _site/
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Minify JS and CSS
+        run: |
+          npm install --no-save --no-audit --no-fund terser@5 clean-css-cli@5
+          find _site/assets -name '*.js' ! -path '*/vendor/*' -print0 | while IFS= read -r -d '' f; do npx terser "$f" -o "$f.min.js" --compress --mangle && mv "$f.min.js" "$f"; done
+          find _site/assets -name '*.css' -print0 | while IFS= read -r -d '' f; do npx cleancss -o "$f.min.css" "$f" && mv "$f.min.css" "$f"; done
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 

@@ -596,7 +596,7 @@
     } catch (e) {}
     if (!uid || !S.sess) return false;
     pushing = true;
-    try { return await pushAll(uid, S.sess); } finally { pushing = false; }
+    try { var r = await pushAll(uid, S.sess); if (r) { try { localStorage.setItem('xamiy-cloud-lastpush', String(Date.now())); } catch (e) {} } return r; } finally { pushing = false; }
   }
 
   async function pullNow() {
