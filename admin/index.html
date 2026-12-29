@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAMİY Support — لوحة الإدارة</title>
+<meta name="description" content="XAMİY Support admin console">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0d1226">
+<link rel="icon" href="https://xamiy.com/favicon.svg" type="image/svg+xml">
+<style>
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:#0d1226;color:#e8ecf7;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;padding:1rem 1rem 3rem}
+  .wrap{max-width:1100px;margin:0 auto}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.3rem 0;flex-wrap:wrap}
+  .brand{display:flex;align-items:baseline;gap:.5rem}
+  .logo{font-weight:900;letter-spacing:.06em;font-size:1.35rem}
+  .bt{color:#4ade80;font-weight:800}
+  .top-actions{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+  .card{background:#141b31;border:1px solid #26304f;border-radius:16px;padding:1.2rem;margin:1rem 0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  h1{font-size:1.4rem;margin:.2rem 0 .6rem}
+  h2{margin:.2rem 0 1rem;font-size:1.2rem}
+  h3{margin:.2rem 0}
+  .muted{color:#8b96b8;font-size:.9rem}
+  .btn{background:#26304f;color:#e8ecf7;border:1px solid #33406b;border-radius:10px;padding:.6rem 1.1rem;font:inherit;font-weight:700;cursor:pointer}
+  .btn.primary{background:#4ade80;color:#052e16;border-color:#4ade80}
+  .btn.warn{background:#f59e0b;color:#2a1500;border-color:#f59e0b}
+  .btn.ghost{background:#1b233d}
+  .btn.sm{padding:.35rem .7rem;font-size:.85rem;border-radius:8px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .wide{width:100%;padding:.8rem}
+  input,select,textarea{background:#0d1226;color:#e8ecf7;border:1px solid #33406b;border-radius:10px;padding:.55rem .7rem;font:inherit;width:100%}
+  label{display:flex;flex-direction:column;gap:.3rem;font-weight:700;font-size:.9rem}
+  .chk{flex-direction:row;align-items:center;gap:.4rem}
+  .chk input{width:auto}
+  .row{display:flex;gap:.6rem;align-items:end;flex-wrap:wrap}
+  .row.tight{align-items:center}
+  .grow{flex:1;min-width:160px}
+  .rowhead{display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.8rem;margin:1rem 0}
+  .stat{background:#141b31;border:1px solid #26304f;border-radius:14px;padding:1rem;text-align:center}
+  .stat b{display:block;font-size:1.6rem}
+  .stat span{color:#8b96b8;font-size:.85rem}
+  .tblwrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.9rem;min-width:640px}
+  th,td{padding:.55rem .6rem;border-bottom:1px solid #26304f;text-align:start;vertical-align:top}
+  th{color:#8b96b8;font-size:.82rem;white-space:nowrap}
+  td{white-space:nowrap}
+  .chipst{display:inline-block;padding:.15rem .6rem;border-radius:999px;font-size:.8rem;font-weight:700}
+  .chipst.ok{background:#14532d;color:#4ade80}
+  .chipst.warn{background:#713f12;color:#fbbf24}
+  .chipst.bad{background:#7f1d1d;color:#fca5a5}
+  .chipst.mut{background:#26304f;color:#a5b4fc}
+  .chips{display:flex;gap:.4rem;margin-top:.7rem;flex-wrap:wrap}
+  .chip{background:#1b233d;border:1px solid #33406b;color:#a5b4fc;border-radius:999px;padding:.25rem .8rem;cursor:pointer;font:inherit;font-size:.85rem}
+  .genout{background:#0d1226;border:1px dashed #33406b;border-radius:12px;padding:.8rem;font-family:ui-monospace,Consolas,monospace;white-space:pre-wrap;margin:.8rem 0;text-align:left}
+  .overlay{position:fixed;inset:0;background:rgba(3,5,12,.75);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:50}
+  .modal{width:min(640px,100%);max-height:92vh;overflow:auto;margin:0}
+  .auth{max-width:440px;margin:3.5rem auto}
+  .auth form{display:flex;flex-direction:column;gap:.7rem;margin-top:1rem}
+  .errtext{color:#fca5a5;min-height:1.2rem}
+  .mono{font-family:ui-monospace,Consolas,monospace}
+  #toast{position:fixed;bottom:1.2rem;left:50%;transform:translate(-50%,16px);opacity:0;pointer-events:none;transition:.25s;background:#4ade80;color:#052e16;font-weight:800;border-radius:12px;padding:.8rem 1.4rem;z-index:60;max-width:92vw;text-align:center}
+  #toast.show{transform:translate(-50%,0);opacity:1}
+  .mt{margin-top:.8rem}
+  code{color:#7dd3fc}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="logo">XAMİY</span><span class="bt">Support</span></div>
+    <div class="top-actions">
+      <span id="adminEmail" class="muted" dir="ltr"></span>
+      <button id="langBtn" class="btn ghost sm">EN</button>
+      <button id="logoutBtn" class="btn ghost sm" data-k="logout" hidden>تسجيل الخروج</button>
+    </div>
+  </header>
+
+  <section id="loginView" class="card auth">
+    <h1 data-k="loginTitle">دخول الإدارة</h1>
+    <p class="muted" data-k="loginD">سجّل دخولك بحساب مالك XAMİY للوصول إلى المشتركين وأكواد التفعيل.</p>
+    <form id="loginForm">
+      <label><span data-k="email">البريد الإلكتروني</span>
+        <input id="liEmail" type="email" dir="ltr" autocomplete="username" required>
+      </label>
+      <label><span data-k="pass">كلمة المرور</span>
+        <input id="liPass" type="password" dir="ltr" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary wide" type="submit" data-k="login">دخول</button>
+    </form>
+    <p id="loginErr" class="errtext"></p>
+  </section>
+
+  <section id="deniedView" class="card auth" hidden>
+    <h1 data-k="deniedT">غير مصرّح</h1>
+    <p class="muted" data-k="deniedD">هذا الحساب ليس ضمن مدراء XAMİY Support. سجّل دخولك بحساب المالك.</p>
+    <button id="deniedOut" class="btn ghost mt" data-k="logout">تسجيل الخروج</button>
+  </section>
+
+  <main id="appView" hidden>
+    <section class="stats" id="stats"></section>
+
+    <section class="card">
+      <h2 data-k="genT">توليد أكواد التفعيل</h2>
+      <div class="row">
+        <label><span data-k="genCount">العدد</span><input id="genCount" type="number" min="1" max="100" value="10"></label>
+        <label><span data-k="genDays">المدة بالأيام</span><input id="genDays" type="number" min="1" max="3650" value="30"></label>
+        <label class="grow"><span data-k="genNote">ملاحظة (اختياري)</span><input id="genNote" type="text"></label>
+        <button id="genBtn" class="btn primary" data-k="genBtn">توليد</button>
+      </div>
+      <div class="chips">
+        <button class="chip" data-days="30">30</button>
+        <button class="chip" data-days="90">90</button>
+        <button class="chip" data-days="180">180</button>
+        <button class="chip" data-days="365">365</button>
+      </div>
+      <div id="genResult"></div>
+    </section>
+
+    <section class="card">
+      <h2 data-k="bulkT">تذكير جماعي بالتجديد</h2>
+      <p class="muted" id="bulkInfo"></p>
+      <button id="bulkBtn" class="btn warn mt" data-k="bulkBtn">إرسال التذكير الآن</button>
+    </section>
+
+    <section class="card">
+      <div class="rowhead">
+        <h2 data-k="usersT">المشتركون</h2>
+        <div class="row">
+          <input id="userQ" type="search" data-kp="searchPh" placeholder="ابحث بالبريد…" style="width:200px">
+          <button id="usersRefresh" class="btn ghost sm" data-k="refresh">تحديث</button>
+        </div>
+      </div>
+      <div class="tblwrap"><table>
+        <thead><tr>
+          <th data-k="thEmail">البريد</th><th data-k="thSince">مشترك منذ</th><th data-k="thPro">Pro حتى</th><th data-k="thDays">المتبقي</th><th data-k="thStatus">الحالة</th><th data-k="thActions">إجراءات</th>
+        </tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table></div>
+      <p id="usersEmpty" class="muted mt" hidden></p>
+    </section>
+
+    <section class="card">
+      <div class="rowhead">
+        <h2 data-k="codesT">أكواد التفعيل</h2>
+        <select id="codeFilter" style="width:auto">
+          <option value="all" data-k="fAll">الكل</option>
+          <option value="free" data-k="fFree">متاحة</option>
+          <option value="used" data-k="fUsed">مستخدمة</option>
+        </select>
+      </div>
+      <div class="tblwrap"><table>
+        <thead><tr>
+          <th data-k="thCode">الكود</th><th data-k="thDuration">المدة</th><th data-k="thState">الحالة</th><th data-k="thUsedBy">استُخدم بواسطة</th><th data-k="thUsedAt">وقت الاستخدام</th><th data-k="thNote">ملاحظة</th><th data-k="thCreated">أُنشئ في</th><th data-k="thActions">إجراءات</th>
+        </tr></thead>
+        <tbody id="codesBody"></tbody>
+      </table></div>
+    </section>
+  </main>
+</div>
+
+<div id="compose" class="overlay" hidden>
+  <div class="modal card">
+    <div class="rowhead"><h3 id="composeTitle"></h3><button id="composeClose" class="btn ghost sm">✕</button></div>
+    <label class="mt"><span data-k="msgTitle">العنوان</span><input id="cTitle" type="text"></label>
+    <label class="mt"><span data-k="msgBody">نص الرسالة</span><textarea id="cBody" rows="7"></textarea></label>
+    <p class="muted mt" id="composeHint" hidden></p>
+    <div class="row mt">
+      <label class="chk"><input id="cPush" type="checkbox" checked> <span data-k="sendPush">إشعار Push</span></label>
+      <label class="chk"><input id="cEmail" type="checkbox" checked> <span data-k="sendEmail">بريد إلكتروني</span></label>
+    </div>
+    <p class="muted" id="composeStatus"></p>
+    <div class="row mt">
+      <button id="cSend" class="btn primary" data-k="send">إرسال</button>
+      <button id="cCancel" class="btn ghost" data-k="cancel">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+"use strict";
+var SUPA='https://xpjrqwyqmgphjrgbtaro.supabase.co';
+var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwanJxd3lxbWdwaGpyZ2J0YXJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNTU4MjMsImV4cCI6MjExMzczMTgyM30.BSEsqhQ2WQUypc-JWfN5SFZLmAcpvx1jVnlzHoAHxvQ';
+var sb=window.supabase.createClient(SUPA,ANON);
+var L={
+ ar:{docSuffix:'لوحة الإدارة',logout:'تسجيل الخروج',loginTitle:'دخول الإدارة',loginD:'سجّل دخولك بحساب مالك XAMİY للوصول إلى المشتركين وأكواد التفعيل.',email:'البريد الإلكتروني',pass:'كلمة المرور',login:'دخول',badLogin:'بيانات الدخول غير صحيحة',deniedT:'غير مصرّح',deniedD:'هذا الحساب ليس ضمن مدراء XAMİY Support. سجّل دخولك بحساب المالك.',statsUsers:'المشتركون',statsPro:'Pro نشط',statsExpired:'Pro منتهٍ',statsFree:'مجاني',codesFree:'أكواد متاحة',codesUsed:'أكواد مستخدمة',new30:'جدد آخر 30 يوم',genT:'توليد أكواد التفعيل',genCount:'العدد',genDays:'المدة بالأيام',genNote:'ملاحظة (اختياري)',genBtn:'توليد',copyAll:'نسخ الكل',copied:'تم النسخ',genDone:'تم توليد الأكواد',bulkT:'تذكير جماعي بالتجديد',bulkD:'إرسال رسالة تذكير لكل مشترك ينتهي اشتراكه خلال 3 أيام أو انتهى حديثاً. العدد:',bulkBtn:'إرسال التذكير الآن',bulkHint:'سيتم تخصيص {name} و{until} و{days} لكل مستخدم تلقائياً عند الإرسال.',usersT:'المشتركون',searchPh:'ابحث بالبريد…',refresh:'تحديث',thEmail:'البريد',thSince:'مشترك منذ',thPro:'Pro حتى',thDays:'المتبقي',thStatus:'الحالة',thActions:'إجراءات',statusPro:'Pro نشط',statusExpired:'منتهٍ',statusFree:'مجاني',remind:'تذكير',remindTo:'تذكير إلى',noUsers:'لا مستخدمون مطابقون',codesT:'أكواد التفعيل',fAll:'الكل',fFree:'متاحة',fUsed:'مستخدمة',thCode:'الكود',thDuration:'المدة',thState:'الحالة',thUsedBy:'استُخدم بواسطة',thUsedAt:'وقت الاستخدام',thNote:'ملاحظة',thCreated:'أُنشئ في',revoke:'إلغاء',codeFree:'متاح',codeUsed:'مستخدم',dayUnit:'يوم',msgTitle:'العنوان',msgBody:'نص الرسالة',sendPush:'إشعار Push',sendEmail:'بريد إلكتروني',send:'إرسال',cancel:'إلغاء',sending:'جارٍ الإرسال…',okSent:'تم الإرسال',errGeneric:'حدث خطأ — حاول مجدداً',defTitle:'تذكير: اشتراك Pro سينتهي قريباً',defBody:'مرحباً {name}،\n\nاشتراك Pro الخاص بك في XAMİY ينتهي بتاريخ {until} (متبقي {days} يوم/أيام).\n\nلتجديد اشتراكك، تواصل معنا عبر صفحة الدعم وسنرسل لك كود التفعيل فوراً.\n\nشكراً لاستخدامك XAMİY',friend:'صديقنا',confirmRevoke:'إلغاء هذا الكود نهائياً؟',confirmExtend:'تمديد اشتراك هذا المستخدم 30 يوماً؟',extendedOk:'تم التمديد حتى',revokedOk:'تم إلغاء الكود',revokedUsed:'لا يمكن إلغاء كود مستخدم'},
+ en:{docSuffix:'Admin Console',logout:'Sign out',loginTitle:'Admin sign-in',loginD:'Sign in with the XAMİY owner account to manage subscribers and activation codes.',email:'Email',pass:'Password',login:'Sign in',badLogin:'Invalid login credentials',deniedT:'Access denied',deniedD:'This account is not an XAMİY Support admin. Sign in with the owner account.',statsUsers:'Users',statsPro:'Active Pro',statsExpired:'Expired Pro',statsFree:'Free',codesFree:'Codes available',codesUsed:'Codes used',new30:'New (30 days)',genT:'Generate activation codes',genCount:'Count',genDays:'Duration (days)',genNote:'Note (optional)',genBtn:'Generate',copyAll:'Copy all',copied:'Copied',genDone:'Codes generated',bulkT:'Bulk renewal reminder',bulkD:'Send a renewal reminder to every subscriber expiring within 3 days or just expired. Count:',bulkBtn:'Send reminder now',bulkHint:'{name}, {until} and {days} are personalized per user automatically.',usersT:'Subscribers',searchPh:'Search by email…',refresh:'Refresh',thEmail:'Email',thSince:'Member since',thPro:'Pro until',thDays:'Days left',thStatus:'Status',thActions:'Actions',statusPro:'Pro active',statusExpired:'Expired',statusFree:'Free',remind:'Remind',remindTo:'Remind',noUsers:'No matching users',codesT:'Activation codes',fAll:'All',fFree:'Available',fUsed:'Used',thCode:'Code',thDuration:'Duration',thState:'Status',thUsedBy:'Used by',thUsedAt:'Used at',thNote:'Note',thCreated:'Created',revoke:'Revoke',codeFree:'Available',codeUsed:'Used',dayUnit:'days',msgTitle:'Title',msgBody:'Message body',sendPush:'Push notification',sendEmail:'Email',send:'Send',cancel:'Cancel',sending:'Sending…',okSent:'Sent',errGeneric:'Something went wrong — try again',defTitle:'Reminder: your Pro subscription is ending soon',defBody:'Hello {name},\n\nYour XAMİY Pro subscription ends on {until} ({days} days left).\n\nTo renew, contact us via the support page and we will send your activation code right away.\n\nThanks for using XAMİY',friend:'friend',confirmRevoke:'Revoke this code permanently?',confirmExtend:'Extend this user by 30 days?',extendedOk:'Extended until',revokedOk:'Code revoked',revokedUsed:'Cannot revoke a used code'}
+};
+var LANG=localStorage.getItem('xamiy-admin-lang')||'ar'; if(!L[LANG])LANG='ar';
+var usersCache=[], codesCache=[], lastStats={}, composeCtx=null, searchTimer=null;
+var $=function(s){return document.querySelector(s)};
+function t(k){return (L[LANG]&&L[LANG][k])||L.en[k]||k}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmtD(iso){if(!iso)return '—'; try{return new Intl.DateTimeFormat(LANG==='ar'?'ar-u-nu-latn':'en',{day:'numeric',month:'short',year:'numeric'}).format(new Date(iso))}catch(e){return String(iso).slice(0,10)}}
+var toastTimer=null;
+function toast(msg){var el=$('#toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(function(){el.classList.remove('show')},3600)}
+function copyText(s){ function done(){toast(t('copied'))} if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(s).then(done).catch(function(){fallback()})}else fallback(); function fallback(){var ta=document.createElement('textarea'); ta.value=s; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy'); done()}catch(e){} ta.remove()} }
+function applyI18n(){
+  document.documentElement.lang=LANG; document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
+  document.title='XAMİY Support — '+t('docSuffix');
+  document.querySelectorAll('[data-k]').forEach(function(el){el.textContent=t(el.dataset.k)});
+  document.querySelectorAll('[data-kp]').forEach(function(el){el.placeholder=t(el.dataset.kp)});
+  $('#langBtn').textContent=LANG==='ar'?'EN':'عربي';
+  renderStats(); renderUsers(); renderCodes(); renderBulk();
+}
+function show(which){ ['loginView','deniedView','appView'].forEach(function(id){document.getElementById(id).hidden=(id!==which)}); $('#logoutBtn').hidden=(which!=='appView'); }
+async function checkAdmin(){ try{ var r=await sb.rpc('is_xamiy_admin'); return !!(r&&!r.error&&r.data===true); }catch(e){ return false; } }
+async function boot(){
+  try{
+    var s=await sb.auth.getSession();
+    var sess=s&&s.data&&s.data.session;
+    if(sess){ $('#adminEmail').textContent=sess.user.email||''; if(await checkAdmin()){ show('appView'); loadAll(); } else show('deniedView'); }
+    else show('loginView');
+  }catch(e){ show('loginView'); }
+}
+async function loadAll(){
+  var q=($('#userQ').value||'').trim();
+  var res=await Promise.all([sb.rpc('admin_stats'),sb.rpc('admin_list_users',{p_q:q}),sb.rpc('admin_list_codes')]);
+  if(res[0].error||res[1].error||res[2].error){ toast(t('errGeneric')); return; }
+  lastStats=res[0].data||{}; renderStats();
+  usersCache=res[1].data||[]; renderUsers(); renderBulk();
+  codesCache=res[2].data||[]; renderCodes();
+}
+async function loadUsersOnly(){
+  var q=($('#userQ').value||'').trim();
+  var r=await sb.rpc('admin_list_users',{p_q:q});
+  if(r.error){ toast(t('errGeneric')); return; }
+  usersCache=r.data||[]; renderUsers(); renderBulk();
+}
+function renderStats(){
+  var cfg=[['users','statsUsers'],['proActive','statsPro'],['proExpired','statsExpired'],['free','statsFree'],['codesFree','codesFree'],['codesUsed','codesUsed'],['new30','new30']];
+  $('#stats').innerHTML=cfg.map(function(c){return '<div class="stat"><b>'+esc(lastStats[c[0]]==null?'—':lastStats[c[0]])+'</b><span>'+t(c[1])+'</span></div>'}).join('');
+}
+function statusOf(u){
+  if(!u.pro_until) return {c:'mut',label:t('statusFree')};
+  if(u.days_left!=null&&u.days_left>=0) return {c:u.days_left<=3?'warn':'ok',label:t('statusPro')};
+  return {c:'bad',label:t('statusExpired')};
+}
+function expiringUsers(){ return usersCache.filter(function(u){return u.pro_until&&u.days_left!=null&&u.days_left<=3}); }
+function renderBulk(){
+  var n=expiringUsers().length;
+  $('#bulkInfo').textContent=t('bulkD')+' '+n;
+  $('#bulkBtn').disabled=!n;
+}
+function renderUsers(){
+  var tb=$('#usersBody'); if(!tb)return;
+  if(!usersCache.length){ tb.innerHTML=''; var e=$('#usersEmpty'); e.hidden=false; e.textContent=t('noUsers'); return; }
+  $('#usersEmpty').hidden=true;
+  tb.innerHTML=usersCache.map(function(u){
+    var st=statusOf(u);
+    var days=(u.days_left==null)?'—':(u.days_left>=0?String(u.days_left):'−'+Math.abs(u.days_left));
+    return '<tr><td dir="ltr" style="text-align:left"><b>'+esc(u.email||'')+'</b>'+(u.name?'<br><small class="muted">'+esc(u.name)+'</small>':'')+'</td>'
+      +'<td>'+fmtD(u.joined_at)+'</td><td>'+fmtD(u.pro_until)+'</td><td>'+days+'</td>'
+      +'<td><span class="chipst '+st.c+'">'+st.label+'</span></td>'
+      +'<td><div class="row tight"><button class="btn sm warn" data-act="remind" data-id="'+esc(u.id)+'">'+t('remind')+'</button><button class="btn sm ghost" data-act="extend" data-id="'+esc(u.id)+'">+30</button></div></td></tr>';
+  }).join('');
+}
+function renderCodes(){
+  var tb=$('#codesBody'); if(!tb)return;
+  var f=$('#codeFilter').value;
+  var rows=codesCache.filter(function(c){return f==='all'||c.status===f});
+  tb.innerHTML=rows.map(function(c){
+    var used=c.status==='used';
+    return '<tr><td class="mono" dir="ltr" style="text-align:left">'+esc(c.code)+'</td>'
+      +'<td>'+esc(c.days)+' '+t('dayUnit')+'</td>'
+      +'<td><span class="chipst '+(used?'mut':'ok')+'">'+(used?t('codeUsed'):t('codeFree'))+'</span></td>'
+      +'<td dir="ltr" style="text-align:left">'+esc(c.used_email||'—')+'</td>'
+      +'<td>'+fmtD(c.used_at)+'</td><td>'+esc(c.note||'—')+'</td><td>'+fmtD(c.created_at)+'</td>'
+      +'<td>'+(used?'—':'<button class="btn sm ghost" data-revoke="'+esc(c.code)+'">'+t('revoke')+'</button>')+'</td></tr>';
+  }).join('');
+}
+function bodyFor(u){
+  var b=t('defBody');
+  b=b.split('{name}').join(u.name||(u.email||'').split('@')[0]||t('friend'));
+  b=b.split('{until}').join(fmtD(u.pro_until));
+  b=b.split('{days}').join(u.days_left==null?'—':String(u.days_left));
+  return b;
+}
+function openCompose(ctx){
+  composeCtx=ctx;
+  $('#composeTitle').textContent=ctx.mode==='bulk'?t('bulkT'):(t('remindTo')+': '+(ctx.user.email||''));
+  $('#cTitle').value=t('defTitle');
+  $('#cBody').value=ctx.mode==='bulk'?t('defBody'):bodyFor(ctx.user);
+  var hint=$('#composeHint'); hint.hidden=ctx.mode!=='bulk'; if(ctx.mode==='bulk')hint.textContent=t('bulkHint');
+  $('#composeStatus').textContent='';
+  $('#cSend').disabled=false;
+  $('#compose').hidden=false;
+}
+function closeCompose(){ $('#compose').hidden=true; composeCtx=null; }
+async function sendOne(u,title,tpl,push,email){
+  var b=tpl.split('{name}').join(u.name||(u.email||'').split('@')[0]||t('friend'));
+  b=b.split('{until}').join(fmtD(u.pro_until));
+  b=b.split('{days}').join(u.days_left==null?'—':String(u.days_left));
+  var r=await sb.functions.invoke('admin-notify',{body:{user_id:u.id,title:title,body:b,url:'./?go=acc',push:push,email:email}});
+  return !r.error;
+}
+async function sendCompose(){
+  if(!composeCtx)return;
+  var title=$('#cTitle').value.trim()||t('defTitle');
+  var tpl=$('#cBody').value.trim(); if(!tpl)return;
+  var push=$('#cPush').checked, email=$('#cEmail').checked;
+  var btn=$('#cSend'), st=$('#composeStatus');
+  btn.disabled=true; st.textContent=t('sending');
+  try{
+    if(composeCtx.mode==='bulk'){
+      var list=expiringUsers(), done=0;
+      for(var i=0;i<list.length;i++){ if(await sendOne(list[i],title,tpl,push,email))done++; st.textContent=t('sending')+' '+done+'/'+list.length; }
+      toast(t('okSent')+' '+done+'/'+list.length); closeCompose();
+    }else{
+      var ok=await sendOne(composeCtx.user,title,tpl,push,email);
+      toast(ok?t('okSent'):t('errGeneric')); if(ok)closeCompose();
+    }
+  }catch(e){ toast(t('errGeneric')); }
+  btn.disabled=false;
+}
+function bind(){
+  $('#langBtn').onclick=function(){ var nl=LANG==='ar'?'en':'ar'; LANG=nl; localStorage.setItem('xamiy-admin-lang',nl); applyI18n(); };
+  $('#loginForm').addEventListener('submit',async function(e){
+    e.preventDefault(); $('#loginErr').textContent='';
+    var r=await sb.auth.signInWithPassword({email:$('#liEmail').value.trim(),password:$('#liPass').value});
+    if(r.error){ $('#loginErr').textContent=t('badLogin'); return; }
+    $('#adminEmail').textContent=(r.data.user&&r.data.user.email)||'';
+    if(await checkAdmin()){ show('appView'); loadAll(); } else show('deniedView');
+  });
+  async function doLogout(){ try{await sb.auth.signOut()}catch(e){} $('#adminEmail').textContent=''; show('loginView'); }
+  $('#logoutBtn').onclick=doLogout; $('#deniedOut').onclick=doLogout;
+  $('#usersRefresh').onclick=loadAll;
+  $('#userQ').addEventListener('input',function(){ clearTimeout(searchTimer); searchTimer=setTimeout(loadUsersOnly,350); });
+  document.querySelectorAll('[data-days]').forEach(function(ch){ ch.onclick=function(){ $('#genDays').value=ch.dataset.days; }; });
+  $('#genBtn').onclick=async function(){
+    var count=Math.min(100,Math.max(1,parseInt($('#genCount').value||'10',10)||10));
+    var days=Math.min(3650,Math.max(1,parseInt($('#genDays').value||'30',10)||30));
+    var note=$('#genNote').value.trim();
+    var btn=$('#genBtn'); btn.disabled=true;
+    var r=await sb.rpc('admin_gen_codes',{p_days:days,p_count:count,p_note:note});
+    btn.disabled=false;
+    if(r.error){ toast(t('errGeneric')); return; }
+    var codes=r.data||[];
+    $('#genResult').innerHTML='<div class="genout">'+codes.map(esc).join('\n')+'</div><button id="copyGen" class="btn sm ghost">'+t('copyAll')+'</button>';
+    var cb=$('#copyGen'); if(cb)cb.onclick=function(){copyText(codes.join('\n'))};
+    toast(t('genDone')+' ('+codes.length+')');
+    loadAll();
+  };
+  $('#codeFilter').onchange=renderCodes;
+  $('#usersBody').addEventListener('click',async function(e){
+    var b=e.target.closest('[data-act]'); if(!b)return;
+    var u=usersCache.find(function(x){return x.id===b.dataset.id}); if(!u)return;
+    if(b.dataset.act==='remind'){ openCompose({mode:'single',user:u}); }
+    else if(b.dataset.act==='extend'){
+      if(!confirm(t('confirmExtend')))return;
+      var r=await sb.rpc('admin_extend_user',{p_uid:u.id,p_days:30});
+      if(r.error){ toast(t('errGeneric')); return; }
+      toast(t('extendedOk')+' '+fmtD(r.data&&r.data.until)); loadAll();
+    }
+  });
+  $('#codesBody').addEventListener('click',async function(e){
+    var b=e.target.closest('[data-revoke]'); if(!b)return;
+    if(!confirm(t('confirmRevoke')))return;
+    var r=await sb.rpc('admin_revoke_code',{p_code:b.dataset.revoke});
+    if(r.error){ toast(t('errGeneric')); return; }
+    if(r.data&&r.data.ok){ toast(t('revokedOk')); loadAll(); }
+    else toast(r.data&&r.data.error==='used'?t('revokedUsed'):t('errGeneric'));
+  });
+  $('#bulkBtn').onclick=function(){ if(expiringUsers().length)openCompose({mode:'bulk'}); };
+  $('#cSend').onclick=sendCompose;
+  $('#cCancel').onclick=closeCompose;
+  $('#composeClose').onclick=closeCompose;
+  $('#compose').addEventListener('click',function(e){ if(e.target===$('#compose'))closeCompose(); });
+}
+bind();
+applyI18n();
+boot();
+})();
+</script>
+</body>
+</html>
