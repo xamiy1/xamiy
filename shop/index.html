@@ -57,11 +57,10 @@
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function fail(){main.innerHTML='<div class="err">'+t.err+'</div>'}
   if(!token){fail();return}
-  fetch(SUPA+'/rest/v1/shared_snapshots?token=eq.'+encodeURIComponent(token)+'&select=title,data,expires_at',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}})
+  fetch(SUPA+'/functions/v1/shared-view',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify({token:token})})
     .then(function(r){return r.json()})
-    .then(function(rows){
-      var row=rows&&rows[0]; if(!row||!row.data||!row.data.shop)return fail();
-      if(row.expires_at&&Date.now()>new Date(row.expires_at).getTime())return fail();
+    .then(function(res){
+      var row=(res&&res.ok)?{title:res.title,data:res.data}:null; if(!row||!row.data||!row.data.shop)return fail();
       var shop=row.data.shop, prods=shop.products||[], wa=String(shop.wa||'').replace(/[^\d]/g,'');
       var cur=(row.data.currency||'USD');
       function money(v){try{return new Intl.NumberFormat(lang==='ar'?'ar-u-nu-latn':'en',{style:'currency',currency:cur}).format(+v||0)}catch(e){return (+v||0)+' '+cur}}
