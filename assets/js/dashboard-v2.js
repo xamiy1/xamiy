@@ -75,7 +75,7 @@ ${bpOwned().length?`<h4 style="margin:1.4rem 0 .6rem">${t('s4')} — ${t('bpComp
 <button class="btn g" onclick="swap()">${ic('swap',16)} ${t('switch')}</button>
 <button class="btn g neg" onclick="resetDataAll()">${ic('trash',16)} ${t('resetAll')}</button>
 <button class="btn g" onclick="logout()">${ic('out',16)} ${t('logout')}</button>
-</div><div class="account-backup">${P.backup()}</div>`};
+</div>${accExtraHTML()}<div class="account-backup">${P.backup()}</div>`};
 function setDashChart(k,v){const c=dashChartPrefs();c[k]=k==='period'?Number(v):v;save();nav(cur==='dash'?'dash':'set')}
 const baseSettingsRenderer=P.set;
 P.set=function(){

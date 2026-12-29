@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAMİY — ملخص مشترك</title>
+<meta name="description" content="ملخص مالي مشترك للاطلاع — XAMİY shared summary">
+<meta name="robots" content="noindex,nofollow">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;background:#0d1226;color:#e8ecf7;padding:1.2rem}
+  .wrap{max-width:640px;margin:0 auto}
+  .top{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem}
+  .logo{font-weight:900;letter-spacing:.06em;font-size:1.25rem}
+  .card{background:#141b31;border:1px solid #26304f;border-radius:18px;padding:1.4rem;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+  h1{margin:.2rem 0 .1rem;font-size:1.4rem}
+  .muted{color:#8b96b8;font-size:.9rem}
+  table{width:100%;border-collapse:collapse;margin:1rem 0}
+  td,th{padding:.55rem .3rem;border-bottom:1px solid #26304f;text-align:start}
+  th{color:#8b96b8;font-weight:600;font-size:.85rem}
+  td.num,th.num{text-align:end}
+  .pos{color:#4ade80}.neg{color:#f87171}
+  .err{background:#3a1626;border:1px solid #6d243f;border-radius:14px;padding:1rem}
+  .foot{margin-top:1rem;text-align:center;color:#8b96b8;font-size:.85rem}
+  a{color:#7dd3fc}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="logo">XAMİY</span><span class="muted" id="sub"></span></div>
+  <div class="card" id="main"><p>…</p></div>
+  <p class="foot"><a href="https://xamiy.com/">XAMİY</a></p>
+</div>
+<script>
+(function(){
+  var L={
+    ar:{shared:'ملخص مشترك للاطلاع',generated:'أُنشئ في',balance:'الرصيد',income:'الدخل هذا الشهر',expenses:'المصروف هذا الشهر',networth:'صافي الثروة',lowstock:'مخزون منخفض',recent:'أحدث الحركات',err:'رابط غير صحيح أو منتهٍ أو تم إلغاؤه.',loading:'جارٍ التحميل…',readonly:'نسخة للاطلاع فقط'},
+    en:{shared:'Shared summary (read-only)',generated:'Generated',balance:'Balance',income:'Income this month',expenses:'Expenses this month',networth:'Net worth',lowstock:'Low stock',recent:'Recent activity',err:'This link is invalid, expired or revoked.',loading:'Loading…',readonly:'Read-only copy'},
+    tr:{shared:'Paylaşılan özet (salt okunur)',generated:'Oluşturuldu',balance:'Bakiye',income:'Bu ay gelir',expenses:'Bu ay gider',networth:'Net servet',lowstock:'Düşük stok',recent:'Son hareketler',err:'Bu bağlantı geçersiz, süresi dolmuş veya iptal edilmiş.',loading:'Yükleniyor…',readonly:'Salt okunur kopya'}
+  };
+  var lang=(navigator.language||'ar').slice(0,2); if(!L[lang])lang='ar';
+  var t=L[lang];
+  document.documentElement.lang=lang; document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.title='XAMİY — '+t.shared;
+  document.getElementById('sub').textContent=t.readonly;
+  var main=document.getElementById('main'); main.innerHTML='<p>'+t.loading+'</p>';
+  var m=/[#?&]t=([^&#]+)/.exec(location.hash+location.search);
+  var token=m?decodeURIComponent(m[1]):'';
+  var SUPA='https://xpjrqwyqmgphjrgbtaro.supabase.co';
+  var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwanJxd3lxbWdwaGpyZ2J0YXJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNTU4MjMsImV4cCI6MjExMzczMTgyM30.BSEsqhQ2WQUypc-JWfN5SFZLmAcpvx1jVnlzHoAHxvQ';
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function money(v,cur){try{return new Intl.NumberFormat(lang==='ar'?'ar-u-nu-latn':'en',{style:'currency',currency:cur||'USD'}).format(+v||0)}catch(e){return (+v||0)+' '+(cur||'USD')}}
+  function fail(){main.innerHTML='<div class="err">'+t.err+'</div>'}
+  if(!token){fail();return}
+  fetch(SUPA+'/rest/v1/shared_snapshots?token=eq.'+encodeURIComponent(token)+'&select=title,data,expires_at',{headers:{apikey:ANON,Authorization:'Bearer '+ANON}})
+    .then(function(r){return r.json()})
+    .then(function(rows){
+      var row=rows&&rows[0]; if(!row||!row.data)return fail();
+      if(row.expires_at&&Date.now()>new Date(row.expires_at).getTime())return fail();
+      var d=row.data, cur=d.currency||'USD';
+      var rows2=(d.recent||[]).map(function(x){return '<tr><td>'+esc(x.n)+'<br><small class="muted">'+esc(x.d||'')+'</small></td><td class="num '+(x.t==='i'?'pos':'neg')+'">'+(x.t==='i'?'+':'−')+money(x.a,cur)+'</td></tr>'}).join('');
+      var low=(d.lowStock||[]).map(function(s){return '<div>• '+esc(s)+'</div>'}).join('');
+      main.innerHTML='<h1>'+esc(d.title||row.title||'XAMİY')+'</h1>'
+        +'<p class="muted">'+t.shared+' · '+t.generated+' '+esc(d.generatedAt?new Date(d.generatedAt).toLocaleString(lang):'')+'</p>'
+        +'<table>'
+        +'<tr><th>'+t.balance+'</th><td class="num"><b>'+money(d.balance,cur)+'</b></td></tr>'
+        +'<tr><th>'+t.income+'</th><td class="num pos">'+money(d.income,cur)+'</td></tr>'
+        +'<tr><th>'+t.expenses+'</th><td class="num neg">'+money(d.expenses,cur)+'</td></tr>'
+        +(d.netWorth!=null?'<tr><th>'+t.networth+'</th><td class="num">'+money(d.netWorth,d.netWorthCur||cur)+'</td></tr>':'')
+        +'</table>'
+        +(low?'<h3>'+t.lowstock+'</h3>'+low:'')
+        +(rows2?'<h3>'+t.recent+'</h3><table>'+rows2+'</table>':'');
+    })
+    .catch(fail);
+})();
+</script>
+</body>
+</html>

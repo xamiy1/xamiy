@@ -157,7 +157,7 @@
         secs: u.secs || null, setup: u.setup ? 1 : 0, sec: u.sec || 'personal',
         sec_tools: u.secTools || null, tool_order: u.toolOrder || null,
         sec_cfg: u.secCfg || null, links: u.links || null, bizs: u.bizs || null,
-        cur_biz: u.curBiz || null, sec9: u.sec9 || null, updated_at: now
+        cur_biz: u.curBiz || null, sec9: u.sec9 || null, ref_code: (u.refCode || (typeof referralCode === 'function' ? (u.refCode = referralCode()) : null)), updated_at: now
       }, { onConflict: 'id' });
       if (pr && pr.error) throw pr.error;
       var keys = Object.keys(S.d || {}).filter(function (k) { return k === em || k.indexOf(em + ':') === 0; });
@@ -721,4 +721,20 @@
   if (typeof document !== 'undefined' && document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () { init(); });
   } else { init(); }
+  function tok24(){var a=new Uint8Array(18);crypto.getRandomValues(a);var s='';a.forEach(function(x){s+=String.fromCharCode(x)});return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+  async function fxInvoke(name, body) { var cl = getClient(); if (!cl) return { configured: false }; try { var r = await cl.functions.invoke(name, { body: body || {} }); if (r && r.error) return { configured: false }; return r.data || { configured: false }; } catch (e) { return { configured: false }; } }
+  window.XCloudExtra = {
+    createCheckout: async function (origin) { return fxInvoke('create-checkout', { origin: origin }); },
+    sendEmailReport: async function (p) { return fxInvoke('email-report', p || {}); },
+    bankSync: async function () { return fxInvoke('bank-sync', {}); },
+    assistant: async function (p) { return fxInvoke('assistant', p || {}); },
+    fetchPro: async function () { var cl = getClient(); if (!cl || !uid) return; try { var r = await cl.from('profiles').select('plan,pro_until').eq('id', uid).single(); if (r.data && S.users && S.users[email]) { if (r.data.pro_until) S.users[email].proUntil = r.data.pro_until; if (r.data.plan) S.users[email].plan = r.data.plan; save(); } } catch (e) {} },
+    upsertEmailSettings: async function (to) { var cl = getClient(); if (!cl || !uid) return false; try { var r = await cl.from('email_reports').upsert({ user_id: uid, recipient: to, active: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }); return !(r && r.error); } catch (e) { return false; } },
+    createSharedSnapshot: async function (data) { var cl = getClient(); if (!cl || !uid) return null; try { var token = tok24(); var r = await cl.from('shared_snapshots').insert({ owner_id: uid, token: token, title: (data && data.title) || 'XAMIY', data: data, expires_at: new Date(Date.now() + 30 * 864e5).toISOString() }).select('token').single(); return (r && r.data) || null; } catch (e) { return null; } },
+    revokeSharedSnapshots: async function () { var cl = getClient(); if (!cl || !uid) return false; try { var r = await cl.from('shared_snapshots').delete().eq('owner_id', uid); return !(r && r.error); } catch (e) { return false; } },
+    inviteMember: async function (em) { var cl = getClient(); if (!cl || !uid) return false; try { var r = await cl.from('workspace_members').insert({ owner_id: uid, owner_email: email, member_email: String(em || '').toLowerCase(), role: 'viewer' }); return !(r && r.error); } catch (e) { return false; } },
+    recordReferral: async function (code) { var cl = getClient(); if (!cl || !uid || !code) return false; try { var rpc = await cl.rpc('referral_referrer', { p_code: code }); var rid = rpc && rpc.data; if (!rid || rid === uid) return false; var r = await cl.from('referrals').insert({ code: code, referrer_id: rid, referred_id: uid, referred_email: email }); return !(r && r.error); } catch (e) { return false; } },
+    fetchReferralCount: async function () { var cl = getClient(); if (!cl || !uid) return; try { var r = await cl.from('referrals').select('id', { count: 'exact', head: true }).eq('referrer_id', uid); if (r && !r.error && S.users && S.users[email]) { var n = r.count || 0; S.users[email].refCount = n; try { localStorage.setItem('xamiy-refcount-' + email, String(n)); } catch (e) {} save(); } } catch (e) {} }
+  };
+  try { setInterval(function () { try { if (window.__saveDirty && email && uid && !suppress && !pushing) { window.__saveDirty = 0; pushNow(); } } catch (e) {} }, 4000); } catch (e) {}
 })();
