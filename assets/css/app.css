@@ -974,3 +974,7 @@ body.vip-open{overflow:hidden}
 .vip-trial{margin-top:.7rem;background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.4);border-radius:12px;padding:.55rem .8rem;font-size:.86rem}
 .vip-trial.warn{background:rgba(255,90,90,.12);border-color:rgba(255,90,90,.5);color:#ffb3b3}
 .vip-box{box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(212,175,55,.15),0 0 60px rgba(212,160,23,.12)}
+
+/* ---- v65: referrals ---- */
+.ref-logo-prev{display:flex;justify-content:center;background:rgba(255,255,255,.04);border-radius:14px;padding:1rem;overflow:hidden}
+.ref-logo-prev svg{max-width:100%;height:auto}
