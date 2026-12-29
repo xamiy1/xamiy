@@ -297,11 +297,20 @@ function tripPos(tr, dist) {
 function tripFrame(tr, t) {
   const el = t - tr.t0;
   if (el < 0) return null;
-  if (el < tr.dur) { const d = el / 1000 * SPEED, p = tripPos(tr, d); return { x: p.x, z: p.z, dirx: p.dirx, dirz: p.dirz, phase: d * 3.2, moving: true, drink: 0 }; }
+  const easeIO = (u) => u * u * (3 - 2 * u);
+  const at = (d, back) => {
+    const p = tripPos(tr, d);
+    const a = tripPos(tr, Math.max(0, d - 0.15)), b = tripPos(tr, Math.min(tr.total, d + 0.15));
+    let dx = b.x - a.x, dz = b.z - a.z;
+    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    if (back) { dx = -dx; dz = -dz; }
+    return { x: p.x, z: p.z, dirx: dx, dirz: dz, phase: d * 3.2 };
+  };
+  if (el < tr.dur) return Object.assign(at(easeIO(el / tr.dur) * tr.total, false), { moving: true, drink: 0 });
   const de = el - tr.dur;
   if (de < tr.drinkDur) { const p = tripPos(tr, tr.total); return { x: p.x, z: p.z, dirx: 0, dirz: -1, phase: tr.total * 3.2, moving: false, drink: min(1, de / 350), atMachine: true, drinkEl: de }; }
   const be = de - tr.drinkDur;
-  if (be < tr.dur) { const d = Math.max(0, tr.total - be / 1000 * SPEED), p = tripPos(tr, d); return { x: p.x, z: p.z, dirx: -p.dirx, dirz: -p.dirz, phase: d * 3.2, moving: true, drink: 0 }; }
+  if (be < tr.dur) return Object.assign(at((1 - easeIO(be / tr.dur)) * tr.total, true), { moving: true, drink: 0, justLeft: be });
   return null;
 }
 function startTrip(e, kind, t, room) {
@@ -312,16 +321,19 @@ function startTrip(e, kind, t, room) {
   trips[e.id] = tr;
 }
 function scheduleTripSoon(kind) {
-  const cands = members().filter((e) => !trips[e.id] && e.id !== state.focus);
+  const cands = members().filter((e) => e.id !== state.focus);
   if (!cands.length) return;
-  const e = cands[Math.floor(Math.random() * cands.length)];
+  const free = cands.filter((e) => !trips[e.id]);
+  const pool = free.length ? free : cands;
+  const e = pool[Math.floor(Math.random() * pool.length)];
   pendingTrip = { id: e.id, kind, at: window.performance.now() + 1100 };
 }
 function updateTrips(t, room) {
   if (pendingTrip && t >= pendingTrip.at) {
     const e = emp(pendingTrip.id);
-    if (e && !trips[e.id]) startTrip(e, pendingTrip.kind, t, room);
-    pendingTrip = null;
+    if (e && !trips[e.id] && e.id !== state.focus) { startTrip(e, pendingTrip.kind, t, room); pendingTrip = null; }
+    else if (!e) pendingTrip = null;
+    else pendingTrip.at = t + 1200; // busy or focused: try again shortly
   }
   if (state.mode === 'room' && !state.arrange && !still()) {
     members().forEach((e) => {
@@ -420,8 +432,15 @@ function draw(now) {
     const e = emp(id); if (!e) return null;
     const tr = trips[id];
     return { at: [f.x, 0.9, f.z], draw: () => {
-      const w = S.walker(ctx, v, f.x, f.z, look(e), { t, seed: (hash(e.id) % 628) / 100, still: still(), moving: f.moving, phase: f.phase, dirx: f.dirx, dirz: f.dirz, drink: f.drink });
-      if (w && f.atMachine && tr) { const showAt = tr.train ? 300 : 500; if (f.drinkEl > showAt && f.drinkEl < tr.drinkDur - 150) { const sc = min(1, (f.drinkEl - showAt) / 220); S.bubble(ctx, { x: w.head.x, y: w.head.y - Math.sin(t / 280) * w.head.r * 0.07, r: w.head.r }, tr.emoji, 0.45 + 0.55 * sc); } }
+      const annoyed = !!(tr && tr.train && !coffeeOn());
+      const w = S.walker(ctx, v, f.x, f.z, look(e), { t, seed: (hash(e.id) % 628) / 100, still: still(), moving: f.moving, phase: f.phase, dirx: f.dirx, dirz: f.dirz, drink: annoyed ? 0 : f.drink, annoyed });
+      if (w && tr) {
+        const emojiNow = tr.kind === 'coffee' && coffeeOn() ? (tr.train ? '☕' : tr.emoji) : tr.emoji;
+        let showT = 0;
+        if (f.atMachine && f.drinkEl > (annoyed ? 250 : 450) && f.drinkEl < tr.drinkDur - 100) showT = f.drinkEl;
+        else if (f.justLeft !== undefined && f.justLeft < 1000) showT = 1000 - f.justLeft;
+        if (showT) { const sc = min(1, showT / 240); S.bubble(ctx, { x: w.head.x, y: w.head.y - Math.sin(t / 280) * w.head.r * 0.07, r: w.head.r }, emojiNow, 0.5 + 0.5 * sc); }
+      }
     } };
   }).filter(Boolean);
   const items = [
@@ -429,7 +448,7 @@ function draw(now) {
     { at: [x - 0.45, 0.6, z - 0.55], draw: () => S.plant(ctx, v, x - 0.45, z - 0.55, t, false) },
     { at: [x - 0.6, 0.6, -z + 0.45], draw: () => { S.coffee(ctx, v, x - 0.6, -z + 0.45, t, { on: coffeeOn(), brewing: toy('coffee') < 3 }); const p = v.P([x - 0.6, 0.8, -z + 0.45]); hits.push({ toy: 'coffee', rect: { x: p.x - p.s * 0.4, y: p.y - p.s * 0.8, w: p.s * 0.8, h: p.s * 1.5 } }); } },
     { at: [-x + 1.25, 0.6, -z + 0.45], draw: () => { S.water(ctx, v, -x + 1.25, -z + 0.45, t, toy('water') < 2.5); const p = v.P([-x + 1.25, 0.8, -z + 0.45]); hits.push({ toy: 'water', rect: { x: p.x - p.s * 0.4, y: p.y - p.s * 0.9, w: p.s * 0.8, h: p.s * 1.6 } }); } },
-    { at: [-x + 0.9, 0.2, z - 0.45], draw: () => { const r = S.cat(ctx, v, -x + 0.9, z - 0.45, t, toy('cat')); if (r) hits.push({ toy: 'cat', rect: r }); } },
+    { at: [-x + 0.9, 0.2, z - 0.45], draw: () => { const r = S.cat(ctx, v, -x + 0.9, z - 0.45, t, toy('cat')); if (r) { hits.push({ toy: 'cat', rect: r }); if (toy('cat') < 1.5) S.bubble(ctx, { x: r.x + r.w / 2, y: r.y + r.h * 0.15, r: r.w * 0.4 }, '🐾', min(1, toy('cat') * 2) * 0.6 + 0.4); } } },
     ...room.people.map((e) => {
       const seat = drag && drag.id === e.id && drag.pos ? drag.pos : room.seats.get(e.id);
       return { at: [seat.x, 0.8, seat.z + 0.3], id: e.id, draw: () => {
