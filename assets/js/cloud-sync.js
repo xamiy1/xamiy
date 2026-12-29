@@ -738,6 +738,7 @@
   };
   try { setInterval(function () { try { if (window.__saveDirty && email && uid && !suppress && !pushing) { window.__saveDirty = 0; pushNow(); } } catch (e) {} }, 4000); } catch (e) {}
   try { Object.assign(window.XCloudExtra, {
+    redeemCode: async function (code) { var cl = getClient(); if (!cl || !uid) return { ok: false, error: 'auth' }; try { var r = await cl.rpc('redeem_code', { p_code: code }); if (r && r.error) return { ok: false, error: 'invalid' }; return (r && r.data) || { ok: false, error: 'invalid' }; } catch (e) { return { ok: false, error: 'invalid' }; } }, 
     bankInstitutions: async function (country) { return fxInvoke('bank-sync', { action: 'institutions', country: country }); },
     bankCreateLink: async function (inst, redirect) { return fxInvoke('bank-sync', { action: 'link', institution_id: inst, redirect_url: redirect }); },
     saveReportSnapshot: async function (summary) { var cl = getClient(); if (!cl || !uid || !summary) return false; try { var wk = new Date().toISOString().slice(0, 10); var r = await cl.from('report_snapshots').upsert({ user_id: uid, week: wk, summary: summary }, { onConflict: 'user_id,week' }); return !(r && r.error); } catch (e) { return false; } },
