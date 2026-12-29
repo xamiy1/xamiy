@@ -554,7 +554,23 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   assert($('.pres-play') && $('#presPlayStage'), 'fullscreen player opened');
   w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   assert(!$('.pres-play'), 'Escape stops the player');
-  ok('presentations: 240 templates, template deck, add/edit/autosave escaped, player');
+  const laySel = d.querySelector('[data-pfs="lay"]');
+  laySel.value = 'split';
+  laySel.dispatchEvent(new w.Event('change', { bubbles: true }));
+  click('presImg', d.querySelector('[data-a="presImg"]').dataset.id);
+  await sleep(600);
+  assert(comp().decks[0].slides.some((x) => x.img), 'real slide image selected and saved');
+  assert($('.pres-stage .ps-splitimg'), 'stage shows the real image');
+  const laySel2 = d.querySelector('[data-pfs="lay"]');
+  laySel2.value = 'donut';
+  laySel2.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert($('.pres-stage .ps-donut'), 'donut chart rendered on stage');
+  const stv0 = d.querySelector('[data-pf="stv0"]');
+  stv0.value = '60';
+  stv0.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await sleep(600);
+  assert(comp().decks[0].slides.some((x) => x.lay === 'donut' && x.st[0].v === '60'), 'chart data saved');
+  ok('presentations: 240 templates, template deck, real images, donut chart, add/edit/autosave escaped, player');
 
   // Phase 3: an employee with a key signs in on a fresh device (empty local DB) via the cloud RPC mock
   const savedRaw = w.localStorage.getItem('xamiy-business-pro-v1');
