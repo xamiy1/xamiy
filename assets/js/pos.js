@@ -51,7 +51,7 @@
  window.posRefreshPayment=()=>{const r=document.getElementById('posReceived');if(r&&document.getElementById('posMethod')?.value!=='cash')r.value=totals().total;posRefreshTotals()};
  window.posCompleteSale=()=>{
   if(window.posCheckoutBusy)return;window.posCheckoutBusy=true;
-  try{if(typeof isPro==='function'&&!isPro()){const _x=d(),_mk=ym(new Date()),_cnt=(_x.posSales||[]).filter(sv=>String(sv.createdAt||'').slice(0,7)===_mk).length;if(_cnt>=100){window.posCheckoutBusy=false;return toast(tr('posLimitT'))}}}catch(e){}
+  try{const _tier=(typeof planTier==='function')?planTier():'free';const _cap=_tier=='free'?100:_tier=='normal'?500:Infinity;if(_cap!==Infinity){const _x=d(),_mk=ym(new Date()),_cnt=(_x.posSales||[]).filter(sv=>String(sv.createdAt||'').slice(0,7)===_mk).length;if(_cnt>=_cap){window.posCheckoutBusy=false;return toast(_tier=='free'?tr('posLimitT'):tr('limitReachedT'))}}}catch(e){}
   const x=d(),lines=cart().map(l=>{const p=x.inventory.find(q=>String(q.id)===String(l.productId));return p?{productId:p.id,name:p.name,sku:p.sku||'',qty:Number(l.qty),unitPrice:Number(p.price)||0,cost:Number(p.cost)||0}:null}).filter(Boolean);
   const c=totals(),method=document.getElementById('posMethod')?.value||'cash',received=Number(document.getElementById('posReceived')?.value),customer=document.getElementById('posCustomer')?.value.trim()||'';
   if(!lines.length||lines.length!==cart().length||!Number.isFinite(c.sub)||c.sub<=0||!Number.isFinite(c.total)||c.total<=0||!Number.isFinite(c.discount)||c.discount<0||c.discount>100||!Number.isFinite(c.tax)||c.tax<0||c.tax>100||!Number.isFinite(received)||(method!=='credit'&&received<c.total)||!['cash','card','transfer','credit'].includes(method)){window.posCheckoutBusy=false;return toast(tr('posInvalid'))}
