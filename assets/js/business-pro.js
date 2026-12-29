@@ -960,8 +960,26 @@ function stepModal(toolId, stepId) {
 }
 
 /* ---------- owner: employees and company ---------- */
+async function bpImportEmployees(input) {
+  const f = input.files && input.files[0]; input.value = ''; if (!f || !co()) return;
+  try {
+    const buf = await f.arrayBuffer(); let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('windows-1256').decode(buf); }
+    const rows = text.split(/\r?\n/).map((r) => r.split(',').map((c) => c.trim().replace(/^"|"$/g, ''))).filter((r) => r[0]);
+    let added = 0, skipped = 0;
+    for (const r of rows) {
+      const name = (r[0] || '').trim();
+      if (!name || /^(name|الاسم)$/i.test(name)) { skipped++; continue; }
+      try { await addEmployee(co(), name, (r[1] || '').trim(), (r[3] || '').trim() ? (r[3] || '').trim().toUpperCase() : null, '', (r[2] || '').trim()); added++; }
+      catch (e) { skipped++; }
+    }
+    render();
+    toast(added + ' ' + T('موظف تم استيراده', 'employees imported') + (skipped ? ' · ' + skipped + ' ' + T('تم تخطيه', 'skipped') : ''));
+  } catch (e) { toast(T('تعذر الاستيراد', 'Import failed'), true); }
+}
+window.bpImportEmployees = bpImportEmployees;
 function staffView() {
-  return shell(pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary'))
+  return shell('<input type="file" id="bpEmpCsvInput" accept=".csv,text/csv" hidden onchange="bpImportEmployees(this)">' + pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary') + btn(T('استيراد CSV', 'Import CSV'), 'importEmpCsv'))
     + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}${e.email ? ' • ' + esc(e.email) : ''}</small></div>${e.noKey ? `<span class="badge bad">${T('بدون رمز أمان', 'No security code')}</span>` : e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
       ${e.noKey ? `<p class="muted">${T('موظف فقط: بلا مفتاح دخول وبلا أي صلاحيات.', 'Employee only: no access key and no permissions.')}</p>`
         + `<div class="actions">${btn(I('key', 15) + T('إصدار مفتاح له لاحقاً', 'Issue a key later'), 'rekey', e.id, 'sm primary')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`
@@ -1257,6 +1275,7 @@ const ownerActions = {
   step: (id, el) => stepModal(id, el.dataset.step),
   stepUp: (id, el) => { const flow = tool(id).flow, i = flow.findIndex((s) => s.id === el.dataset.step); if (i > 0) { flow.splice(i - 1, 0, flow.splice(i, 1)[0]); save(); render(); } },
   stepDel: (id, el) => confirmBox(T('إزالة الخطوة؟ العمليات التي لم يبقَ لها توقيع مطلوب ستُعتمد.', 'Remove the step? Operations with no remaining signature become approved.'), () => { const t = tool(id); t.flow = t.flow.filter((s) => s.id !== el.dataset.step); C.settle(t); save(); render(); }),
+  importEmpCsv: () => { document.getElementById('bpEmpCsvInput')?.click(); },
   newEmp: () => {
     const rooms = companyOffices(co()).map((o, i) => [o.id, `${o.name || (i === 0 ? T('الغرفة الرئيسية', 'Main room') : T('غرفة ', 'Room ') + (i + 1))} (${roomLoad(co(), o.id)}/${ROOM_MAX})`]);
     modal(T('موظف جديد', 'New employee'), field(T('اسم الموظف', 'Employee name'), 'name', 'required maxlength="80"') + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"') + field(T('بريد الموظف (اختياري — لتفعيل سجل العضو)', 'Employee email (optional — activates the member record)'), 'email', 'type="email" dir="ltr" autocomplete="email" maxlength="120"')
@@ -1306,7 +1325,7 @@ const ownerActions = {
 const renameDept = (id) => nameModal(T('اسم القسم', 'Section name'), dept(id).name, (name) => { dept(id).name = name; save(); render(); });
 const editor = window.BPEditor({ T, L, esc, I, btn, ibtn, modal, closeModal, fail, data, field, select, check, confirmBox, nameModal, toast, save, render, go, pageHead, COLORS, uid, C, co, catalogModal, renameDept, isNum, signers, ruleText, typeName: (k) => TYPE_NAMES()[k] || k });
 Object.assign(ownerActions, editor.actions, { renameDept });
-const shared = { T, L, esc, I, btn, ibtn, modal, closeModal, fail, data, field, area, select, check, confirmBox, nameModal, save, render, pageHead, empty, when, fmt, uid, toast, C, co, me, isOwner, allTools, plain, COLORS };
+const shared = { T, L, getLang: () => LANG, esc, I, btn, ibtn, modal, closeModal, fail, data, field, area, select, check, confirmBox, nameModal, save, render, pageHead, empty, when, fmt, uid, toast, C, co, me, isOwner, allTools, plain, COLORS };
 const contact = window.BPContact(shared);
 const office = window.BPOffice(shared);
 const stats = window.BPStats(Object.assign({ messageSummary: () => contact.summary() }, shared));

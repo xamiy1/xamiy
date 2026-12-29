@@ -1,5 +1,5 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v53';
+const VERSION = 'xamiy-v54';
 const CORE = [
   './',
   './index.html',
@@ -35,6 +35,9 @@ const CORE = [
   './assets/js/business-pro-office.js',
  './assets/js/business-pro-presentations.js',
   './assets/js/business-pro.js',
+ './assets/js/qr.js',
+ './assets/js/tr.js',
+ './invoice/',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -92,4 +95,28 @@ self.addEventListener('fetch', (event) => {
       return hit || network;
     })
   );
+});
+
+
+/* Web Push: show notification even when the app is closed */
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) {}
+  const title = d.title || 'XAMİY';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-48.png',
+    tag: d.tag || 'xamiy-push',
+    data: { url: d.url || './' },
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const rawUrl = (event.notification.data && event.notification.data.url) || './';
+  const url = new URL(rawUrl, self.registration.scope).href;
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    for (const c of cs) { if ('focus' in c) { c.navigate(url); return c.focus(); } }
+    return clients.openWindow(url);
+  }));
 });

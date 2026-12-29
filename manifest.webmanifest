@@ -16,5 +16,15 @@
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/shot-dash.png", "sizes": "720x1600", "type": "image/png", "form_factor": "mobile", "label": "لوحة تحكم XAMİY — Dashboard" },
+    { "src": "icons/shot-office.png", "sizes": "720x1600", "type": "image/png", "form_factor": "mobile", "label": "مكتب الشركة ثلاثي الأبعاد — 3D office" },
+    { "src": "icons/shot-desktop.png", "sizes": "2560x1600", "type": "image/png", "form_factor": "wide", "label": "استوديو العروض التقديمية — Presentation studio" }
+  ],
+  "shortcuts": [
+    { "name": "معاملة جديدة", "short_name": "معاملة", "description": "أضف معاملة جديدة بسرعة", "url": "./?go=tx", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "نقطة البيع", "short_name": "البيع", "description": "افتح نقطة البيع", "url": "./?go=pos", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "الميزانية", "short_name": "الميزانية", "description": "افتح الميزانية", "url": "./?go=bud", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

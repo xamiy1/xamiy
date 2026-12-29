@@ -286,6 +286,11 @@ const assert = (cond, msg) => {
     assert(document.documentElement.lang === 'en', 'lang switched to en');
     assert(document.documentElement.dir === 'ltr', 'dir switched to ltr');
     T.tl();
+    assert(document.documentElement.lang === 'tr', 'lang switched to tr');
+    assert(document.documentElement.dir === 'ltr', 'tr is ltr');
+    assert(T.D.tr && T.D.tr.dash === 'Ana sayfa', 'tr strings resolve');
+    assert(Object.keys(T.D.tr).length === Object.keys(T.D.en).length, 'tr covers every en key');
+    T.tl();
     assert(document.documentElement.lang === 'ar', 'lang back to ar');
     T.tth();
     assert(document.documentElement.dataset.theme === 'light', 'theme light');

@@ -3,7 +3,7 @@
    custom themes/layouts, and a full-screen auto-playing presenter. */
 window.BPPresentations = function (ui) {
 'use strict';
-const { T, L, esc, I, btn, confirmBox, modal, closeModal, save, render, go, pageHead, uid, co, isOwner, toast } = ui;
+const { T, L, getLang, esc, I, btn, confirmBox, modal, closeModal, save, render, go, pageHead, uid, co, isOwner, toast } = ui;
 
 /* ---------- themes (20) ---------- */
 const THEMES = [
@@ -468,7 +468,7 @@ function editorHTML() {
       <span class="grow"></span>
       ${btn(I('screen', 17) + T('عرض ملء الشاشة', 'Present fullscreen'), 'presPlay', '', 'primary')}
       ${btn(I('grid', 17) + T('القوالب', 'Templates'), 'presTpl')}
-      ${btn(I('download', 17) + T('تصدير', 'Export'), 'presExport')}
+      ${btn(I('download', 17) + T('تصدير', 'Export'), 'presExport')}${btn(T('تصدير PDF', 'Export PDF'), 'presPdf')}${btn(T('مشاركة الرابط', 'Share link'), 'presShare')}
       ${btn(I('trash', 17) + T('حذف العرض', 'Delete deck'), 'presDelDeck', dk.id, 'ghost')}
     </div>
     <div class="pres-fitrow panel">
@@ -672,6 +672,26 @@ const actions = {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
+  presPdf: () => {
+    const dk = deck(); if (!dk) return;
+    const pages = dk.slides.map((sl) => '<div class="pres-page">' + slideHTML(sl, dk) + '</div>').join('');
+    const w = window.open('', '_blank'); if (!w) return toast(T('فعّل النوافذ المنبثقة لتصدير PDF', 'Allow pop-ups to export PDF'), true);
+    let css = '';
+    try { for (const sh of document.styleSheets) { try { css += [...sh.cssRules].map((r) => r.cssText).join('\n'); } catch (e) {} } } catch (e) {}
+    w.document.write('<!doctype html><html dir="' + ((typeof getLang === 'function' ? getLang() : 'ar') === 'ar' ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>' + esc(dk.name) + '</title><style>' + css + 'body{background:#fff;margin:0}.pres-page{page-break-after:always;width:100%;height:97vh;overflow:hidden}.pres-page:last-child{page-break-after:auto}</style></head><body>' + pages + '</body></html>');
+    w.document.close(); w.focus();
+    setTimeout(() => { try { w.print(); } catch (e) {} }, 700);
+  },
+  presShare: async () => {
+    const dk = deck(); if (!dk) return;
+    const payload = { v: 1, name: dk.name, th: dk.th, tr: dk.tr, fn: dk.fn, slides: dk.slides };
+    let code = '';
+    try { code = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); } catch (e) {}
+    if (!code || code.length > 24000) return toast(T('العرض كبير جداً على رابط مشاركة — صدّر JSON بدلاً من ذلك', 'Deck too large for a share link — export JSON instead'), true);
+    const url = location.origin + location.pathname.replace(/[^/]*$/, '') + '#share=' + code;
+    try { await navigator.clipboard.writeText(url); toast(T('تم نسخ رابط مشاركة العرض', 'Presentation share link copied')); }
+    catch (e) { try { window.prompt(T('رابط المشاركة', 'Share link'), url); } catch (_) {} }
+  },
   presFit: (id, el) => {
     const dk = deck(); if (!dk) return;
     const inp = document.querySelector('[data-pf-deck="target"]');
@@ -713,7 +733,24 @@ function applyField(name, val) {
   }
   paintStage(); queueSave();
 }
+function mountShareView(app, code) {
+  let dk = null;
+  try {
+    const json = decodeURIComponent(escape(atob(code.replace(/-/g, '+').replace(/_/g, '/'))));
+    dk = JSON.parse(json);
+  } catch (e) { dk = null; }
+  if (!dk || !Array.isArray(dk.slides) || !dk.slides.length) { app.innerHTML = '<div class="panel"><p>' + esc(T('رابط مشاركة غير صالح', 'Invalid share link')) + '</p></div>'; return; }
+  let idx = 0;
+  const render = () => {
+    app.innerHTML = '<div class="pres-shareview"><div class="panel" style="display:flex;gap:.6rem;align-items:center"><b>' + esc(dk.name || '') + '</b><span class="muted">' + (idx + 1) + ' / ' + dk.slides.length + '</span><span style="flex:1"></span><span class="muted">XAMİY</span></div><div style="margin:.8rem 0">' + slideHTML(dk.slides[idx], dk) + '</div><div class="actions center"><button class="chipbtn" id="psvPrev"' + (idx === 0 ? ' disabled' : '') + '>' + esc(T('السابق', 'Previous')) + '</button><button class="chipbtn" id="psvNext"' + (idx === dk.slides.length - 1 ? ' disabled' : '') + '>' + esc(T('التالي', 'Next')) + '</button></div></div>';
+    const p = app.querySelector('#psvPrev'), n = app.querySelector('#psvNext');
+    if (p) p.addEventListener('click', () => { idx = Math.max(0, idx - 1); render(); });
+    if (n) n.addEventListener('click', () => { idx = Math.min(dk.slides.length - 1, idx + 1); render(); });
+  };
+  render();
+}
 function mount(app) {
+  try { const h = location.hash || ''; if (h.indexOf('#share=') === 0) { mountShareView(app, h.slice(7)); return; } } catch (e) {}
   if (!app || app._presBound) return;
   app._presBound = true;
   app.addEventListener('input', (e) => {
