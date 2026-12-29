@@ -106,10 +106,10 @@ const softShadow = (ctx, v, x, z, rx, rz, alpha = 0.28) => {
 
 /* ---------- head ---------- */
 // A head is a sphere; features are points on it, so every camera angle shows the right side of the face.
-function headDrawer(ctx, v, c, r) {
+function headDrawer(ctx, v, c, r, yaw = 0) {
   const n = (phi, lat) => [sin(phi) * cos(lat), sin(lat), cos(phi) * cos(lat)];
   const P = (phi, lat, k = 1) => {
-    const d = n(phi, lat), sx = dot(d, v.b.right), sy = dot(d, v.b.up), facing = -dot(d, v.b.fwd);
+    const d = n(phi + yaw, lat), sx = dot(d, v.b.right), sy = dot(d, v.b.up), facing = -dot(d, v.b.fwd);
     return { x: c.x + sx * r * k, y: c.y - sy * r * k * 1.08, see: facing };
   };
   // Outline of a patch on the sphere; parts turned away are pushed to the silhouette.
@@ -129,7 +129,7 @@ const ring = (cphi, clat, wphi, hlat, n = 28) => Array.from({ length: n }, (_, i
 
 function head(ctx, v, c, r, look, t, seed, talking, expr) {
   const { skin, hair, hairColor, shirt } = look;
-  const h = headDrawer(ctx, v, c, r);
+  const h = headDrawer(ctx, v, c, r, expr && expr.yaw ? expr.yaw : 0);
   const skinFill = radial(ctx, c.x, c.y, r * 1.1, shade(skin, 0.18), shade(skin, -0.2));
   const hairFill = radial(ctx, c.x, c.y - r * 0.2, r * 1.3, shade(hairColor, 0.25), shade(hairColor, -0.3));
   const cloth = radial(ctx, c.x, c.y, r * 1.6, shade(shirt, 0.12), shade(shirt, -0.45));
@@ -499,7 +499,7 @@ function coffee(ctx, v, x, z, t, state) {
   }
 }
 function cat(ctx, v, x, z, t, hop) {
-  const y = hop >= 0 && hop < 1 ? sin(hop * PI) * 0.6 : 0;
+  const y = hop >= 0 && hop < 1 ? sin(hop * PI) * 0.85 : 0;
   softShadow(ctx, v, x, z, 0.3 - y * 0.15, 0.2);
   const body = v.P([x, 0.17 + y, z]), hd = v.P([x + 0.25, 0.32 + y, z]);
   if (body.z < 0.3) return null;
@@ -521,18 +521,19 @@ function water(ctx, v, x, z, t, using) {
   box(ctx, v, x, 0.5, fz, 0.42, 0.4, 0.05, '#8fa3c8');
   [['#3b82f6', -0.1], ['#ef4444', 0.1]].forEach(([col, dx]) => { const p = v.P([x + dx, 0.82, fz + front * 0.03]); if (p.z > 0.3) circle(ctx, p.x, p.y, p.s * 0.032, col); });
   box(ctx, v, x - 0.1, 0.52, fz + front * 0.04, 0.09, 0.14, 0.09, '#f8fafc');
-  if (using) { const k = (t / 480) % 1, p = v.P([x - 0.1, 0.8 - k * 0.14, fz + front * 0.04]); if (p.z > 0.3) { circle(ctx, p.x, p.y, p.s * (0.016 + k * 0.014), `rgba(56,189,248,${0.85 * (1 - k * 0.5)})`); circle(ctx, p.x, p.y + p.s * 0.1, p.s * 0.03, `rgba(147,197,253,${0.5 * (1 - k)})`); } }
+  if (using) { for (let i = 0; i < 3; i++) { const k = (t / 520 + i / 3) % 1, p = v.P([x - 0.1, 0.8 - k * 0.2, fz + front * 0.04]); if (p.z > 0.3) ellipse(ctx, p.x, p.y, p.s * 0.032, p.s * (0.055 + k * 0.035), `rgba(56,189,248,${0.9 * (1 - k * 0.35)})`); } const sp = v.P([x - 0.1, 0.6, fz + front * 0.04]); if (sp.z > 0.3) ellipse(ctx, sp.x, sp.y, sp.s * (0.07 + 0.02 * sin(t / 180)), sp.s * 0.03, 'rgba(56,189,248,.35)'); }
 }
 /* A standing figure walking between desk and machine. */
 function walker(ctx, v, x, z, look, opts) {
   const { t, seed, still } = opts;
   const dl = hypot(opts.dirx || 0, opts.dirz === undefined ? 1 : opts.dirz) || 1, dx = (opts.dirx || 0) / dl, dz = (opts.dirz === undefined ? 1 : opts.dirz) / dl;
   const moving = !!opts.moving && !still, phase = opts.phase || 0, drink = opts.drink || 0;
-  const bob = moving ? abs(sin(phase)) * 0.035 : 0;
+  const bob = moving ? abs(sin(phase)) * 0.035 : (still ? 0 : sin(t / 950 + seed) * 0.008);
   softShadow(ctx, v, x, z, 0.34, 0.27);
-  const c = v.P([x, 1.64 + bob - drink * 0.04, z]);
+  const lean = moving ? 0.05 : 0;
+  const c = v.P([x + dx * lean, 1.64 + bob - drink * 0.04, z + dz * lean]);
   if (c.z < 0.3) return null;
-  const s = c.s, r = s * 0.158, hip = v.P([x, 0.94 + bob, z]), neck = v.P([x, 1.4 + bob, z]);
+  const s = c.s, r = s * 0.158, hip = v.P([x, 0.94 + bob, z]), neck = v.P([x + dx * lean * 0.7, 1.4 + bob, z + dz * lean * 0.7]);
   const half = s * 0.21, px = dz, pz = -dx, ph = moving ? phase : 0;
   [-1, 1].forEach((k) => {
     const sw = moving ? sin(ph + (k > 0 ? 0 : PI)) * 0.24 : 0, lift = moving ? max(0, cos(ph + (k > 0 ? 0 : PI))) * 0.09 : 0;
@@ -555,25 +556,32 @@ function walker(ctx, v, x, z, look, opts) {
     const sh = [x + px * k * 0.23, 1.34 + bob, z + pz * k * 0.23];
     let el = [sh[0] + dx * sw * 0.5, 1.08 + bob, sh[2] + dz * sw * 0.5];
     let wr = [sh[0] + dx * sw, 0.9 + bob, sh[2] + dz * sw];
-    if (drink && k > 0) { el = [sh[0] + dx * 0.14, 1.12 + bob, sh[2] + dz * 0.14]; wr = [x + dx * 0.26, 1.42 + bob, z + dz * 0.26]; }
+    if (opts.annoyed) { el = [x + px * k * 0.42, 1.1 + bob, z + pz * k * 0.42]; wr = [x + px * k * 0.17 + dx * 0.12, 0.97 + bob, z + pz * k * 0.17 + dz * 0.12]; }
+    else if (drink && k > 0) { el = [sh[0] + px * 0.15 + dx * 0.1, 1.16 + bob, sh[2] + pz * 0.15 + dz * 0.1]; wr = [x + px * 0.3 + dx * 0.17, 1.5 + bob, z + pz * 0.3 + dz * 0.17]; }
     const hand = [wr[0] + dx * 0.06, wr[1] - 0.05, wr[2] + dz * 0.06];
     line(ctx, v, sh, el, shade(look.shirt, -0.2), 0.105);
     line(ctx, v, el, wr, shade(look.shirt, -0.08), 0.085);
     line(ctx, v, wr, hand, shade(look.skin, -0.05), 0.065);
   });
-  head(ctx, v, c, r, look, t, seed, false, null);
+  if (drink > 0.4 && !opts.annoyed) {
+    const cup = [x + px * 0.3 + dx * 0.17, 1.5 + bob, z + pz * 0.3 + dz * 0.17];
+    box(ctx, v, cup[0], cup[1], cup[2], 0.09, 0.1, 0.09, '#f8fafc');
+    for (let i = 0; i < 2; i++) { const k2 = (t / 650 + i / 2) % 1, p = v.P([cup[0] + sin(k2 * 6 + i) * 0.02, cup[1] + 0.14 + k2 * 0.15, cup[2] + dz * 0.02]); if (p.z > 0.3) circle(ctx, p.x, p.y, p.s * (0.016 + k2 * 0.02), `rgba(255,255,255,${0.55 * (1 - k2)})`); }
+  }
+  const yaw = atan2(dx, dz) + (opts.annoyed && !moving ? sin(t / 160) * 0.3 : 0);
+  head(ctx, v, c, r, look, t, seed, false, { yaw });
   return { head: { x: c.x, y: c.y, r: r * 1.35 } };
 }
 /* Speech bubble with an emoji above a screen point. */
 function bubble(ctx, p, emoji, scale = 1) {
   if (!p || !emoji) return;
-  const bw = p.r * 2.6 * scale, bh = p.r * 2.15 * scale, bx = p.x - bw / 2, by = p.y - p.r * 1.7 - bh;
-  ctx.save();
+  const bw0 = Math.max(58, p.r * 3.3), bw = bw0 * scale, bh = bw0 * 0.8 * scale, bx = p.x - bw / 2, by = p.y - p.r * 1.65 - bh;
+  ctx.save(); ctx.shadowColor = 'rgba(10,14,30,.25)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, bh * 0.32) : ctx.rect(bx, by, bw, bh);
   ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fill();
   ctx.strokeStyle = 'rgba(35,42,70,.3)'; ctx.lineWidth = max(1, p.r * 0.055); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(p.x - bw * 0.14, by + bh - 1); ctx.lineTo(p.x + bw * 0.06, by + bh - 1); ctx.lineTo(p.x + p.r * 0.12, by + bh + p.r * 0.6); ctx.closePath(); ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fill();
-  ctx.font = `${bh * 0.6}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  ctx.font = `${bh * 0.68}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1d2440';
   ctx.fillText(emoji, p.x, by + bh * 0.54);
   ctx.restore();
