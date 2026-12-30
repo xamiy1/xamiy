@@ -1001,3 +1001,5 @@ body.vip-open{overflow:hidden}
 @keyframes otpdraw{to{stroke-dashoffset:0}}
 @media(max-width:380px){.otpbox{width:42px;height:50px;font-size:22px}.otpwrap{gap:7px}}
 @media(prefers-reduced-motion:reduce){.otpwrap.err .otpbox,.otpwrap.gather .otpbox,.otpsvg,.otpc,.otpk{animation:none}}
+
+.ai-soon-badge{display:inline-block;font-size:.68rem;font-weight:700;padding:.12rem .5rem;border-radius:99px;background:rgba(232,201,90,.16);color:#e8c95a;border:1px solid rgba(232,201,90,.45);vertical-align:middle;white-space:nowrap}
