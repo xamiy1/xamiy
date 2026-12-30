@@ -1,5 +1,5 @@
 /* XAMİY service worker — offline shell + safe stale-while-revalidate caching. */
-const VERSION = 'xamiy-v84';
+const VERSION = 'xamiy-v85';
 const CORE = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const CORE = [
   './assets/js/dashboard-v2.js',
   './assets/js/supabase-config.js',
   './assets/js/cloud-sync.js',
+  './assets/js/idb-store.js',
   './business-pro/',
   './privacy/',
   './faq/',

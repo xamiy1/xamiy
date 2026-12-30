@@ -94,6 +94,20 @@ const uiDefaults = () => ({ theme: mainSite.theme === 'light' ? 'light' : 'dark'
 
 /* ---------- state ---------- */
 let DB = C.load();
+try {
+  if (window.XIDB && XIDB.available()) XIDB.get(C.DB_KEY).then((rec) => {
+    if (!rec || typeof rec.t !== 'number' || typeof rec.v !== 'string') return;
+    let st = 0; try { st = parseInt(localStorage.getItem('xamiy-bp-t') || '0', 10) || 0; } catch (e) {}
+    if (rec.t <= st) return;
+    let parsed; try { parsed = JSON.parse(rec.v); } catch (e) { return; }
+    if (!parsed || !Array.isArray(parsed.companies)) return;
+    DB = parsed;
+    try { localStorage.setItem(C.DB_KEY, rec.v); localStorage.setItem('xamiy-bp-t', String(rec.t)); } catch (e) {}
+    let rl = false; try { rl = !!sessionStorage.getItem('xamiy-bp-idb-rl'); if (!rl) sessionStorage.setItem('xamiy-bp-idb-rl', '1'); } catch (e) { rl = true; }
+    if (!rl) { try { location.reload(); return; } catch (e) {} }
+    try { if (typeof render === 'function') render(); } catch (e) {}
+  }).catch(() => {});
+} catch (e) {}
 let session = null;
 try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch (e) {}
 const BP_META_KEY = 'xamiy-bp-cloud-meta-v1';
@@ -122,8 +136,14 @@ const setSession = (s) => {
   try { if (s?.role === 'owner') queueBpSync(); else if (s?.role === 'employee' && bpCompanyMeta(s.company).dirty) queueBpSync(); } catch (e) {}
 };
 function writeDB() {
-  try { localStorage.setItem(C.DB_KEY, JSON.stringify(DB)); return true; }
-  catch (e) { toast(T('تعذر الحفظ: مساحة المتصفح ممتلئة', 'Could not save: browser storage is full'), true); return false; }
+  const str = JSON.stringify(DB), t = Date.now();
+  let ok = false;
+  try { localStorage.setItem(C.DB_KEY, str); ok = true; } catch (e) {}
+  if (ok) { try { localStorage.setItem('xamiy-bp-t', String(t)); } catch (e) {} }
+  let idbOk = false;
+  try { if (window.XIDB && XIDB.available()) { XIDB.set(C.DB_KEY, { t, v: str }).catch(() => {}); idbOk = true; } } catch (e) {}
+  if (!ok && !idbOk) { toast(T('تعذر الحفظ: مساحة المتصفح ممتلئة', 'Could not save: browser storage is full'), true); return false; }
+  return true;
 }
 function save() {
   if (!writeDB()) return false;
