@@ -145,10 +145,11 @@ Deno.serve(async (req) => {
     await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes?email=eq." + encodeURIComponent(email) + "&used=eq.false", { method: "PATCH", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ used: true }) }).catch(() => {});
     const iRes = await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes", { method: "POST", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ email, code_hash: codeHash, expires_at: new Date(Date.now() + TTL_MS).toISOString() }) });
     if (!iRes.ok) return jsonRes({ ok: false, text: c.sendFail });
-    const tplId = lang === "en" ? TPL_EN : lang === "tr" ? TPL_TR : TPL_AR;
-    const mailBody: any = tplId
-      ? { from: FROM, to: [email], subject: c.subject, template: { id: tplId, variables: { code } } }
-      : { from: FROM, to: [email], subject: c.subject, html: mailHtml(code, lang) };
+    // Email is always English for now (AR/TR templates come later): use the
+    // EN Resend template when configured, else the built-in English HTML.
+    const mailBody: any = TPL_EN
+      ? { from: FROM, to: [email], subject: COPY.en.subject, template: { id: TPL_EN, variables: { code } } }
+      : { from: FROM, to: [email], subject: COPY.en.subject, html: mailHtml(code, "en") };
     const mRes = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + RESEND_KEY, "Content-Type": "application/json" }, body: JSON.stringify(mailBody) });
     if (!mRes.ok) {
       const detail = await mRes.text().catch(() => "");
