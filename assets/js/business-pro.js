@@ -26,7 +26,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const when = (iso) => new Date(iso).toLocaleString(LANG === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /* ---------- icons ---------- */
-const PATHS = { redo: 'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5', cal: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18', printer: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z', ban: 'M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10ZM5.64 5.64l12.72 12.72',
+const PATHS = { back: 'M19 12H5M12 19l-7-7 7-7', sync: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5', redo: 'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5', cal: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18', printer: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z', ban: 'M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10ZM5.64 5.64l12.72 12.72',
   home: 'M3 11l9-8 9 8v10H3z',
   panel: 'M3 4h18v16H3zM9 4v16',
   gear: 'M20 7h-9M14 17H5M17 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6M7 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
@@ -206,9 +206,9 @@ const deptOf = (toolId) => co().depts.find((d) => d.tools.some((t) => t.id === t
 const level = (t) => (isOwner() ? 1 : me()?.noKey ? 0 : Math.max(num(me()?.perms?.[t.id]), C.isSigner(t, me()?.id) ? 1 : 0));
 const myDepts = () => co().depts.filter((d) => isOwner() || d.tools.some((t) => level(t)));
 const myTools = () => allTools().filter((t) => level(t));
-const canSign = (t, row) => { const s = C.nextStep(t, row); return !!s && !isOwner() && !me()?.noKey && C.maySign(s, me().id, level(t)); };
-const canCreate = (t) => !isOwner() && (C.flowOf(t).length ? C.maySign(C.flowOf(t)[0], me().id, level(t)) : level(t) >= 2);
-const canEdit = (t) => !isOwner() && !C.flowOf(t).length && level(t) >= 2;
+const canSign = (t, row) => { const s = C.nextStep(t, row); return !!s && (isOwner() || (!me()?.noKey && C.maySign(s, me().id, level(t)))); };
+const canCreate = (t) => isOwner() || (C.flowOf(t).length ? C.maySign(C.flowOf(t)[0], me().id, level(t)) : level(t) >= 2);
+const canEdit = (t) => !C.flowOf(t).length && (isOwner() || level(t) >= 2);
 const pending = () => (isOwner() ? allTools().flatMap((t) => t.rows.filter((r) => C.nextStep(t, r)).map((r) => ({ t, r })))
   : myTools().flatMap((t) => t.rows.filter((r) => canSign(t, r)).map((r) => ({ t, r }))));
 
@@ -387,7 +387,7 @@ function bpSyncMark(st) {
   else if (st === 'ok') { bpSyncTxt = T('تمت المزامنة', 'Synced') + ' ' + new Date().toLocaleTimeString(LANG === 'ar' ? 'ar' : 'en', { hour: '2-digit', minute: '2-digit' }); bpSyncCls = 'ok'; }
   else if (st === 'err') { bpSyncTxt = T('تعذّرت المزامنة', 'Sync failed'); bpSyncCls = 'err'; }
   const el = document.getElementById('bpSyncSt');
-  if (el) { el.textContent = bpSyncTxt; el.className = 'syncst ' + bpSyncCls; }
+  if (el) { el.innerHTML = I('sync', 15); el.title = bpSyncTxt; el.setAttribute('aria-label', bpSyncTxt); el.className = 'syncst ' + bpSyncCls; }
 }
 async function bpPullOwnerCompany() {
   if (bpSyncBusy || !session || session.role !== 'owner' || !co()) return;
@@ -474,6 +474,7 @@ const select = (label, name, options, v = '', attrs = '') => `<label><span>${lab
 const check = (label, name, on, v = '1') => `<label class="check"><input type="checkbox" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}><span>${label}</span></label>`;
 const btn = (text, action, arg = '', cls = '', extra = '') => `<button type="button" class="btn ${cls}" data-a="${action}" data-id="${esc(arg)}" ${extra}>${text}</button>`;
 const ibtn = (icon, label, action, arg = '', cls = '', extra = '') => btn(I(icon, 17), action, arg, 'icon ' + cls, `aria-label="${esc(label)}" title="${esc(label)}" ${extra}`);
+const backBtn = (action, id) => `<button type="button" class="backbtn" data-a="${action}" data-id="${esc(id || '')}" aria-label="${T('رجوع', 'Back')}" title="${T('رجوع', 'Back')}">${I('back', 17)}</button>`;
 const empty = (icon, text, action = '') => `<div class="empty">${I(icon, 40)}<p>${text}</p>${action}</div>`;
 const pageHead = (title, sub = '', actions = '') => `<div class="pagehead"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
 
@@ -502,7 +503,7 @@ function bpPwMeter(inp) {
 let dlgSubmit = null;
 function modal(title, body, onSubmit, okText = T('حفظ', 'Save')) {
   dlgSubmit = onSubmit;
-  dlg.innerHTML = `<form method="dialog"><header class="dhead"><h2>${title}</h2>${ibtn('x', T('إغلاق', 'Close'), 'close')}</header>
+  dlg.innerHTML = `<form method="dialog"><header class="dhead"><h2>${title}</h2>${backBtn('close', '')}</header>
     <div class="grid">${body}</div><p class="err" role="alert"></p>
     ${onSubmit ? `<div class="actions end"><button class="btn primary">${okText}</button>${btn(T('إلغاء', 'Cancel'), 'close')}</div>` : ''}</form>`;
   if (!dlg.open) dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
@@ -635,13 +636,13 @@ function home() {
 
 function login() {
   const door = (kind, icon, title, sub) => `<button class="door" data-a="go" data-id="${kind}">${I(icon, 28)}<span><b>${title}</b><small>${sub}</small></span>${I('arrow', 18)}</button>`;
-  return publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><h2 class="center">${T('تسجيل الدخول', 'Log in')}</h2>
+  return publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><h2 class="center">${T('تسجيل الدخول', 'Log in')}</h2>
     <section class="doors">${door('owner', 'building', T('دخول المالك', 'Owner login'), T('بالبريد ورمز الأمان', 'Email and security code'))}${door('employee', 'key', T('دخول الموظف', 'Employee login'), T('بمفتاح المرور', 'With your access key'))}</section></main>`;
 }
 
 function authScreen(kind) {
   const owner = kind === 'owner';
-  return publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><form class="panel authform" data-f="${kind}">
+  return publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><form class="panel authform" data-f="${kind}">
     <span class="bigicon">${I(owner ? 'building' : 'key', 30)}</span><h2>${owner ? T('دخول المالك', 'Owner login') : T('دخول الموظف', 'Employee login')}</h2>
     <div class="stack">${owner ? field(T('بريد الشركة', 'Company email'), 'email', 'type="email" required dir="ltr" autocomplete="username"') + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" required dir="ltr" autocomplete="current-password"')
       : field(T('مفتاح المرور', 'Access key'), 'key', 'required dir="ltr" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX"') + `<p class="muted">${T('لا تملك مفتاحاً؟ اطلبه من مالك الشركة.', 'No key? Ask the company owner.')}</p>`}</div>
@@ -663,11 +664,11 @@ function quickCreate() {
   const ma = mainAccount();
   if (!ma || !entitledMain(ma.user)) return register();
   try { if (localStorage.getItem('xamiy-adv-bpquick') === '0') return register(); } catch (e) {}
-  return publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><form class="panel authform" data-f="quick"><span class="bigicon">${I('building', 30)}</span><h2>${T('إنشاء سريع: شركة أو متجر جديد', 'Quick create: new company or store')}</h2><p class="muted">${T('تحت حساب XAMİY نفسه: الاسم والنوع والمجال فقط، ثم كلمة مرور حسابك مرة واحدة لتوليد رمز أمان الشركة.', 'Under your XAMİY account: name, type and industry only, then your account password once to generate the company security code.')}</p><div class="stack">${field(T('اسم الشركة أو المتجر', 'Company or store name'), 'name', 'required maxlength="80"', (function(){try{return localStorage.getItem('xamiy-adv-defco')||''}catch(e){return ''}})()) + select(T('نوع النشاط', 'Business type'), 'kind', [['company', T('شركة', 'Company')], ['store', T('متجر', 'Store')]]) + select(T('مجال العمل', 'Industry'), 'industry', industryOptions()) + field(T('كلمة مرور حساب XAMİY', 'Your XAMİY account password'), 'pass', 'type="password" required dir="ltr" autocomplete="current-password"')}</div><p class="err" role="alert"></p><div class="actions"><button class="btn primary">${T('إنشاء النشاط', 'Create business')}</button>${btn(T('المعالج الكامل', 'Full wizard'), 'go', 'register', 'ghost')}</div></form></main>`;
+  return publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><form class="panel authform" data-f="quick"><span class="bigicon">${I('building', 30)}</span><h2>${T('إنشاء سريع: شركة أو متجر جديد', 'Quick create: new company or store')}</h2><p class="muted">${T('تحت حساب XAMİY نفسه: الاسم والنوع والمجال فقط، ثم كلمة مرور حسابك مرة واحدة لتوليد رمز أمان الشركة.', 'Under your XAMİY account: name, type and industry only, then your account password once to generate the company security code.')}</p><div class="stack">${field(T('اسم الشركة أو المتجر', 'Company or store name'), 'name', 'required maxlength="80"', (function(){try{return localStorage.getItem('xamiy-adv-defco')||''}catch(e){return ''}})()) + select(T('نوع النشاط', 'Business type'), 'kind', [['company', T('شركة', 'Company')], ['store', T('متجر', 'Store')]]) + select(T('مجال العمل', 'Industry'), 'industry', industryOptions()) + field(T('كلمة مرور حساب XAMİY', 'Your XAMİY account password'), 'pass', 'type="password" required dir="ltr" autocomplete="current-password"')}</div><p class="err" role="alert"></p><div class="actions"><button class="btn primary">${T('إنشاء النشاط', 'Create business')}</button>${btn(T('المعالج الكامل', 'Full wizard'), 'go', 'register', 'ghost')}</div></form></main>`;
 }
 function register() {
   const ma = mainAccount();
-  const gatePanel = (title, text, href, cta) => publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('user', 30)}</span><h2>${title}</h2><p>${text}</p><div class="actions center"><a class="btn primary" href="${href}">${cta}</a><a class="btn ghost" href="/">${T('الموقع الرئيسي', 'Main site')}</a></div></section></main>`;
+  const gatePanel = (title, text, href, cta) => publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('user', 30)}</span><h2>${title}</h2><p>${text}</p><div class="actions center"><a class="btn primary" href="${href}">${cta}</a><a class="btn ghost" href="/">${T('الموقع الرئيسي', 'Main site')}</a></div></section></main>`;
   if (!ma) return gatePanel(T('أنشئ حساب XAMİY أولاً', 'Create a XAMİY account first'), T('يجب إنشاء حساب في الموقع الرئيسي وتفعيل قسم Business Pro قبل إنشاء شركة أو متجر، ليبقى كل شيء تحت حساب واحد ويمكنك امتلاك أكثر من نشاط.', 'Create an account on the main site and enable the Business Pro section before creating a company or store, so everything stays under one account and you can own several businesses.'), '/?auth=signup&go=bp&sec=businesspro', T('إنشاء حسابي المجاني', 'Create my free account'));
   if (!entitledMain(ma.user)) return gatePanel(T('فعّل Business Pro في حسابك', 'Enable Business Pro in your account'), T('قسم Business Pro يتطلب خطة مناسبة: متوسطة أو بريميوم للدخول الكامل، أو تجربة 3 أيام مع الخطة العادية. فعّله من خطط حسابك ثم عد هنا لإنشاء شركتك أو متجرك.', 'The Business Pro section requires a suitable plan: Medium or Premium for full access, or a 3-day trial with the Normal plan. Activate it from your account plans, then come back to create your company or store.'), '/', T('فتح حسابي وتفعيل Business Pro', 'Open my account and enable Business Pro'));
   const step = view.step || 1;
@@ -715,6 +716,7 @@ function shell(body) {
   const item = ([v, icon, text, count, ccls], firstMain) => `<button class="nav ${view.name === v ? 'on' : ''}" data-a="go" data-id="${v}" title="${esc(text)}">${I(icon)}<span>${text}</span>${count ? `<b class="count ${ccls || ''}">${count}</b>` : ''}${firstMain ? `<span class="schev" data-a="sgroup" data-id="main" role="button" tabindex="-1" aria-expanded="${!sideClosed.main}" aria-label="${T('إظهار/إخفاء الأقسام', 'Show/hide sections')}">${CHEV}</span>` : ''}</button>`;
   const cosBtn = isOwner() ? `<button class="nav" data-a="coswitch">${I('building')}<span>${T('تبديل الشركة / إضافة نشاط', 'Switch company / add business')}</span></button>` : '';
   const user = isOwner() ? c.owner : me().name;
+  const backHtml = view.name === 'tool' && deptOf(view.tool) ? backBtn('dept', deptOf(view.tool).id) : (['dash', 'home', 'welcome'].includes(view.name) ? '' : backBtn('go', 'dash'));
   return `<div class="shell ${drawer ? 'open' : ''} ${mini ? 'mini' : ''}">
     <aside class="side" aria-label="${T('القائمة', 'Menu')}">
       <div class="sidehead">${brand}${ibtn('x', T('إغلاق القائمة', 'Close menu'), 'drawer', '', 'only-mobile')}</div>
@@ -726,9 +728,9 @@ function shell(body) {
       <div class="sidefoot">${item(['settings', 'gear', T('المظهر والإعدادات', 'Appearance')])}<button class="nav" data-a="logout" title="${T('تسجيل الخروج', 'Log out')}">${I('out')}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div>
     </aside>
     <div class="scrim" data-a="drawer"></div>
-    <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
+    <div class="content"><header class="bar">${backHtml}${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       <span class="grow"></span>
-      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><span id="bpSyncSt" class="syncst ${bpSyncCls}" role="status">${esc(bpSyncTxt)}</span><span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
+      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><span id="bpSyncSt" class="syncst ${bpSyncCls}" role="status" title="${esc(bpSyncTxt)}" aria-label="${esc(bpSyncTxt)}">${I('sync', 15)}</span><span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
       <main>${body}</main></div></div>`;
 }
 
@@ -864,7 +866,7 @@ function rowActions(t, r) {
   let out = ibtn('eye', T('التفاصيل', 'Details'), 'detail', r.id);
   if (canSign(t, r)) out += btn(I('check', 16) + T('توقيع', 'Sign'), 'sign', r.id, 'sm primary');
   if (canEdit(t)) out += ibtn('edit', T('تعديل', 'Edit'), 'editRow', r.id);
-  if (!isOwner() && level(t) >= 3) out += ibtn('trash', T('حذف', 'Delete'), 'delRow', r.id, 'danger');
+  if (isOwner() || level(t) >= 3) out += ibtn('trash', T('حذف', 'Delete'), 'delRow', r.id, 'danger');
   if (isOwner() && !r.voided) out += ibtn('ban', T('إبطال', 'Void'), 'voidRow', r.id, 'danger');
   return out;
 }
@@ -1016,7 +1018,7 @@ function rowModal(t, row, step) {
     const record = current || { id: uid(), values: {}, by: userId(), at: new Date().toISOString(), done: !step };
     editable.forEach((f) => (record.values[f.k] = d[f.k] || ''));
     C.takeSnapshot(co(), fresh, record);
-    if (step) C.sign(fresh, record, freshStep, userId(), me().name);
+    if (step) C.sign(fresh, record, freshStep, userId(), me()?.name || co().owner || 'Owner');
     if (!current) fresh.rows.push(record);
     if (save()) { closeModal(); render(); if (step) toast(record.done ? T('اعتُمدت العملية نهائياً', 'The operation is approved') : T('تم توقيعك وأُرسلت للخطوة التالية', 'Signed and sent to the next step')); }
   }, step ? T('توقيع', 'Sign') : T('حفظ', 'Save'));
@@ -1025,7 +1027,7 @@ function rejectModal(t, id) {
   modal(T('رفض العملية', 'Reject operation'), area(T('سبب الرفض', 'Reason'), 'reason', '', 'required maxlength="200"'), (form) => {
     const r = tool(t.id)?.rows.find((x) => x.id === id);
     if (!r || !canSign(tool(t.id), r)) return closeModal();
-    r.rejected = { by: userId(), name: me().name, reason: data(form).reason, at: new Date().toISOString() };
+    r.rejected = { by: userId(), name: me()?.name || co().owner || 'Owner', reason: data(form).reason, at: new Date().toISOString() };
     save(); closeModal(); render();
   }, T('رفض', 'Reject'));
 }
@@ -1452,7 +1454,7 @@ const memberActions = {
   reject: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rejectModal(x.t, id); },
   voidRow: (id, el) => { const x = rowAction(el); if (x && isOwner() && !x.r.voided) voidModal(x.t, id); },
   detail: (id, el) => { const x = rowAction(el); if (x) detailModal(x.t, x.r); },
-  delRow: (id, el) => { const x = rowAction(el); if (x && !isOwner() && level(x.t) >= 3) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
+  delRow: (id, el) => { const x = rowAction(el); if (x && (isOwner() || level(x.t) >= 3)) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
   move: (id, el) => { const x = rowAction(el); if (!x || !canEdit(x.t)) return; pushUndo(T('نقل سجل', 'Move record')); x.r.values[x.t.fields.find((f) => f.type === 'status').k] = el.dataset.to; save(); render(); },
   csv: () => {
     const t = tool(view.tool);

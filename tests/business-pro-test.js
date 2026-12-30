@@ -274,7 +274,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
 
   click('logout'); await loginOwner();
   open(prod().id);
-  assert(!$('[data-a="addRow"]') && !$('[data-a="editRow"]') && !$('[data-a="delRow"]'), 'owner is view only');
+  assert($('[data-a="addRow"]') && $('[data-a="editRow"]') && $('[data-a="delRow"]'), 'owner has full permissions');
   const sold = () => [...d.querySelectorAll('#records tbody tr td')].find((x) => x.dataset.label === 'المباع').textContent;
   assert.strictEqual(sold(), '0', 'pending sales do not count');
   // a later price change must not rewrite the invoice
