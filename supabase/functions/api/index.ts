@@ -18,11 +18,22 @@ Deno.serve(async (req) => {
   const profs = await pRes.json();
   const prof = profs?.[0];
   if (!prof) return jsonRes({ error: "invalid token" }, 401);
-  const dRes = await fetch(SUPABASE_URL + "/rest/v1/user_data?user_id=eq." + encodeURIComponent(prof.id) + "&bucket=eq.&select=data", { headers: H });
+  let tx: any[] = [];
+  // Entity rows first (post-cutover tx lives in sync_rows); legacy fallback.
+  for (let off = 0; off < 100000; off += 1000) {
+    const eRes = await fetch(SUPABASE_URL + "/rest/v1/sync_rows?user_id=eq." + encodeURIComponent(prof.id) + "&bucket=eq.&field=eq.tx&select=ord,data&order=ord.asc&offset=" + off + "&limit=1000", { headers: H }).catch(() => null);
+    if (!eRes || !eRes.ok) break;
+    const batch: any[] = await eRes.json().catch(() => []);
+    tx.push(...batch);
+    if (batch.length < 1000) break;
+  }
+  tx = tx.sort((a: any, b: any) => (a.ord || 0) - (b.ord || 0)).map((r: any) => r.data);
+  if (!tx.length) {
+    const dRes = await fetch(SUPABASE_URL + "/rest/v1/user_data?user_id=eq." + encodeURIComponent(prof.id) + "&bucket=eq.&select=data", { headers: H }).catch(() => null);
+    if (dRes && dRes.ok) { const rows = await dRes.json().catch(() => []); tx = rows?.[0]?.data?.tx || []; }
+  }
   let balance = 0, incomeMonth = 0, expensesMonth = 0;
-  if (dRes.ok) {
-    const rows = await dRes.json();
-    const tx = rows?.[0]?.data?.tx || [];
+  if (tx.length) {
     const mk = new Date().toISOString().slice(0, 7);
     for (const x of tx) {
       if (x.t === "i") balance += +x.a || 0; else balance -= +x.a || 0;
