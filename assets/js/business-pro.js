@@ -26,7 +26,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const when = (iso) => new Date(iso).toLocaleString(LANG === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /* ---------- icons ---------- */
-const PATHS = { printer: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z', ban: 'M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10ZM5.64 5.64l12.72 12.72',
+const PATHS = { redo: 'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5', cal: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18', printer: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z', ban: 'M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10ZM5.64 5.64l12.72 12.72',
   home: 'M3 11l9-8 9 8v10H3z',
   panel: 'M3 4h18v16H3zM9 4v16',
   gear: 'M20 7h-9M14 17H5M17 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6M7 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
@@ -152,6 +152,36 @@ function save() {
   return true;
 }
 const co = () => DB.companies.find((c) => c.id === session?.company);
+/* ---------- v90: global undo / redo (company snapshots) + overdue tasks ---------- */
+const undoStack = [], redoStack = [];
+function pushUndo(label) {
+  const c = co(); if (!session || !c) return;
+  undoStack.push({ cid: c.id, label: label || '', snap: JSON.stringify(c) });
+  if (undoStack.length > 25) undoStack.shift();
+  redoStack.length = 0;
+}
+function applySnap(cid, snap) {
+  DB = C.load();
+  const i = DB.companies.findIndex((x) => x.id === cid);
+  if (i < 0) return false;
+  try { DB.companies[i] = JSON.parse(snap); } catch (e) { return false; }
+  return save();
+}
+function doUndo() {
+  if (!session || view.name === 'builder') return; // the visual editor keeps its own history
+  const e = undoStack.pop();
+  if (!e) return toast(T('لا شيء للتراجع عنه', 'Nothing to undo'));
+  const cur = co(); if (cur && cur.id === e.cid) redoStack.push({ cid: e.cid, label: e.label, snap: JSON.stringify(cur) });
+  if (applySnap(e.cid, e.snap)) { render(); toast((e.label ? e.label + ' — ' : '') + T('تم التراجع', 'Undone')); }
+}
+function doRedo() {
+  if (!session || view.name === 'builder') return;
+  const e = redoStack.pop();
+  if (!e) return toast(T('لا شيء لإعادة تنفيذه', 'Nothing to redo'));
+  const cur = co(); if (cur && cur.id === e.cid) undoStack.push({ cid: e.cid, label: e.label, snap: JSON.stringify(cur) });
+  if (applySnap(e.cid, e.snap)) { render(); toast((e.label ? e.label + ' — ' : '') + T('أُعيد التنفيذ', 'Redone')); }
+}
+const lateTasks = () => (((co() || {}).tasks) || []).filter((t) => !t.done && t.due && t.due < today());
 /* ---------- unified XAMİY account (main site) ---------- */
 function mainAccount() { try { const d = JSON.parse(localStorage.getItem('xamiy')); if (d && d.sess && d.users && d.users[d.sess]) return { email: d.sess, user: d.users[d.sess] }; } catch (e) {} return null; }
 function entitledMain(u) { if (!u) return false; if (Array.isArray(u.secs)) return u.secs.includes('businesspro'); return !!(u.setup || u.plan); }
@@ -651,7 +681,8 @@ function register() {
 function navItems() {
   const count = pending().length, mail = contact.unread();
   const tcount = ((co() && co().tasks) || []).filter((t) => !t.done).length;
-  const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count], ['contact', 'mail', 'XContact', mail], ['tasks', 'check', T('المهام', 'Tasks'), tcount]];
+  const tlate = lateTasks().length;
+  const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count], ['contact', 'mail', 'XContact', mail], ['tasks', 'check', T('المهام', 'Tasks'), tcount, tlate ? 'bad' : '']];
   if (isOwner()) main.splice(1, 0, ['stats', 'chart', T('الإحصائيات والأرباح', 'Statistics & profit')], ['office', 'camera', 'XCompany 2D'], ['presentations', 'screen', T('العروض التقديمية', 'Presentations')]);
   const manage = isOwner() ? [['builder', 'tool', T('محرر النظام', 'System editor')], ['templates', 'grid', T('القوالب الجاهزة', 'Ready templates')], ['flows', 'flow', T('مسارات التوقيع', 'Signature flows')], ['staff', 'users', T('الموظفون', 'Employees')], ['profile', 'building', T('ملف الشركة', 'Company')]] : [];
   return { main, manage };
@@ -673,7 +704,7 @@ function toggleSide() {
 function shell(body) {
   const c = co(), { main, manage } = navItems();
   const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-  const item = ([v, icon, text, count], firstMain) => `<button class="nav ${view.name === v ? 'on' : ''}" data-a="go" data-id="${v}" title="${esc(text)}">${I(icon)}<span>${text}</span>${count ? `<b class="count">${count}</b>` : ''}${firstMain ? `<span class="schev" data-a="sgroup" data-id="main" role="button" tabindex="-1" aria-expanded="${!sideClosed.main}" aria-label="${T('إظهار/إخفاء الأقسام', 'Show/hide sections')}">${CHEV}</span>` : ''}</button>`;
+  const item = ([v, icon, text, count, ccls], firstMain) => `<button class="nav ${view.name === v ? 'on' : ''}" data-a="go" data-id="${v}" title="${esc(text)}">${I(icon)}<span>${text}</span>${count ? `<b class="count ${ccls || ''}">${count}</b>` : ''}${firstMain ? `<span class="schev" data-a="sgroup" data-id="main" role="button" tabindex="-1" aria-expanded="${!sideClosed.main}" aria-label="${T('إظهار/إخفاء الأقسام', 'Show/hide sections')}">${CHEV}</span>` : ''}</button>`;
   const cosBtn = isOwner() ? `<button class="nav" data-a="coswitch">${I('building')}<span>${T('تبديل الشركة / إضافة نشاط', 'Switch company / add business')}</span></button>` : '';
   const user = isOwner() ? c.owner : me().name;
   return `<div class="shell ${drawer ? 'open' : ''} ${mini ? 'mini' : ''}">
@@ -689,7 +720,7 @@ function shell(body) {
     <div class="scrim" data-a="drawer"></div>
     <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       <span class="grow"></span>
-      <span id="bpSyncSt" class="syncst ${bpSyncCls}" role="status">${esc(bpSyncTxt)}</span><span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
+      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><span id="bpSyncSt" class="syncst ${bpSyncCls}" role="status">${esc(bpSyncTxt)}</span><span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
       <main>${body}</main></div></div>`;
 }
 
@@ -769,7 +800,7 @@ function dash() {
       : btn(I('sliders', 17) + T('تخصيص الصفحة', 'Customize'), 'customize'))
     + (customizing ? `<p class="hint">${T('اسحب البطاقات أو استخدم الأسهم لترتيبها، وعدّل نوعها وحجمها ولونها.', 'Drag cards or use the arrows to reorder; edit their type, size and color.')}</p>` : '')
     + `<div class="widgets ${customizing ? 'editing' : ''}">${list.map((w) => `<article class="panel widget s${pick(String(w.size), ['1', '2', '4'], '1')}" data-w="${esc(w.id)}" ${customizing ? 'draggable="true"' : ''}><header><h3>${esc(widgetTitle(w))}</h3>${customizing ? `<div class="actions">${ibtn('up', T('قبل', 'Move earlier'), 'wUp', w.id)}${ibtn('down', T('بعد', 'Move later'), 'wDown', w.id)}${ibtn('edit', T('تعديل', 'Edit'), 'widget', w.id)}${ibtn('trash', T('إزالة', 'Remove'), 'wDel', w.id, 'danger')}</div>` : ''}</header>${widgetBody(w)}</article>`).join('') || empty('chart', T('لم تضف أي إحصائية بعد.', 'No statistics yet.'), btn(T('أضف إحصائية', 'Add statistic'), 'widget', '', 'primary'))}</div>`
-    + (isOwner() ? stats.summary() : '')
+    + (lateTasks().length ? `<p class="notice late">${I('inbox', 17)}<span>${lateTasks().length} ${T('مهمة متأخرة بانتظار الإنجاز', 'overdue tasks awaiting completion')}</span>${btn(T('عرض المهام', 'View tasks'), 'go', 'tasks', 'sm primary')}</p>` : '') + (isOwner() ? stats.summary() : '')
     + (myDepts().length ? `<h2 class="section">${T('الأقسام', 'Departments')}</h2><div class="cards">${myDepts().map(deptCard).join('')}</div>`
       : isOwner() ? empty('folder', T('ابدأ ببناء أول قسم في شركتك.', 'Start by building your first department.'), btn(I('grid', 17) + T('اختيار قالب جاهز', 'Choose a template'), 'go', 'templates', 'primary') + ' ' + btn(I('tool', 17) + T('فتح المحرر', 'Open the editor'), 'go', 'builder')) : empty('lock', T('لم يمنحك المالك صلاحيات بعد.', 'The owner has not granted you access yet.'))));
 }
@@ -829,22 +860,75 @@ function rowActions(t, r) {
   if (isOwner() && !r.voided) out += ibtn('ban', T('إبطال', 'Void'), 'voidRow', r.id, 'danger');
   return out;
 }
+/* ---------- v90: records sort / status filter / pagination / calendar ---------- */
+const PAGE_SIZE = 50;
+const rfMatch = (r, rf) => !rf || rf === 'all' ? true : rf === 'pending' ? !C.isDone(r) && !r.rejected && !r.voided : rf === 'approved' ? C.isDone(r) : rf === 'rejected' ? !!r.rejected && !r.voided : !!r.voided;
+function rfChips(t, base) {
+  if (!C.flowOf(t).length && !t.rows.some((r) => !C.isDone(r))) return '';
+  const kinds = [['all', T('الكل', 'All')], ['pending', T('قيد الانتظار', 'Pending')], ['approved', T('معتمدة', 'Approved')], ['rejected', T('مرفوضة', 'Rejected')], ['voided', T('مبطلة', 'Voided')]];
+  const cur = view.rf || 'all';
+  return `<div class="actions chips rfilter">${kinds.map(([k, label]) => btn(`${label} <b>${base.filter((r) => rfMatch(r, k)).length}</b>`, 'rfilter', k, 'chipbtn ' + (cur === k ? 'on' : ''))).join('')}</div>`;
+}
+function sortRows(t, rows) {
+  const s = view.sort;
+  if (!s || s.t !== t.id) return rows;
+  const f = t.fields.find((x) => x.k === s.k);
+  if (!f) return rows;
+  const numeric = isNum(t, f), dir = s.dir === 'desc' ? -1 : 1;
+  return rows.slice().sort((a, b) => {
+    const x = numeric ? num(val(t, a, f)) : String(plain(t, a, f) || ''), y = numeric ? num(val(t, b, f)) : String(plain(t, b, f) || '');
+    return (x < y ? -1 : x > y ? 1 : 0) * dir;
+  });
+}
+function calMonthAdd(m, d) { const p = m.split('-').map(Number), dt = new Date(p[0], p[1] - 1 + d, 1); return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); }
+function calView(t, df, rows) {
+  const now = today(), month = view.calM && /^\d{4}-\d{2}$/.test(view.calM) ? view.calM : now.slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = first.getDay();
+  const loc = LANG === 'ar' ? 'ar' : 'en';
+  const title = new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(first);
+  const wd = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(loc, { weekday: 'short' }).format(new Date(2026, 0, 4 + i)));
+  const byDay = {};
+  rows.forEach((r) => { const d = String(r.values[df.k] || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d)) (byDay[d] ||= []).push(r); });
+  const undated = rows.length - Object.values(byDay).reduce((sum, a) => sum + a.length, 0);
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<td class="calcell empty"></td>';
+  for (let day = 1; day <= days; day++) {
+    const ds = month + '-' + String(day).padStart(2, '0');
+    const evs = byDay[ds] || [];
+    cells += `<td class="calcell${ds === now ? ' today' : ''}"><span class="dnum">${day}</span>${evs.slice(0, 3).map((r) => `<button type="button" class="calchip" data-a="detail" data-id="${r.id}">${esc(rowLabel(t, r))}</button>`).join('')}${evs.length > 3 ? `<span class="calmore">+${evs.length - 3}</span>` : ''}</td>`;
+    if ((lead + day) % 7 === 0 && day < days) cells += '</tr><tr>';
+  }
+  const tail = (7 - (lead + days) % 7) % 7;
+  for (let i = 0; i < tail; i++) cells += '<td class="calcell empty"></td>';
+  return `<div class="actions chips calnav">${btn(T('السابق', 'Prev'), 'calPrev', '', 'chipbtn sm')}<b>${esc(title)}</b>${btn(T('التالي', 'Next'), 'calNext', '', 'chipbtn sm')}${btn(T('اليوم', 'Today'), 'calToday', '', 'chipbtn sm')}</div><div class="calwrap"><table class="caltable"><thead><tr>${wd.map((w) => `<th>${esc(w)}</th>`).join('')}</tr></thead><tbody><tr>${cells}</tr></tbody></table></div>${undated ? `<p class="muted">${undated} ${T('سجل بلا تاريخ لا يظهر في التقويم', 'records without a date are not shown in the calendar')}</p>` : ''}`;
+}
 function records(t) {
   const q = (view.q || '').toLowerCase();
-  const rows = q ? t.rows.filter((r) => t.fields.map((f) => plain(t, r, f)).join(' ').toLowerCase().includes(q)) : t.rows;
+  const base = q ? t.rows.filter((r) => t.fields.map((f) => plain(t, r, f)).join(' ').toLowerCase().includes(q)) : t.rows;
+  const rows = sortRows(t, base.filter((r) => rfMatch(r, view.rf || 'all')));
   const screen = t.view === 'queue' && !q ? queueScreen(t) : '';
   const flow = C.flowOf(t).length > 0 || t.rows.some((r) => !C.isDone(r));
   const status = t.fields.find((f) => f.type === 'status');
-  if (!rows.length) return screen || empty('inbox', T('لا توجد سجلات', 'No records'), canCreate(t) ? btn(I('plus', 17) + T('إضافة سجل', 'Add record'), 'addRow', '', 'primary') : '');
+  const chips = !screen && (flow || (view.rf && view.rf !== 'all')) ? rfChips(t, base) : '';
+  if (!rows.length) {
+    if (screen) return screen;
+    return chips + (base.length ? empty('inbox', T('لا توجد سجلات بهذه الحالة', 'No records with this status'), btn(T('عرض الكل', 'Show all'), 'rfilter', 'all', 'primary')) : canCreate(t) ? empty('inbox', T('لا توجد سجلات', 'No records'), btn(I('plus', 17) + T('إضافة سجل', 'Add record'), 'addRow', '', 'primary')) : empty('inbox', T('لا توجد سجلات', 'No records')));
+  }
   if (t.view === 'board' && status) {
     const of = (o) => rows.filter((r) => (r.values[status.k] || status.options[0]) === o);
-    return `<div class="board">${status.options.map((o) => `<section><h3>${esc(o)}<b class="count">${of(o).length}</b></h3>${of(o).map((r) => `<article class="panel"><b>${esc(rowLabel(t, r))}</b>${flow ? stateBadge(t, r) : ''}${t.fields.slice(1).filter((f) => f !== status).slice(0, 3).map((f) => `<small>${esc(L(f))}: ${show(t, r, f)}</small>`).join('')}
+    return chips + `<div class="board">${status.options.map((o) => `<section data-col="${esc(o)}"><h3>${esc(o)}<b class="count">${of(o).length}</b></h3>${of(o).map((r) => `<article class="panel" draggable="true" data-card="${r.id}"><b>${esc(rowLabel(t, r))}</b>${flow ? stateBadge(t, r) : ''}${t.fields.slice(1).filter((f) => f !== status).slice(0, 3).map((f) => `<small>${esc(L(f))}: ${show(t, r, f)}</small>`).join('')}
       <div class="actions">${canEdit(t) ? status.options.filter((x) => x !== o).map((x) => btn(esc(x), 'move', r.id, 'sm', `data-to="${esc(x)}"`)).join('') : ''}${rowActions(t, r)}</div></article>`).join('')}</section>`).join('')}</div>`;
   }
+  const dateField = t.fields.find((f) => f.type === 'date');
+  if (view.cal && dateField && t.view !== 'queue') return chips + calView(t, dateField, rows);
   const numeric = t.fields.map((f) => isNum(t, f));
-  return screen + `<div class="tablewrap"><table><thead><tr>${t.fields.map((f) => `<th>${esc(L(f))}</th>`).join('')}${flow ? `<th>${T('الحالة', 'State')}</th>` : ''}<th></th></tr></thead><tbody>
-    ${rows.map((r) => `<tr${r.voided ? ' class="voided"' : ''}>${t.fields.map((f) => `<td data-label="${esc(L(f))}">${show(t, r, f)}</td>`).join('')}${flow ? `<td data-label="${T('الحالة', 'State')}">${stateBadge(t, r)}</td>` : ''}<td class="rowact"><div class="actions">${rowActions(t, r)}</div></td></tr>`).join('')}
-    </tbody>${numeric.some(Boolean) && rows.some(C.isDone) ? `<tfoot><tr data-title="${T('مجموع المعتمد', 'Approved total')}">${t.fields.map((f, i) => `<td data-label="${esc(L(f))}" class="${numeric[i] ? '' : 'blank'}">${numeric[i] ? fmt(rows.filter(C.isDone).reduce((s, r) => s + num(val(t, r, f)), 0)) : i ? '' : T('مجموع المعتمد', 'Approved total')}</td>`).join('')}${flow ? '<td class="blank"></td>' : ''}<td class="blank"></td></tr></tfoot>` : ''}</table></div>`;
+  const page = Math.max(1, view.page || 1), shown = rows.slice(0, page * PAGE_SIZE);
+  const sorted = view.sort && view.sort.t === t.id ? view.sort : null;
+  const th = t.fields.map((f) => `<th class="sortable${sorted && sorted.k === f.k ? ' dir-' + sorted.dir : ''}"><button type="button" class="thsort" data-a="sort" data-id="${f.k}">${esc(L(f))}</button></th>`).join('');
+  return screen + chips + `<div class="tablewrap"><table><thead><tr>${th}${flow ? `<th>${T('الحالة', 'State')}</th>` : ''}<th></th></tr></thead><tbody>
+    ${shown.map((r) => `<tr${r.voided ? ' class="voided"' : ''}>${t.fields.map((f) => `<td data-label="${esc(L(f))}">${show(t, r, f)}</td>`).join('')}${flow ? `<td data-label="${T('الحالة', 'State')}">${stateBadge(t, r)}</td>` : ''}<td class="rowact"><div class="actions">${rowActions(t, r)}</div></td></tr>`).join('')}
+    </tbody>${numeric.some(Boolean) && base.some(C.isDone) ? `<tfoot><tr data-title="${T('مجموع المعتمد', 'Approved total')}">${t.fields.map((f, i) => `<td data-label="${esc(L(f))}" class="${numeric[i] ? '' : 'blank'}">${numeric[i] ? fmt(base.filter(C.isDone).reduce((s, r) => s + num(val(t, r, f)), 0)) : i ? '' : T('مجموع المعتمد', 'Approved total')}</td>`).join('')}${flow ? '<td class="blank"></td>' : ''}<td class="blank"></td></tr></tfoot>` : ''}</table></div><div class="recfoot"><span class="muted">${T('عرض', 'Showing')} ${shown.length} ${T('من', 'of')} ${rows.length}</span>${rows.length > shown.length ? btn(I('plus', 15) + T('عرض المزيد', 'Show more'), 'moreRows', '', 'sm') : ''}</div>`;
 }
 function queueScreen(t) {
   const q = C.queueState(t);
@@ -859,7 +943,7 @@ function toolView() {
   if (!t || !level(t)) return dash();
   return shell(pageHead(esc(t.name), esc(deptOf(t.id).name), (canCreate(t) ? btn(I('plus', 17) + T('إضافة', 'Add'), 'addRow', '', 'primary') : '') + btn(I('download', 17) + 'CSV', 'csv') + (isOwner() ? btn(I('tool', 17) + T('تعديل البنية', 'Edit structure'), 'buildTool', t.id) : ''))
     + (C.flowOf(t).length ? `<ol class="flowline">${C.flowOf(t).map((s, i) => `<li><b>${i + 1}</b><div>${esc(s.name)}<small>${esc(signers(s))}</small></div></li>`).join('')}</ol>` : '')
-    + `<label class="search">${I('search', 17)}<input data-search placeholder="${T('بحث…', 'Search…')}" value="${esc(view.q || '')}"></label><div id="records">${records(t)}</div>`);
+    + `${(() => { const df = t.fields.find((f) => f.type === 'date'); return df && t.view !== 'board' && t.view !== 'queue' ? `<div class="actions chips">${btn(I('table', 15) + T('جدول', 'Table'), 'calMode', 'table', 'chipbtn ' + (!view.cal ? 'on' : ''))}${btn(I('cal', 15) + T('تقويم', 'Calendar'), 'calMode', 'cal', 'chipbtn ' + (view.cal ? 'on' : ''))}</div>` : ''; })()}<label class="search">${I('search', 17)}<input data-search placeholder="${T('بحث…', 'Search…')}" value="${esc(view.q || '')}"></label><div id="records">${records(t)}</div>`);
 }
 const signers = (s) => (s.who.length ? s.who.map((id) => emp(id)?.name).filter(Boolean).join(T('، ', ', ')) || T('لا أحد', 'Nobody') : T('أي موظف مصرح له', 'Any permitted employee'));
 
@@ -883,7 +967,7 @@ function voidModal(t, id) {
   modal(T('إبطال السجل', 'Void record'), area(T('سبب الإبطال', 'Void reason'), 'reason', '', 'required maxlength="200"'), (form) => {
     const r = tool(t.id)?.rows.find((x) => x.id === id);
     if (!r || !isOwner() || r.voided) return closeModal();
-    r.voided = { by: userId(), name: co().owner || co().email || 'Owner', reason: data(form).reason, at: new Date().toISOString() };
+    pushUndo(T('إبطال سجل', 'Void record')); r.voided = { by: userId(), name: co().owner || co().email || 'Owner', reason: data(form).reason, at: new Date().toISOString() };
     save(); closeModal(); render(); toast(T('أُبطل السجل', 'Record voided'));
   }, T('إبطال', 'Void'));
 }
@@ -920,6 +1004,7 @@ function rowModal(t, row, step) {
     const freshStep = fresh && step && (current ? C.nextStep(fresh, current) : C.flowOf(fresh)[0]);
     const allowed = fresh && (step ? freshStep?.id === step.id && (current ? canSign(fresh, current) : canCreate(fresh)) : row ? current && canEdit(fresh) : canCreate(fresh) && !C.flowOf(fresh).length);
     if (!allowed) { closeModal(); render(); return toast(T('تغيّرت حالة السجل أو صلاحيتك، أعد المحاولة', 'The record or your access changed, try again'), true); }
+    if (!step) pushUndo(T('حفظ سجل', 'Save record'));
     const record = current || { id: uid(), values: {}, by: userId(), at: new Date().toISOString(), done: !step };
     editable.forEach((f) => (record.values[f.k] = d[f.k] || ''));
     C.takeSnapshot(co(), fresh, record);
@@ -1080,9 +1165,11 @@ function tasksView() {
   const done = c.tasks.filter((t) => t.done).length;
   const byPerson = {};
   c.tasks.forEach((t) => { if (t.assignee) { byPerson[t.assignee] = byPerson[t.assignee] || { done: 0, all: 0 }; byPerson[t.assignee].all++; if (t.done) byPerson[t.assignee].done++; } });
-  const rows = list.map((t) => `<div class="li section-item"><span><b style="${t.done ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(t.title)}</b><br><small>${esc(t.assignee || '—')}${t.due ? ' · ' + esc(t.due) : ''}${t.due && !t.done && t.due < today() ? ' · <b class="neg">' + T('متأخرة', 'Overdue') + '</b>' : ''}</small></span><span class="row"><button class="chip ${t.done ? 'on' : ''}" data-a="taskToggle" data-id="${t.id}">${t.done ? T('تم', 'Done') : T('إتمام', 'Complete')}</button>${owner ? `<button class="ib" data-a="taskDel" data-id="${t.id}" aria-label="Delete">${I('x', 16)}</button>` : ''}</span></div>`).join('');
+  const rows = list.map((t) => `<div class="li section-item${t.due && !t.done && t.due < today() ? ' late' : ''}"><span><b style="${t.done ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(t.title)}</b><br><small>${esc(t.assignee || '—')}${t.due ? ' · ' + esc(t.due) : ''}${t.due && !t.done && t.due < today() ? ' · <b class="neg">' + T('متأخرة', 'Overdue') + '</b>' : ''}${t.due && !t.done && t.due === today() ? ' · <b>' + T('مستحقة اليوم', 'Due today') + '</b>' : ''}</small></span><span class="row"><button class="chip ${t.done ? 'on' : ''}" data-a="taskToggle" data-id="${t.id}">${t.done ? T('تم', 'Done') : T('إتمام', 'Complete')}</button>${owner ? `<button class="ib" data-a="taskDel" data-id="${t.id}" aria-label="Delete">${I('x', 16)}</button>` : ''}</span></div>`).join('');
   const people = Object.entries(byPerson).map(([n, v]) => `<div class="li"><span>${esc(n)}</span><b>${v.done}/${v.all}</b></div>`).join('');
+  const late = lateTasks().length;
   return pageHead(T('لوحة المهام', 'Tasks board'), T('مهام الفريق — الإنجاز يظهر هنا مباشرة', 'Team tasks — achievement shows here live') + ` — ${done}/${c.tasks.length}`, owner ? btn(I('plus', 17) + T('مهمة جديدة', 'New task'), 'taskAdd', '', 'primary') : '')
+    + (late ? `<p class="notice late">${I('inbox', 17)}<span>${T('تنبيه:', 'Reminder:')} ${late} ${T('مهمة متأخرة تحتاج إنجاز', 'overdue tasks need completion')}</span></p>` : '')
     + `<div class="card">${rows || `<p>${T('لا مهام بعد', 'No tasks yet')}</p>`}</div>`
     + (people ? `<div class="card"><h3>${T('الإنجاز حسب الشخص', 'Achievement by person')}</h3>${people}</div>` : '');
 }
@@ -1159,6 +1246,7 @@ function settings() {
 let lastPage = '';
 function render() {
   if (session && (!co() || (!isOwner() && !me()?.active))) setSession(null);
+  try { if (session && co()) { const rk = 'xamiy-bp-taskrem-' + today(); if (!sessionStorage.getItem(rk) && lateTasks().length) { sessionStorage.setItem(rk, '1'); const ln = lateTasks().length; setTimeout(() => toast(T('تنبيه: لديك ' + ln + ' مهمة متأخرة', 'Reminder: you have ' + ln + ' overdue tasks')), 700); } } } catch (e) {}
   const inside = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'tasks', 'welcome'];
   if (inside.includes(view.name) && !session) view = { name: 'home' };
   if (session && !inside.includes(view.name)) view = { name: 'dash' };
@@ -1314,7 +1402,7 @@ function restore(file) {
         && tools.every((t) => t.fields.every((f) => /^\w+$/.test(f.k))) && cleanKeys(d);
     } catch (e) {}
     if (!ok) return toast(T('الملف لا يخص هذه الشركة أو تالف', 'This file is damaged or belongs to another company'), true);
-    askCode(T('استعادة النسخة (تستبدل البيانات الحالية)', 'Restore backup (replaces current data)'), () => { DB.companies = DB.companies.map((x) => (x.id === c.id ? c : x)); if (save()) { render(); toast(T('تمت الاستعادة', 'Restored')); } });
+    askCode(T('استعادة النسخة (تستبدل البيانات الحالية)', 'Restore backup (replaces current data)'), () => { pushUndo(T('استعادة نسخة', 'Restore backup')); DB.companies = DB.companies.map((x) => (x.id === c.id ? c : x)); if (save()) { render(); toast(T('تمت الاستعادة', 'Restored')); } });
   };
   reader.readAsText(file);
 }
@@ -1341,14 +1429,23 @@ const memberActions = {
   logout: () => { if (!isOwner()) office.leave(session.employee); bpSetMemberKey(''); setSession(null); try { sessionStorage.removeItem(BP_VIEW_KEY); } catch (e) {} closeModal(); contact.clear(); stats.reset(); go('home'); },
   dept: (id) => go('dept', { dept: id }),
   tool: (id) => go('tool', { tool: id, dept: deptOf(id)?.id }),
+  sort: (id) => { const t = tool(view.tool); if (!t || !t.fields.some((f) => f.k === id)) return; const cur = view.sort; view.sort = cur && cur.t === t.id && cur.k === id ? { t: t.id, k: id, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { t: t.id, k: id, dir: 'asc' }; view.page = 1; render(); },
+  rfilter: (id) => { view.rf = id; view.page = 1; render(); },
+  moreRows: () => { view.page = (view.page || 1) + 1; const el = document.getElementById('records'); if (el) el.innerHTML = records(tool(view.tool)); },
+  calMode: (id) => { view.cal = id === 'cal'; view.page = 1; render(); },
+  calPrev: () => { view.calM = calMonthAdd(view.calM && /^\d{4}-\d{2}$/.test(view.calM) ? view.calM : today().slice(0, 7), -1); render(); },
+  calNext: () => { view.calM = calMonthAdd(view.calM && /^\d{4}-\d{2}$/.test(view.calM) ? view.calM : today().slice(0, 7), 1); render(); },
+  calToday: () => { view.calM = today().slice(0, 7); render(); },
+  undo: () => doUndo(),
+  redo: () => doRedo(),
   addRow: () => { const t = tool(view.tool); if (canCreate(t)) rowModal(t, null, C.flowOf(t)[0]); },
   editRow: (id, el) => { const x = rowAction(el); if (x && canEdit(x.t)) rowModal(x.t, x.r); },
   sign: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rowModal(x.t, x.r, C.nextStep(x.t, x.r)); },
   reject: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rejectModal(x.t, id); },
   voidRow: (id, el) => { const x = rowAction(el); if (x && isOwner() && !x.r.voided) voidModal(x.t, id); },
   detail: (id, el) => { const x = rowAction(el); if (x) detailModal(x.t, x.r); },
-  delRow: (id, el) => { const x = rowAction(el); if (x && !isOwner() && level(x.t) >= 3) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
-  move: (id, el) => { const x = rowAction(el); if (!x || !canEdit(x.t)) return; x.r.values[x.t.fields.find((f) => f.type === 'status').k] = el.dataset.to; save(); render(); },
+  delRow: (id, el) => { const x = rowAction(el); if (x && !isOwner() && level(x.t) >= 3) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
+  move: (id, el) => { const x = rowAction(el); if (!x || !canEdit(x.t)) return; pushUndo(T('نقل سجل', 'Move record')); x.r.values[x.t.fields.find((f) => f.type === 'status').k] = el.dataset.to; save(); render(); },
   csv: () => {
     const t = tool(view.tool);
     if (!level(t)) return;
@@ -1359,7 +1456,7 @@ const memberActions = {
   widget: (id) => widgetModal(id),
   wUp: (id) => moveWidget(id, widgets().findIndex((w) => w.id === id) - 1),
   wDown: (id) => moveWidget(id, widgets().findIndex((w) => w.id === id) + 1),
-  wDel: (id) => confirmBox(T('حذف هذه البطاقة من اللوحة؟', 'Delete this card from the dashboard?'), () => { prefs().widgets = widgets().filter((w) => w.id !== id); save(); render(); }),
+  wDel: (id) => confirmBox(T('حذف هذه البطاقة من اللوحة؟', 'Delete this card from the dashboard?'), () => { pushUndo(T('حذف بطاقة', 'Delete widget')); prefs().widgets = widgets().filter((w) => w.id !== id); save(); render(); }),
   resetWidgets: () => { prefs().widgets = defaultWidgets(); save(); render(); },
   ui: (v, el) => { prefs().ui[el.dataset.key] = v; save(); render(); },
   qNew: (id) => {
@@ -1382,18 +1479,18 @@ const memberActions = {
   full: () => { const el = document.getElementById('queue'); if (el?.requestFullscreen) el.requestFullscreen().catch(() => {}); }
 };
 const ownerActions = {
-  taskAdd: () => modal(T('مهمة جديدة', 'New task'), `<label>${T('العنوان', 'Title')}<input name="title" required></label><label>${T('المسؤول', 'Assignee')}<input name="assignee"></label><label>${T('تاريخ الاستحقاق', 'Due date')}<input name="due" type="date"></label>`, (form) => { const d = data(form); if (!d.title) return; co().tasks = co().tasks || []; co().tasks.push({ id: uid(), title: d.title, assignee: d.assignee || '', due: d.due || '', done: false, createdAt: Date.now() }); save(); render(); }),
-  taskDel: (id) => { co().tasks = (co().tasks || []).filter((t) => t.id !== id); save(); render(); },
+  taskAdd: () => modal(T('مهمة جديدة', 'New task'), `<label>${T('العنوان', 'Title')}<input name="title" required></label><label>${T('المسؤول', 'Assignee')}<select name="assignee"><option value="">${T('بدون مسؤول', 'Unassigned')}</option>${[...new Set([...(co().employees || []).map((e) => e.name), ...((co().tasks || []).map((t) => t.assignee).filter(Boolean))])].map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label><label>${T('تاريخ الاستحقاق', 'Due date')}<input name="due" type="date"></label>`, (form) => { const d = data(form); if (!d.title) return; co().tasks = co().tasks || []; co().tasks.push({ id: uid(), title: d.title, assignee: d.assignee || '', due: d.due || '', done: false, createdAt: Date.now() }); save(); render(); }),
+  taskDel: (id) => { pushUndo(T('حذف مهمة', 'Delete task')); co().tasks = (co().tasks || []).filter((t) => t.id !== id); save(); render(); },
   newDept: () => nameModal(T('قسم جديد', 'New department'), '', (name) => { co().depts.push({ id: uid(), name, tools: [] }); save(); render(); }),
-  delDept: (id) => confirmBox(T('حذف القسم وكل أدواته وسجلاته؟', 'Delete the section with all its tools and records?'), () => { C.removeTools(co(), dept(id).tools.map((t) => t.id)); co().depts = co().depts.filter((d) => d.id !== id); save(); render(); }),
+  delDept: (id) => confirmBox(T('حذف القسم وكل أدواته وسجلاته؟', 'Delete the section with all its tools and records?'), () => { pushUndo(T('حذف قسم', 'Delete section')); C.removeTools(co(), dept(id).tools.map((t) => t.id)); co().depts = co().depts.filter((d) => d.id !== id); save(); render(); }),
   buildTool: (id) => { editor.select(id); if (view.name === 'builder') render(); else go('builder'); },
-  delTool: (id) => confirmBox(T('حذف الأداة وسجلاتها وكل روابطها؟', 'Delete the tool, its records and all links to it?'), () => { C.removeTools(co(), [id]); save(); render(); }),
+  delTool: (id) => confirmBox(T('حذف الأداة وسجلاتها وكل روابطها؟', 'Delete the tool, its records and all links to it?'), () => { pushUndo(T('حذف أداة', 'Delete tool')); C.removeTools(co(), [id]); save(); render(); }),
   addBlock: (kind) => { view.tool = editor.selected(); addBlock(kind); },
   insert: (text) => { const el = dlg.querySelector('[name=formula]'); el.value = (el.value + ' ' + text).trim(); },
   delField: (k) => { view.tool = editor.selected(); delField(k); },
   step: (id, el) => stepModal(id, el.dataset.step),
   stepUp: (id, el) => { const flow = tool(id).flow, i = flow.findIndex((s) => s.id === el.dataset.step); if (i > 0) { flow.splice(i - 1, 0, flow.splice(i, 1)[0]); save(); render(); } },
-  stepDel: (id, el) => confirmBox(T('إزالة الخطوة؟ العمليات التي لم يبقَ لها توقيع مطلوب ستُعتمد.', 'Remove the step? Operations with no remaining signature become approved.'), () => { const t = tool(id); t.flow = t.flow.filter((s) => s.id !== el.dataset.step); C.settle(t); save(); render(); }),
+  stepDel: (id, el) => confirmBox(T('إزالة الخطوة؟ العمليات التي لم يبقَ لها توقيع مطلوب ستُعتمد.', 'Remove the step? Operations with no remaining signature become approved.'), () => { pushUndo(T('إزالة خطوة', 'Remove step')); const t = tool(id); t.flow = t.flow.filter((s) => s.id !== el.dataset.step); C.settle(t); save(); render(); }),
   importEmpCsv: () => { document.getElementById('bpEmpCsvInput')?.click(); },
   newEmp: () => {
     const rooms = companyOffices(co()).map((o, i) => [o.id, `${o.name || (i === 0 ? T('الغرفة الرئيسية', 'Main room') : T('غرفة ', 'Room ') + (i + 1))} (${roomLoad(co(), o.id)}/${ROOM_MAX})`]);
@@ -1433,7 +1530,7 @@ const ownerActions = {
     e.active = !e.active; save(); render();
   },
   delEmp: (id) => confirmBox(emp(id)?.noKey ? T('حذف هذا الموظف؟', 'Delete this employee?') : T('حذف الموظف وإلغاء مفتاحه؟', 'Delete the employee and revoke the key?'), () => {
-    co().employees = co().employees.filter((e) => e.id !== id);
+    pushUndo(T('حذف موظف', 'Delete employee')); co().employees = co().employees.filter((e) => e.id !== id);
     // Never widen a step to "anyone" just because its only signer left: the owner must reassign it.
     allTools().forEach((t) => C.flowOf(t).forEach((s) => { if (s.who.length > 1) s.who = s.who.filter((x) => x !== id); }));
     delete co().prefs?.[id]; save(); render();
@@ -1481,7 +1578,7 @@ document.addEventListener('submit', (e) => {
   run(() => forms[form.dataset.f]?.(form));
 });
 document.addEventListener('input', (e) => {
-  if (e.target.matches('[data-search]')) { view.q = e.target.value; document.getElementById('records').innerHTML = records(tool(view.tool)); }
+  if (e.target.matches('[data-search]')) { view.q = e.target.value; view.page = 1; document.getElementById('records').innerHTML = records(tool(view.tool)); }
   if (e.target.matches('[data-tplsearch]')) editor.search(e.target.value);
   if (e.target.matches('[data-all]') && e.target.value !== '') e.target.closest('fieldset').querySelectorAll('select:not([data-all])').forEach((s) => (s.value = e.target.value));
 });
@@ -1491,10 +1588,37 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && view.name === 'office' && office.focused() && !dlg.open) office.unfocus();
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyB' && app.querySelector('.shell') && !dlg.open) { e.preventDefault(); toggleSide(); }
 });
+document.addEventListener('keydown', (e) => {
+  if (!session || !((e.ctrlKey || e.metaKey) && !e.altKey)) return;
+  const k = String(e.key || '').toLowerCase();
+  if (k !== 'z' && k !== 'y') return;
+  if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return; // keep native text undo
+  e.preventDefault();
+  if (k === 'z' && !e.shiftKey) doUndo(); else doRedo();
+});
 let dragged = null;
 document.addEventListener('dragstart', (e) => { dragged = e.target.closest?.('[data-w]')?.dataset.w || null; });
 document.addEventListener('dragover', (e) => { if (dragged && e.target.closest?.('[data-w]')) e.preventDefault(); });
 document.addEventListener('drop', (e) => { const over = e.target.closest?.('[data-w]')?.dataset.w; if (dragged && over) { e.preventDefault(); moveWidget(dragged, widgets().findIndex((w) => w.id === over)); } dragged = null; });
+/* v90: board drag & drop between status columns (move buttons remain as fallback) */
+let bcDrag = null;
+document.addEventListener('dragstart', (e) => { const card = e.target.closest?.('[data-card]'); if (card) { bcDrag = card.dataset.card; try { e.dataTransfer?.setData('text/plain', bcDrag); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; } catch (_) {} } });
+document.addEventListener('dragover', (e) => { const sec = e.target.closest?.('.board > section[data-col]'); if (sec && bcDrag) { e.preventDefault(); document.querySelectorAll('.board section.dragover').forEach((x) => { if (x !== sec) x.classList.remove('dragover'); }); sec.classList.add('dragover'); } });
+document.addEventListener('dragleave', (e) => { const sec = e.target.closest?.('.board > section[data-col]'); if (sec && !sec.contains(e.relatedTarget)) sec.classList.remove('dragover'); });
+document.addEventListener('drop', (e) => {
+  const sec = e.target.closest?.('.board > section[data-col]');
+  document.querySelectorAll('.board section.dragover').forEach((x) => x.classList.remove('dragover'));
+  if (!sec) return;
+  e.preventDefault();
+  let id = bcDrag; try { id = id || e.dataTransfer?.getData('text/plain'); } catch (_) {}
+  bcDrag = null;
+  const t = tool(view.tool), status = t ? t.fields.find((f) => f.type === 'status') : null, col = sec.dataset.col;
+  if (!t || !status || !id || !canEdit(t)) return;
+  const r = t.rows.find((x) => x.id === id);
+  if (!r || (r.values[status.k] || status.options[0]) === col) return;
+  pushUndo(T('نقل سجل', 'Move record'));
+  r.values[status.k] = col; save(); render();
+});
 dlg.addEventListener('cancel', () => { dlgSubmit = null; });
 // Another tab saved: update objects in place so open forms keep working on live records.
 window.addEventListener('storage', (e) => {
