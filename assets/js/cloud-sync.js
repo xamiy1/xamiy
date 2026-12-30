@@ -952,9 +952,9 @@
             return;
           }
           try { if (usr && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && localStorage.getItem('xamiy-otp-reset') == '1') { if (window.xOnRecovery) window.xOnRecovery(); return; } } catch (e) {}
-          if (usr && usr.email && typeof S !== 'undefined' && !S.sess && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION')) {
+          if (usr && usr.email && typeof S !== 'undefined' && (!S.sess || !S.users[S.sess]) && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION')) {
             var u0 = usr;
-            setTimeout(function () { try { if (typeof S !== 'undefined' && !S.sess) enterWithSession(u0); } catch (e) {} }, 700);
+            setTimeout(function () { try { if (typeof S !== 'undefined' && (!S.sess || !S.users[S.sess])) enterWithSession(u0); } catch (e) {} }, 700);
           }
         } catch (e) {}
       });
@@ -962,7 +962,7 @@
     try {
       var ses = await cl.auth.getSession();
       var usr = ses && ses.data && ses.data.session && ses.data.session.user;
-      if (usr && typeof S !== 'undefined' && S.sess === usr.email) {
+      if (usr && typeof S !== 'undefined' && S.sess === usr.email && S.users[S.sess]) {
         uid = usr.id; email = usr.email;
         try { startNoticesRt(); } catch (e) {}
         window.__xBootPullPending = 1;
