@@ -34,12 +34,35 @@ Deno.serve(async (req) => {
     if (!dataRes.ok) return jsonRes({ error: "data read failed" }, 500);
     const rows = await dataRes.json();
     const byUser: Record<string, any[]> = {};
-    for (const r of rows || []) { (byUser[r.user_id] ||= []).push(r); }
+    for (const r of rows || []) { (byUser[r.user_id] ||= []).push({ bucket: r.bucket || "", data: r.data || {} }); }
+    // Entity overlay: loans/inv/inventory arrays live in sync_rows after the
+    // cutover; overlay them (paged, stable order) onto the scalar payloads.
+    // Fields without entity rows keep their legacy user_data arrays.
+    const entAll: any[] = [];
+    for (let off = 0; off < 50000; off += 1000) {
+      const er = await fetch(SUPABASE_URL + "/rest/v1/sync_rows?select=user_id,bucket,field,ord,data&user_id=in.(" + userIds.join(",") + ")&field=in.(loans,inv,inventory)&order=user_id.asc,bucket.asc,field.asc,ord.asc&offset=" + off + "&limit=1000", { headers: H }).catch(() => null);
+      if (!er || !er.ok) break;
+      const batch: any[] = await er.json().catch(() => []);
+      entAll.push(...batch);
+      if (batch.length < 1000) break;
+    }
+    if (entAll.length) {
+      const byKey: Record<string, any[]> = {};
+      for (const r of entAll) { const k = r.user_id + "|" + (r.bucket || "") + "|" + r.field; (byKey[k] ||= []).push(r); }
+      for (const uid2 of Object.keys(byUser)) {
+        for (const ent of byUser[uid2]) {
+          for (const f of ["loans", "inv", "inventory"]) {
+            const k2 = uid2 + "|" + ent.bucket + "|" + f;
+            if (byKey[k2] && byKey[k2].length) ent.data[f] = byKey[k2].slice().sort((a: any, b: any) => (a.ord || 0) - (b.ord || 0)).map((r: any) => r.data);
+          }
+        }
+      }
+    }
     const now = new Date();
     const process = async (uid: string) => {
       const lines: string[] = [];
-      for (const row of byUser[uid] || []) {
-        const d = row.data || {};
+      for (const ent of byUser[uid] || []) {
+        const d = ent.data || {};
         for (const l of d.loans || []) {
           if (l.due && +l.principal > +l.paid) {
             let due = new Date(now.getFullYear(), now.getMonth(), +l.due);
