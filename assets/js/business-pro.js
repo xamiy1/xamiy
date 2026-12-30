@@ -761,7 +761,7 @@ function shell(body) {
     <div class="scrim" data-a="drawer"></div>
     <div class="content"><header class="bar">${backHtml}${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       <span class="grow"></span>
-      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><span id="bpSyncSt" class="syncst ${bpSyncCls}" role="status" title="${esc(bpSyncTxt)}" aria-label="${esc(bpSyncTxt)}">${I('sync', 15)}</span><span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
+      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><span id="bpSyncSt" class="syncst ${bpSyncCls}" role="status" title="${esc(bpSyncTxt)}" aria-label="${esc(bpSyncTxt)}">${I('sync', 15)}</span><button type="button" class="ib bellwrap" data-a="notifs" aria-label="${T('التنبيهات', 'Notifications')}">${I('inbox', 20)}${notifCount() ? `<b class="belln">${notifCount()}</b>` : ''}</button><span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
       <main>${body}</main></div></div>`;
 }
 
@@ -1026,6 +1026,8 @@ function voidModal(t, id) {
     if (!r || !isOwner() || r.voided) return closeModal();
     pushUndo(T('إبطال سجل', 'Void record')); r.voided = { by: userId(), name: co().owner || co().email || 'Owner', reason: data(form).reason, at: new Date().toISOString() };
     histPush(r, 'void');
+    if (r._stockApplied) { stockApply(t, r, -1); r._stockApplied = false; delete r._stockDelta; }
+    bpEvent('record.voided', tool(t.id) || t, r);
     save(); closeModal(); render(); toast(T('أُبطل السجل', 'Record voided'));
   }, T('إبطال', 'Void'));
 }
@@ -1034,15 +1036,110 @@ function histPush(r, type) {
   (r.hist ||= []).push({ t: type, by: userId(), name: isOwner() ? (co()?.owner || 'Owner') : (me()?.name || ''), at: new Date().toISOString() });
   if (r.hist.length > 50) r.hist.shift();
 }
+/* ---------- v94 Phase 3: stock engine (linked movement adjusts item quantity once on approval, reversed on void/delete) ---------- */
+function stockApply(t, r, sign) {
+  try {
+    const cfg = t && t.stockMove;
+    if (!cfg || !cfg.item || !cfg.qty) return;
+    const lf = t.fields.find((f) => f.k === cfg.item && f.type === 'link');
+    const qf = t.fields.find((f) => f.k === cfg.qty);
+    if (!lf || !qf) return;
+    const it = allTools().find((x) => x.id === lf.target);
+    if (!it || !it.stockQty) return;
+    const iqf = it.fields.find((f) => f.k === it.stockQty);
+    if (!iqf || C.COMPUTED.includes(iqf.type)) return;
+    const item = it.rows.find((x) => x.id === r.values[lf.k]);
+    if (!item) return;
+    const qty = C.num(C.value(co(), t, r, qf));
+    const delta = sign < 0 && r._stockDelta != null ? -r._stockDelta : (cfg.dir === 'out' ? -qty : qty) * sign;
+    item.values[it.stockQty] = String(Math.round((C.num(C.value(co(), it, item, iqf)) + delta) * 1000) / 1000);
+    return delta;
+  } catch (e) {}
+}
+/* ---------- v94 Phase 5: outbound webhook events (fire-and-forget, never blocks work) ---------- */
+async function bpWhSig(secret, body) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(body));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function bpEvent(type, t, r, extra) {
+  const c = co();
+  if (!c || !c.whUrl || typeof fetch !== 'function') return;
+  const payload = { event: type, at: new Date().toISOString(), company: { id: c.id, name: c.name }, tool: t ? { id: t.id, name: t.name } : null, row: r ? { id: r.id, values: r.values, done: !!r.done, rejected: !!r.rejected, voided: !!r.voided } : null, ...(extra || {}) };
+  const body = JSON.stringify(payload);
+  (async () => {
+    try {
+      const headers = { 'Content-Type': 'application/json', 'X-Xamiy-Event': type };
+      if (c.whSecret && crypto?.subtle) headers['X-Xamiy-Signature'] = await bpWhSig(c.whSecret, body);
+      const res = await fetch(c.whUrl, { method: 'POST', headers, body });
+      c.whLast = { at: Date.now(), ok: !!res.ok, status: res.status };
+    } catch (e) { c.whLast = { at: Date.now(), ok: false, status: 0 }; }
+    try { save(); } catch (e) {}
+  })();
+}
+/* ---------- v94 Phase 4: notifications (my pending + new comments) ---------- */
+function notifSeenKey() { return 'xamiy-bp-seen:' + (co()?.id || '') + ':' + userId(); }
+function notifSeen() { try { return +localStorage.getItem(notifSeenKey()) || 0; } catch (e) { return 0; } }
+function newComments() {
+  const seen = notifSeen(), meId = userId(), out = [];
+  allTools().forEach((t) => { if (level(t) < 1) return; t.rows.forEach((r) => (r.comments || []).forEach((c) => { if (c.by !== meId && new Date(c.at).getTime() > seen) out.push({ t, r, c }); })); });
+  return out.sort((a, b) => new Date(b.c.at) - new Date(a.c.at));
+}
+function notifCount() { try { return pending().length + newComments().length; } catch (e) { return 0; } }
+function notifModal() {
+  const p = pending(), nc = newComments();
+  modal(T('التنبيهات', 'Notifications'), `<div class="wide stack">
+    <h4>${T('بانتظار إجراء', 'Awaiting action')} (${p.length})</h4>
+    ${p.length ? p.slice(0, 10).map(({ t, r }) => `<div class="li"><span><small>${esc(deptOf(t.id)?.name || '')} / ${esc(t.name)}</small><br><b>${esc(rowLabel(t, r))}</b></span>${btn(T('فتح', 'Open'), 'gopen', t.id, 'sm primary', `data-row="${r.id}"`)}</div>`).join('') : `<p class="muted">${T('لا شيء معلق.', 'Nothing pending.')}</p>`}
+    <h4>${T('تعليقات جديدة', 'New comments')} (${nc.length})</h4>
+    ${nc.length ? nc.slice(0, 15).map(({ t, r, c }) => `<div class="li"><span><small>${esc(t.name)} · ${esc(c.name)} · ${when(c.at)}</small><br>${esc(c.text.slice(0, 120))}</span>${btn(T('فتح', 'Open'), 'gopen', t.id, 'sm', `data-row="${r.id}"`)}</div>`).join('') : `<p class="muted">${T('لا تعليقات جديدة.', 'No new comments.')}</p>`}
+  </div>`, null);
+  try { localStorage.setItem(notifSeenKey(), String(Date.now())); } catch (e) {}
+}
+/* ---------- v94 Phase 3: employee edit incl. monthly salary ---------- */
+function empEditModal(e) {
+  if (!e || !isOwner()) return;
+  modal(T('تعديل الموظف', 'Edit employee') + ' — ' + esc(e.name),
+    field(T('الاسم', 'Name'), 'name', 'required maxlength="80"', e.name)
+    + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"', e.title || '')
+    + field(T('الراتب الشهري', 'Monthly salary'), 'salary', 'type="number" step="any" min="0"', e.salary ?? ''), (form) => {
+      const d = data(form);
+      if (!d.name) return;
+      pushUndo(T('تعديل موظف', 'Edit employee'));
+      e.name = d.name; e.title = d.title || '';
+      const sal = parseFloat(d.salary);
+      if (sal > 0) e.salary = sal; else delete e.salary;
+      save(); closeModal(); render();
+    });
+}
+function bpAttach(input) {
+  const t = tool(input.dataset.tool), r = t && t.rows.find((x) => x.id === input.dataset.id);
+  const file = input.files && input.files[0];
+  if (!t || !r || !file || !(isOwner() || level(t) >= 2)) return;
+  if (file.size > 512 * 1024) { toast(T('الملف أكبر من 512KB', 'File exceeds 512KB'), true); input.value = ''; return; }
+  if ((r.files || []).length >= 3) { toast(T('الحد الأقصى 3 مرفقات لكل سجل', 'Maximum 3 attachments per record'), true); input.value = ''; return; }
+  const rd = new FileReader();
+  rd.onload = () => { (r.files ||= []).push({ name: file.name, size: file.size, by: userId(), data: String(rd.result || '') }); save(); detailModal(t, r); };
+  rd.readAsDataURL(file);
+  input.value = '';
+}
 function detailModal(t, r) {
+  const byMe = (who) => isOwner() || who === userId();
   const feed = [
     ...(r.signs || []).map((s) => ({ at: s.at, html: `<li><span class="dot"></span><div><b>${esc(s.label)}</b><small>${T('وقّع', 'Signed by')}: ${esc(s.name)} · ${when(s.at)}</small></div></li>` })),
     ...(r.hist || []).filter((h) => h.t === 'create' || h.t === 'edit').map((h) => ({ at: h.at, html: `<li><span class="dot"></span><div><b>${esc(h.t === 'create' ? T('أُنشئ', 'Created') : T('عُدّل', 'Edited'))}</b><small>${esc(h.name || '')} · ${when(h.at)}</small></div></li>` })),
+    ...(r.comments || []).map((c) => ({ at: c.at, html: `<li><span class="dot"></span><div><b>${esc(c.name || '')}</b><small>${when(c.at)}</small><p>${esc(c.text)}</p>${byMe(c.by) ? `<div class="actions"><button type="button" class="ib sm" data-a="delComment" data-tool="${t.id}" data-id="${r.id}" data-cid="${c.id}" aria-label="${T('حذف التعليق', 'Delete comment')}">${I('x', 13)}</button></div>` : ''}</div></li>` })),
     ...(r.voided ? [{ at: r.voided.at, html: `<li><span class="dot bad"></span><div><b>${T('أبطله', 'Voided by')} ${esc(r.voided.name)}</b><small>${esc(r.voided.reason)} · ${when(r.voided.at)}</small></div></li>` }] : []),
     ...(r.rejected ? [{ at: r.rejected.at, html: `<li><span class="dot bad"></span><div><b>${T('رفضه', 'Rejected by')} ${esc(r.rejected.name)}</b><small>${esc(r.rejected.reason)} · ${when(r.rejected.at)}</small></div></li>` }] : []),
   ].sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0)).map((x) => x.html).join('');
+  const files = (r.files || []).map((f, i) => `<li><span>${I('download', 14)} <a href="${esc(f.data || '')}" download="${esc(f.name)}">${esc(f.name)}</a> <small>(${Math.max(1, Math.round((f.size || 0) / 1024))}KB)</small></span>${byMe(f.by) ? `<button type="button" class="ib sm" data-a="delFile" data-tool="${t.id}" data-id="${r.id}" data-idx="${i}" aria-label="${T('حذف المرفق', 'Delete attachment')}">${I('x', 14)}</button>` : ''}</li>`).join('');
   modal(esc(rowLabel(t, r)), `<dl class="wide">${t.fields.map((f) => `<div><dt>${esc(L(f))}</dt><dd>${show(t, r, f)}</dd></div>`).join('')}</dl>
-    <div class="wide">${stateBadge(t, r)}<ul class="feed">${feed}</ul></div><div class="wide"><button type="button" class="btn" data-print-rec>${I('printer', 16)} ${T('طباعة', 'Print')}</button></div>`, null);
+    <div class="wide">${stateBadge(t, r)}<ul class="feed">${feed}</ul></div>
+    ${files ? `<div class="wide"><h4>${T('المرفقات', 'Attachments')}</h4><ul class="files">${files}</ul></div>` : ''}
+    ${isOwner() || level(t) >= 2 ? `<div class="wide"><label class="btn sm">${I('plus', 14)} ${T('إرفاق ملف (512KB كحد أقصى)', 'Attach file (512KB max)')}<input type="file" data-attach data-tool="${t.id}" data-id="${r.id}" hidden></label></div>` : ''}
+    ${level(t) >= 1 ? `<div class="wide commentbox"><label>${T('تعليق جديد', 'New comment')}<textarea data-comment-text rows="2" maxlength="1000"></textarea></label><div class="actions"><button type="button" class="btn primary sm" data-a="addComment" data-tool="${t.id}" data-id="${r.id}">${T('إضافة تعليق', 'Add comment')}</button></div></div>` : ''}
+    <div class="wide"><button type="button" class="btn" data-print-rec>${I('printer', 16)} ${T('طباعة', 'Print')}</button></div>`, null);
   const pb = dlg.querySelector('[data-print-rec]');
   if (pb) pb.addEventListener('click', () => bpPrintRecord(t, r));
 }
@@ -1073,12 +1170,14 @@ function rowModal(t, row, step) {
     if (!allowed) { closeModal(); render(); return toast(T('تغيّرت حالة السجل أو صلاحيتك، أعد المحاولة', 'The record or your access changed, try again'), true); }
     if (!step) pushUndo(T('حفظ سجل', 'Save record'));
     const record = current || { id: uid(), values: {}, by: userId(), at: new Date().toISOString(), done: !step };
+    const appliedBefore = !!record._stockApplied;
     editable.forEach((f) => (record.values[f.k] = d[f.k] || ''));
     C.takeSnapshot(co(), fresh, record);
     if (step) C.sign(fresh, record, freshStep, userId(), me()?.name || co().owner || 'Owner');
     if (!current) fresh.rows.push(record);
     if (!current) histPush(record, 'create'); else if (!step) histPush(record, 'edit');
-    if (save()) { closeModal(); render(); if (step) toast(record.done ? T('اعتُمدت العملية نهائياً', 'The operation is approved') : T('تم توقيعك وأُرسلت للخطوة التالية', 'Signed and sent to the next step')); }
+    if (record.done && !appliedBefore) { const sd = stockApply(fresh, record, 1); if (sd != null) record._stockDelta = sd; record._stockApplied = true; }
+    if (save()) { bpEvent(current ? (step ? 'record.signed' : 'record.edited') : 'record.created', fresh, record); closeModal(); render(); if (step) toast(record.done ? T('اعتُمدت العملية نهائياً', 'The operation is approved') : T('تم توقيعك وأُرسلت للخطوة التالية', 'Signed and sent to the next step')); }
   }, step ? T('توقيع', 'Sign') : T('حفظ', 'Save'), row ? null : 'rownew:' + t.id);
 }
 function rejectModal(t, id) {
@@ -1087,6 +1186,7 @@ function rejectModal(t, id) {
     if (!r || !canSign(tool(t.id), r)) return closeModal();
     r.rejected = { by: userId(), name: me()?.name || co().owner || 'Owner', reason: data(form).reason, at: new Date().toISOString() };
     histPush(r, 'reject');
+    bpEvent('record.rejected', tool(t.id) || t, r);
     save(); closeModal(); render();
   }, T('رفض', 'Reject'));
 }
@@ -1278,11 +1378,11 @@ function taskModal(task) {
 }
 function staffView() {
   return shell('<input type="file" id="bpEmpCsvInput" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onchange="bpImportEmployees(this)">' + pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary') + btn(T('استيراد CSV', 'Import CSV'), 'importEmpCsv'))
-    + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}${e.email ? ' • ' + esc(e.email) : ''}</small></div>${e.noKey ? `<span class="badge bad">${T('بدون رمز أمان', 'No security code')}</span>` : e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
+    + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}${e.email ? ' • ' + esc(e.email) : ''}</small></div>${e.salary ? ` · ${T('الراتب', 'Salary')}: ${fmt(e.salary)}` : ''}${e.noKey ? `<span class="badge bad">${T('بدون رمز أمان', 'No security code')}</span>` : e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
       ${e.noKey ? `<p class="muted">${T('موظف فقط: بلا مفتاح دخول وبلا أي صلاحيات.', 'Employee only: no access key and no permissions.')}</p>`
-        + `<div class="actions">${btn(I('key', 15) + T('إصدار مفتاح له لاحقاً', 'Issue a key later'), 'rekey', e.id, 'sm primary')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`
+        + `<div class="actions">${btn(I('edit', 15) + T('تعديل', 'Edit'), 'empEdit', e.id, 'sm')}${btn(I('key', 15) + T('إصدار مفتاح له لاحقاً', 'Issue a key later'), 'rekey', e.id, 'sm primary')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`
         : `<code class="key sm">X•••-••••-••••-••••</code><p class="muted">${allTools().filter((t) => e.perms[t.id] || C.isSigner(t, e.id)).length} ${T('أداة متاحة', 'tools available')}</p>${e.keyHashFast ? '' : `<p class="muted">${T('الدخول السحابي غير مفعّل لهذا المفتاح بعد — اضغط «إظهار المفتاح» مرة لتفعيله.', 'Cloud sign-in is not activated for this key yet — reveal the key once to activate it.')}</p>`}
-      <div class="actions">${btn(I('lock', 15) + T('الصلاحيات', 'Permissions'), 'perms', e.id, 'sm primary')}${btn(I('key', 15) + T('إظهار المفتاح', 'Reveal key'), 'reveal', e.id, 'sm')}${btn(T('مفتاح جديد', 'New key'), 'rekey', e.id, 'sm')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`}</article>`).join('')}</div>`);
+      <div class="actions">${btn(I('edit', 15) + T('تعديل', 'Edit'), 'empEdit', e.id, 'sm')}${btn(I('lock', 15) + T('الصلاحيات', 'Permissions'), 'perms', e.id, 'sm primary')}${btn(I('key', 15) + T('إظهار المفتاح', 'Reveal key'), 'reveal', e.id, 'sm')}${btn(T('مفتاح جديد', 'New key'), 'rekey', e.id, 'sm')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`}</article>`).join('')}</div>`);
 }
 const showKey = (e, key) => modal(T('مفتاح مرور', 'Access key') + ' — ' + esc(e.name), `<div class="wide center"><code class="key">${esc(key)}</code><div class="actions center">${btn(T('نسخ', 'Copy'), 'copy', key, 'primary')}</div></div>`, null);
 function permsModal(e) {
@@ -1328,7 +1428,18 @@ async function addEmployee(company, name, title, code, officeId = '', email = ''
 function profileView() {
   return shell(pageHead(T('ملف الشركة', 'Company profile'))
     + `<form class="panel" data-f="profile"><div class="grid">${companyFields(co())}${contactFields(co())}</div><p class="err" role="alert"></p><button class="btn primary">${T('حفظ', 'Save')}</button></form>
-    <section class="panel"><h3>${T('النسخ الاحتياطي', 'Backup')}</h3><p class="muted">${T('ملف يحتوي كل بيانات الشركة. احفظه في مكان آمن.', 'A file with all company data. Keep it safe.')}</p><div class="actions">${btn(I('download', 17) + T('تنزيل نسخة', 'Download backup'), 'backup')}<label class="btn">${I('upload', 17)}${T('استعادة من ملف', 'Restore from file')}<input type="file" accept="application/json" data-restore hidden></label></div></section>`);
+    <section class="panel"><h3>${T('النسخ الاحتياطي', 'Backup')}</h3><p class="muted">${T('ملف يحتوي كل بيانات الشركة. احفظه في مكان آمن.', 'A file with all company data. Keep it safe.')}</p><div class="actions">${btn(I('download', 17) + T('تنزيل نسخة', 'Download backup'), 'backup')}<label class="btn">${I('upload', 17)}${T('استعادة من ملف', 'Restore from file')}<input type="file" accept="application/json" data-restore hidden></label></div></section>
+    <section class="panel"><h3>${T('التكامل والربط', 'Integrations')}</h3>
+      <form data-f="integrations"><div class="grid">
+        <label><span>${T('رابط Webhook', 'Webhook URL')}</span><input name="whUrl" type="url" dir="ltr" placeholder="https://…" value="${esc(co().whUrl || '')}"></label>
+        <label><span>${T('سر التوقيع (اختياري)', 'Signing secret (optional)')}</span><input name="whSecret" type="text" dir="ltr" autocomplete="off" value="${esc(co().whSecret || '')}"></label>
+      </div><p class="muted">${T('عند أي حدث سجل (إنشاء، تعديل، توقيع، إبطال، حذف، تعليق) يُرسل POST JSON إلى هذا الرابط مع توقيع HMAC-SHA256 في ترويسة X-Xamiy-Signature عند وجود سر.', 'On any record event (create, edit, sign, void, delete, comment) a JSON POST is sent to this URL, with an HMAC-SHA256 signature in X-Xamiy-Signature when a secret is set.')}</p>
+      <p class="err" role="alert"></p><div class="actions"><button class="btn primary">${T('حفظ الربط', 'Save integration')}</button>${btn(T('إرسال حدث اختبار', 'Send test event'), 'whTest', '', 'sm')}<span class="muted">${co().whLast ? T('آخر محاولة', 'Last attempt') + ': ' + esc(when(new Date(co().whLast.at).toISOString())) + ' — ' + (co().whLast.ok ? 'OK ' + co().whLast.status : T('فشل', 'Failed') + ' ' + co().whLast.status) : ''}</span></div></form>
+      <div class="stack" style="margin-top:1rem">
+        <b>${T('رمز الـ API (قراءة فقط)', 'API token (read-only)')}</b>
+        ${co().apiTokenHash ? `<p class="muted">${T('مفعّل وينتهي بـ', 'Active, ends with')} <code dir="ltr">••••${esc(co().apiTokenLast4 || '')}</code> — GET <code dir="ltr">/functions/v1/bp-api?token=TOKEN</code></p><div class="actions">${btn(T('تجديد الرمز', 'Regenerate token'), 'apiGen', '', 'sm')}${btn(T('إلغاء الرمز', 'Revoke token'), 'apiRevoke', '', 'sm danger')}</div>`
+        : `<p class="muted">${T('يتيح قراءة بيانات شركتك عبر API لمن يحمل الرمز.', 'Lets the token holder read your company data via API.')}</p><div class="actions">${btn(T('إنشاء رمز API', 'Generate API token'), 'apiGen', '', 'sm primary')}</div>`}
+      </div></section>`);
 }
 
 /* ---------- appearance ---------- */
@@ -1388,6 +1499,7 @@ function welcome() {
 
 /* ---------- forms ---------- */
 const forms = {
+  integrations(form) { if (!isOwner()) return; const d = data(form), c = co(); c.whUrl = (d.whUrl || '').trim(); c.whSecret = (d.whSecret || '').trim(); if (!c.whUrl) delete c.whUrl; if (!c.whSecret) delete c.whSecret; save(); render(); toast(T('حُفظت إعدادات الربط', 'Integration saved')); },
   async register(form) {
     Object.assign(draft, data(form));
     const step = view.step || 1;
@@ -1547,9 +1659,17 @@ const memberActions = {
   reject: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rejectModal(x.t, id); },
   voidRow: (id, el) => { const x = rowAction(el); if (x && isOwner() && !x.r.voided) voidModal(x.t, id); },
   detail: (id, el) => { const x = rowAction(el); if (x) detailModal(x.t, x.r); },
-  delRow: (id, el) => { const x = rowAction(el); if (x && (isOwner() || level(x.t) >= 3)) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
-  dupRow: (id, el) => { const x = rowAction(el); if (!x || !canCreate(x.t) || x.t.view === 'queue') return; pushUndo(T('نسخ سجل', 'Duplicate record')); const copy = JSON.parse(JSON.stringify(x.r)); copy.id = uid(); copy.at = new Date().toISOString(); copy.by = userId(); copy.signs = []; copy.done = !C.flowOf(x.t).length; delete copy.rejected; delete copy.voided; delete copy.hist; histPush(copy, 'create'); x.t.rows.splice(x.t.rows.indexOf(x.r) + 1, 0, copy); save(); render(); toast(T('نُسخ السجل', 'Record duplicated')); },
-  bulkDel: () => { const t = tool(view.tool); if (!t || !(isOwner() || level(t) >= 3)) return; const ids = t.rows.filter((r) => view.bsel && view.bsel[r.id]).map((r) => r.id); if (!ids.length) return; confirmBox(T('حذف', 'Delete') + ' ' + ids.length + ' ' + T('سجلاً مختاراً؟', 'selected records?'), () => { pushUndo(T('حذف جماعي', 'Bulk delete')); t.rows = t.rows.filter((r) => !ids.includes(r.id)); view.bsel = {}; save(); render(); }); },
+  delRow: (id, el) => { const x = rowAction(el); if (x && (isOwner() || level(x.t) >= 3)) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); if (x.r._stockApplied) stockApply(x.t, x.r, -1); bpEvent('record.deleted', x.t, x.r); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
+  addComment: (id, el) => { const x = rowAction(el); if (!x || level(x.t) < 1) return; const ta = dlg.querySelector('[data-comment-text]'); const text = ((ta && ta.value) || '').trim(); if (!text) return; (x.r.comments ||= []).push({ id: uid(), by: userId(), name: isOwner() ? (co()?.owner || 'Owner') : (me()?.name || ''), text: text.slice(0, 1000), at: new Date().toISOString() }); save(); bpEvent('record.commented', x.t, x.r); detailModal(x.t, x.r); },
+  delComment: (id, el) => { const x = rowAction(el); if (!x) return; const c = (x.r.comments || []).find((c2) => c2.id === el.dataset.cid); if (!c || !(isOwner() || c.by === userId())) return; pushUndo(T('حذف تعليق', 'Delete comment')); x.r.comments = x.r.comments.filter((c2) => c2.id !== el.dataset.cid); save(); detailModal(x.t, x.r); },
+  delFile: (id, el) => { const x = rowAction(el); if (!x || !x.r.files) return; const f = x.r.files[+el.dataset.idx]; if (!f || !(isOwner() || f.by === userId())) return; pushUndo(T('حذف مرفق', 'Delete attachment')); x.r.files.splice(+el.dataset.idx, 1); save(); detailModal(x.t, x.r); },
+  notifs: () => notifModal(),
+  empEdit: (id) => empEditModal(emp(id)),
+  whTest: () => { const c = co(); if (!c.whUrl) return toast(T('أضف رابط Webhook أولاً واحفظه', 'Add and save the webhook URL first'), true); bpEvent('test', allTools()[0] || null, null); toast(T('أُرسل حدث اختبار', 'Test event sent')); },
+  apiGen: async () => { if (!isOwner()) return; const tok = 'xamiy_' + [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join(''); co().apiTokenHash = await C.sha256Hex(tok); co().apiTokenLast4 = tok.slice(-4); save(); modal(T('رمز الـ API', 'API token'), `<div class="wide stack"><p>${T('انسخه الآن — لن يظهر كاملاً مرة أخرى. استخدمه في ترويسة Authorization: Bearer أو كمعامل token.', 'Copy it now — it will not be shown in full again. Use it as Authorization: Bearer or as the token parameter.')}</p><code class="key" dir="ltr">${esc(tok)}</code><div class="actions">${btn(T('نسخ', 'Copy'), 'copy', tok, 'primary')}</div><p dir="ltr"><small>GET https://xpjrqwyqmgphjrgbtaro.supabase.co/functions/v1/bp-api?token=TOKEN</small></p></div>`, null); render(); },
+  apiRevoke: () => { if (!isOwner()) return; confirmBox(T('إلغاء رمز الـ API الحالي؟', 'Revoke the current API token?'), () => { delete co().apiTokenHash; delete co().apiTokenLast4; save(); render(); }); },
+  dupRow: (id, el) => { const x = rowAction(el); if (!x || !canCreate(x.t) || x.t.view === 'queue') return; pushUndo(T('نسخ سجل', 'Duplicate record')); const copy = JSON.parse(JSON.stringify(x.r)); copy.id = uid(); copy.at = new Date().toISOString(); copy.by = userId(); copy.signs = []; copy.done = !C.flowOf(x.t).length; delete copy.rejected; delete copy.voided; delete copy.hist; delete copy._stockApplied; copy.comments = []; copy.files = []; histPush(copy, 'create'); x.t.rows.splice(x.t.rows.indexOf(x.r) + 1, 0, copy); save(); render(); toast(T('نُسخ السجل', 'Record duplicated')); },
+  bulkDel: () => { const t = tool(view.tool); if (!t || !(isOwner() || level(t) >= 3)) return; const ids = t.rows.filter((r) => view.bsel && view.bsel[r.id]).map((r) => r.id); if (!ids.length) return; confirmBox(T('حذف', 'Delete') + ' ' + ids.length + ' ' + T('سجلاً مختاراً؟', 'selected records?'), () => { pushUndo(T('حذف جماعي', 'Bulk delete')); t.rows.filter((r) => ids.includes(r.id)).forEach((r) => { if (r._stockApplied) stockApply(t, r, -1); }); bpEvent('records.bulkDeleted', t, null, { count: ids.length }); t.rows = t.rows.filter((r) => !ids.includes(r.id)); view.bsel = {}; save(); render(); }); },
   bulkCsv: () => { const t = tool(view.tool); if (!t) return; const sel = t.rows.filter((r) => view.bsel && view.bsel[r.id]); if (!sel.length) return; const lines = [[...t.fields.map(L), T('معتمد', 'Approved')], ...sel.map((r) => [...t.fields.map((f) => plain(t, r, f)), C.isDone(r) ? T('نعم', 'Yes') : T('لا', 'No')])]; download(t.name + '.csv', '\ufeff' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8'); },
   bulkPrint: () => { const t = tool(view.tool); if (!t) return; const sel = t.rows.filter((r) => view.bsel && view.bsel[r.id]); if (sel.length) bpPrintRecords(t, sel); },
   bulkClear: () => { view.bsel = {}; render(); },
@@ -1604,7 +1724,7 @@ const ownerActions = {
   importEmpCsv: () => { document.getElementById('bpEmpCsvInput')?.click(); },
   newEmp: () => {
     const rooms = companyOffices(co()).map((o, i) => [o.id, `${o.name || (i === 0 ? T('الغرفة الرئيسية', 'Main room') : T('غرفة ', 'Room ') + (i + 1))} (${roomLoad(co(), o.id)}/${ROOM_MAX})`]);
-    modal(T('موظف جديد', 'New employee'), field(T('اسم الموظف', 'Employee name'), 'name', 'required maxlength="80"') + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"') + field(T('بريد الموظف (اختياري — لتفعيل سجل العضو)', 'Employee email (optional — activates the member record)'), 'email', 'type="email" dir="ltr" autocomplete="email" maxlength="120"')
+    modal(T('موظف جديد', 'New employee'), field(T('اسم الموظف', 'Employee name'), 'name', 'required maxlength="80"') + field(T('المسمى الوظيفي', 'Job title'), 'title', 'maxlength="80"') + field(T('الراتب الشهري (اختياري)', 'Monthly salary (optional)'), 'salary', 'type="number" step="any" min="0"') + field(T('بريد الموظف (اختياري — لتفعيل سجل العضو)', 'Employee email (optional — activates the member record)'), 'email', 'type="email" dir="ltr" autocomplete="email" maxlength="120"')
       + select(T('الغرفة', 'Room'), 'room', rooms, freeRoom(co())?.id || '')
       + check(T('بدون رمز أمان — موظف فقط بلا صلاحيات ولا مفتاح دخول', 'No security code — employee only, no permissions and no access key'), 'nocode', false)
       + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" dir="ltr" autocomplete="off"')
@@ -1615,6 +1735,7 @@ const ownerActions = {
         if (d.email && !bpValidEmail(d.email)) return fail(form, T('بريد الموظف غير صحيح', 'Invalid employee email'));
         if (!d.nocode && !(await checkCode(co(), d.code || ''))) return fail(form, T('رمز الأمان غير صحيح', 'Wrong security code'));
         const { e, key } = await addEmployee(co(), d.name, d.title, d.nocode ? null : d.code.toUpperCase(), d.room, d.email || '');
+        if (parseFloat(d.salary) > 0) e.salary = parseFloat(d.salary);
         save(); closeModal(); render();
         if (key) { const shownKey = await bpEnsureKeySynced(co(), e, d.code.toUpperCase(), key); showKey(e, shownKey); } else toast(T('أُضيف الموظف بلا رمز أمان: بلا صلاحيات وبلا دخول.', 'Employee added without a security code: no permissions and no access.'));
       }, T('إنشاء المفتاح', 'Create key'));
@@ -1694,6 +1815,7 @@ document.addEventListener('input', (e) => {
   if (e.target.matches('[data-all]') && e.target.value !== '') e.target.closest('fieldset').querySelectorAll('select:not([data-all])').forEach((s) => (s.value = e.target.value));
 });
 document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-attach]')) { bpAttach(e.target); return; }
   if (e.target.matches('[data-bulkrow]')) { const t = tool(view.tool); if (!t) return; view.bsel ||= {}; if (e.target.checked) view.bsel[e.target.dataset.bulkrow] = 1; else delete view.bsel[e.target.dataset.bulkrow]; render(); return; }
   if (e.target.matches('[data-bulkall]')) { const t = tool(view.tool); if (!t) return; view.bsel ||= {}; const on = e.target.checked; document.querySelectorAll('#records [data-bulkrow]').forEach((cb) => { if (on) view.bsel[cb.dataset.bulkrow] = 1; else delete view.bsel[cb.dataset.bulkrow]; }); render(); return; }
   if (e.target.matches('[data-restore]') && e.target.files[0] && isOwner()) restore(e.target.files[0]);

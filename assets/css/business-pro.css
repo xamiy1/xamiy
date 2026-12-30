@@ -908,3 +908,11 @@ th.sorted-desc .thsort::after{border-top:6px solid var(--a)}
 .stmtctrl{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin-bottom:.7rem}
 .stmtctrl label{display:flex;flex-direction:column;gap:.25rem;font-size:.8rem;color:var(--mu)}
 .stmtctrl select,.stmtctrl input{font:inherit;font-size:.9rem;padding:.4rem .6rem;border-radius:10px;border:1px solid color-mix(in srgb,var(--t) 20%,transparent);background:var(--c);color:var(--t)}
+
+/* v94: notifications bell, comments, attachments */
+.bellwrap{position:relative}
+.belln{position:absolute;top:-5px;inset-inline-end:-5px;background:var(--bad,#e5484d);color:#fff;border-radius:99px;font-size:.62rem;font-weight:700;padding:.05rem .35rem;line-height:1.2}
+.commentbox textarea{width:100%;font:inherit;padding:.5rem;border-radius:10px;border:1px solid color-mix(in srgb,var(--t) 20%,transparent);background:var(--c);color:var(--t)}
+.files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.35rem}
+.files li{display:flex;align-items:center;gap:.45rem}
+.files a{color:var(--a);text-decoration:none;font-weight:600}
