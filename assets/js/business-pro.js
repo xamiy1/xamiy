@@ -500,7 +500,7 @@ function bpLoadView() {
 const go = (name, extra) => { view = Object.assign({ name }, extra); drawer = false; customizing = false; document.body.style.overflow = ''; bpSaveView(); render(); window.scrollTo?.(0, 0); };
 
 const brand = '<a href="/" class="logo">XAMİY <em>Business Pro</em></a>';
-const publicHeader = (right) => `<header class="top">${brand}<div class="actions">${right}${btn(I('globe', 17) + (LANG === 'ar' ? 'EN' : 'ع'), 'lang', '', 'ghost')}</div></header>`;
+const publicHeader = (right) => `<header class="top">${brand}<div class="actions">${right}</div></header>`;
 
 function bpQuickBlock() {
   if (session) return '';
@@ -621,7 +621,7 @@ function shell(body) {
     </aside>
     <div class="scrim" data-a="drawer"></div>
     <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
-      <span class="grow"></span>${btn(I('globe', 17) + (LANG === 'ar' ? 'EN' : 'ع'), 'lang', '', 'ghost')}
+      <span class="grow"></span>
       <span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
       <main>${body}</main></div></div>`;
 }

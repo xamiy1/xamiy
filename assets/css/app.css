@@ -980,5 +980,5 @@ body.vip-open{overflow:hidden}
 .ref-logo-prev svg{max-width:100%;height:auto}
 
 /* v73: topbar section-switch button */
-.secbtn{display:inline-flex;align-items:center;gap:.35rem;width:auto;padding:0 .65rem}
-#bsecTxt{font-size:.72rem;font-weight:700;line-height:1}
+.secbtn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;width:40px;padding:0;border-color:transparent;background:transparent}
+#bsecTxt{display:none}
