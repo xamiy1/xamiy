@@ -1,0 +1,12 @@
+Your XAMİY password reset code
+
+Enter this code in the XAMİY app to set a new password for your account. It will be verified as soon as you enter it.
+
+{{code}}
+
+This code is valid for only 10 minutes.
+
+Security tip: never share this code with anyone — XAMİY will never ask you for it. If you didn't request a password reset, you can safely ignore this email.
+
+XAMİY Support · xamiy.com
+This email was sent automatically — no reply needed.

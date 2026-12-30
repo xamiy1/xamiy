@@ -12,6 +12,9 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 function jsonRes(obj: unknown, status = 200) { return new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } }); }
 
 const FROM = Deno.env.get("MAIL_FROM") || "XAMİY Support <support@xamiy.com>";
+const TPL_AR = Deno.env.get("RESEND_OTP_TPL_AR") || "";
+const TPL_EN = Deno.env.get("RESEND_OTP_TPL_EN") || "";
+const TPL_TR = Deno.env.get("RESEND_OTP_TPL_TR") || "";
 const TTL_MS = 10 * 60 * 1000;
 const COOLDOWN_MS = 60 * 1000;
 const MAX_PER_HOUR = 5;
@@ -142,7 +145,11 @@ Deno.serve(async (req) => {
     await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes?email=eq." + encodeURIComponent(email) + "&used=eq.false", { method: "PATCH", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ used: true }) }).catch(() => {});
     const iRes = await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes", { method: "POST", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ email, code_hash: codeHash, expires_at: new Date(Date.now() + TTL_MS).toISOString() }) });
     if (!iRes.ok) return jsonRes({ ok: false, text: c.sendFail });
-    const mRes = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + RESEND_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: FROM, to: [email], subject: c.subject, html: mailHtml(code, lang) }) });
+    const tplId = lang === "en" ? TPL_EN : lang === "tr" ? TPL_TR : TPL_AR;
+    const mailBody: any = tplId
+      ? { from: FROM, to: [email], subject: c.subject, template: { id: tplId, variables: { code } } }
+      : { from: FROM, to: [email], subject: c.subject, html: mailHtml(code, lang) };
+    const mRes = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + RESEND_KEY, "Content-Type": "application/json" }, body: JSON.stringify(mailBody) });
     if (!mRes.ok) {
       const detail = await mRes.text().catch(() => "");
       console.log("password-reset-otp resend rejected:", detail.slice(0, 300));
