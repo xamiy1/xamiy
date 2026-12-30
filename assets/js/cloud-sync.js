@@ -322,6 +322,7 @@
           var su2 = await cl.auth.signUp({ email: em, password: password, options: { data: { name: local2.name || em.split('@')[0] } } });
           if (su2 && !su2.error && su2.data && su2.data.session && su2.data.user) {
             uid = su2.data.user.id; email = em;
+            try { var lq = await cl.from('profiles').select('locked').eq('id', uid).single(); if (lq && lq.data) { var lu9 = S.users[em]; if (lu9) lu9.locked = !!lq.data.locked; if (lq.data.locked) { try { await cl.auth.signOut(); } catch (e) {} uid = null; try { hideLoginLoading(false); } catch (e) {} return { action: 'msg', text: t('accLocked') }; } } } catch (e) {}
             local2.pw = H3;
             try { if (local2.lock) delete local2.lock; } catch (e) {}
             var provs2 = providersOf(su2.data.user);
@@ -346,6 +347,7 @@
       try { var lu0 = S.users[em]; if (lu0 && lu0.lock) delete lu0.lock; } catch (e) {}
       var H2 = '';
       try { H2 = await hash(password); } catch (e) {}
+      try { var lq = await cl.from('profiles').select('locked').eq('id', uid).single(); if (lq && lq.data) { var lu9 = S.users[em]; if (lu9) lu9.locked = !!lq.data.locked; if (lq.data.locked) { try { await cl.auth.signOut(); } catch (e) {} uid = null; try { hideLoginLoading(false); } catch (e) {} return { action: 'msg', text: t('accLocked') }; } } } catch (e) {}
       var local = S.users[em];
       showLoginLoading();
       if (local && !isSynced(em, uid)) {
@@ -470,6 +472,7 @@
     }
     S.sess = em;
     saveLocal();
+    try { var lq2 = await cl.from('profiles').select('locked').eq('id', uid).single(); if (lq2 && lq2.data) { var lu8 = S.users[em]; if (lu8) lu8.locked = !!lq2.data.locked; if (lq2.data.locked) { try { await cl.auth.signOut(); } catch (e) {} uid = null; S.sess = null; try { saveLocal(); } catch (e) {} try { hideLoginLoading(false); } catch (e) {} try { toast(t('accLocked'), true); } catch (e) {} return false; } } } catch (e) {}
     await pullAll(uid, em, '');
     hideLoginLoading(true);
     toastOk();
@@ -728,7 +731,7 @@
     sendEmailReport: async function (p) { return fxInvoke('email-report', p || {}); },
     bankSync: async function () { return fxInvoke('bank-sync', {}); },
     assistant: async function (p) { return fxInvoke('assistant', p || {}); },
-    fetchPro: async function () { var cl = getClient(); if (!cl || !uid) return; try { var r = await cl.from('profiles').select('plan,pro_until,plan_since,bp_trial_start,bp_trial_wiped,locked').eq('id', uid).single(); if (r.data && S.users && S.users[email]) { S.users[email].proUntil = r.data.pro_until || null; if (r.data.plan) S.users[email].plan = r.data.plan; S.users[email].planSince = r.data.plan_since || null; S.users[email].bpTrialStart = r.data.bp_trial_start || null; if ('bp_trial_wiped' in r.data) S.users[email].bpTrialWiped = !!r.data.bp_trial_wiped; S.users[email].locked = !!r.data.locked; save(); try { if (window.__vipRefresh) window.__vipRefresh(); } catch (e) {} try { if (window.__bpTrialCheck) window.__bpTrialCheck(); } catch (e) {} try { if (window.__lockedCheck) window.__lockedCheck(); } catch (e) {} } } catch (e) {} },
+    fetchPro: async function () { var cl = getClient(); if (!cl || !uid) return; try { var r = await cl.from('profiles').select('plan,pro_until,plan_since,bp_trial_start,bp_trial_wiped,locked').eq('id', uid).single(); if (r.data && S.users && S.users[email]) { S.users[email].proUntil = r.data.pro_until || null; if (r.data.plan) S.users[email].plan = r.data.plan; S.users[email].planSince = r.data.plan_since || null; S.users[email].bpTrialStart = r.data.bp_trial_start || null; if ('bp_trial_wiped' in r.data) S.users[email].bpTrialWiped = !!r.data.bp_trial_wiped; S.users[email].locked = !!r.data.locked; if (!r.data.locked) { try { localStorage.removeItem('xamiy-locked'); } catch (e) {} } save(); try { if (window.__vipRefresh) window.__vipRefresh(); } catch (e) {} try { if (window.__bpTrialCheck) window.__bpTrialCheck(); } catch (e) {} try { if (window.__lockedCheck) window.__lockedCheck(); } catch (e) {} } } catch (e) {} },
     upsertEmailSettings: async function (to) { var cl = getClient(); if (!cl || !uid) return false; try { var r = await cl.from('email_reports').upsert({ user_id: uid, recipient: to, active: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }); return !(r && r.error); } catch (e) { return false; } },
     createSharedSnapshot: async function (data) { var cl = getClient(); if (!cl || !uid) return null; try { var token = tok24(); var r = await cl.from('shared_snapshots').insert({ owner_id: uid, token: token, title: (data && data.title) || 'XAMIY', data: data, expires_at: new Date(Date.now() + 30 * 864e5).toISOString() }).select('token').single(); return (r && r.data) || null; } catch (e) { return null; } },
     revokeSharedSnapshots: async function () { var cl = getClient(); if (!cl || !uid) return false; try { var r = await cl.from('shared_snapshots').delete().eq('owner_id', uid); return !(r && r.error); } catch (e) { return false; } },
