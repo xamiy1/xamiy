@@ -542,8 +542,8 @@
         // to the normal local login.
         var local2 = S.users[em];
         var H3 = '';
-        try { H3 = await hash(password); } catch (e) {}
-        var localOk = !!(local2 && H3 && local2.pw && local2.pw === H3);
+        try { H3 = await (window.__pwNew ? window.__pwNew(password) : hash(password)); } catch (e) {}
+        var localOk = false; if (local2 && local2.pw) { try { localOk = window.__pwVerify ? await window.__pwVerify(local2.pw, password) : (local2.pw === H3); } catch (e) { localOk = false; } }
         if (!localOk) return { action: 'msg', text: cloudErr(si.error) };
           try {
           var su2 = await cl.auth.signUp({ email: em, password: password, options: { data: { name: local2.name || em.split('@')[0] } } });
@@ -573,7 +573,7 @@
       else if (hasGL) regSet(em, 'google');
       try { var lu0 = S.users[em]; if (lu0 && lu0.lock) delete lu0.lock; } catch (e) {}
       var H2 = '';
-      try { H2 = await hash(password); } catch (e) {}
+      try { H2 = await (window.__pwNew ? window.__pwNew(password) : hash(password)); } catch (e) {}
       try { var lq = await cl.from('profiles').select('locked').eq('id', uid).single(); if (lq && lq.data) { var lu9 = S.users[em]; if (lu9) lu9.locked = !!lq.data.locked; if (lq.data.locked) { try { await cl.auth.signOut(); } catch (e) {} uid = null; try { hideLoginLoading(false); } catch (e) {} return { action: 'msg', text: t('accLocked') }; } } } catch (e) {}
       var local = S.users[em];
       showLoginLoading();

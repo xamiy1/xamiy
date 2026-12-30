@@ -1015,6 +1015,7 @@ function bpPrintDoc(bodyHtml) {
   const html = '<!DOCTYPE html><html lang="' + LANG + '" dir="' + document.documentElement.dir + '"><head><meta charset="utf-8"><title>' + esc(c.name || 'XAMİY') + '</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #bbb;padding:8px;text-align:start}th{background:#f0f0f0;width:32%}ul{line-height:1.9}.sub{color:#666}hr{border:0;border-top:2px solid #999;margin:26px 0}</style></head><body>' + bodyHtml + '<p class="sub">XAMİY Business Pro</p></body></html>';
   const w = window.open('', '_blank');
   if (!w) return toast(T('تعذّر فتح نافذة الطباعة', 'Could not open the print window'), true);
+  try { w.opener = null; } catch (e) {}
   w.document.write(html); w.document.close(); w.focus();
   setTimeout(() => { try { w.print(); } catch (e) {} try { const iv = setInterval(() => { if (w.closed) clearInterval(iv); }, 500); setTimeout(() => { clearInterval(iv); try { w.close(); } catch (e) {} }, 60000); } catch (e) {} }, 400);
 }
@@ -1133,7 +1134,7 @@ function detailModal(t, r) {
     ...(r.voided ? [{ at: r.voided.at, html: `<li><span class="dot bad"></span><div><b>${T('أبطله', 'Voided by')} ${esc(r.voided.name)}</b><small>${esc(r.voided.reason)} · ${when(r.voided.at)}</small></div></li>` }] : []),
     ...(r.rejected ? [{ at: r.rejected.at, html: `<li><span class="dot bad"></span><div><b>${T('رفضه', 'Rejected by')} ${esc(r.rejected.name)}</b><small>${esc(r.rejected.reason)} · ${when(r.rejected.at)}</small></div></li>` }] : []),
   ].sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0)).map((x) => x.html).join('');
-  const files = (r.files || []).map((f, i) => `<li><span>${I('download', 14)} <a href="${esc(f.data || '')}" download="${esc(f.name)}">${esc(f.name)}</a> <small>(${Math.max(1, Math.round((f.size || 0) / 1024))}KB)</small></span>${byMe(f.by) ? `<button type="button" class="ib sm" data-a="delFile" data-tool="${t.id}" data-id="${r.id}" data-idx="${i}" aria-label="${T('حذف المرفق', 'Delete attachment')}">${I('x', 14)}</button>` : ''}</li>`).join('');
+  const files = (r.files || []).map((f, i) => `<li><span>${I('download', 14)} ${/^data:(image\/(png|jpe?g|gif|webp)|text\/plain|application\/(pdf|octet-stream))[;,]/i.test(f.data || '') ? `<a href="${esc(f.data)}" download="${esc(f.name)}">${esc(f.name)}</a>` : `<span>${esc(f.name)}</span>`} <small>(${Math.max(1, Math.round((f.size || 0) / 1024))}KB)</small></span>${byMe(f.by) ? `<button type="button" class="ib sm" data-a="delFile" data-tool="${t.id}" data-id="${r.id}" data-idx="${i}" aria-label="${T('حذف المرفق', 'Delete attachment')}">${I('x', 14)}</button>` : ''}</li>`).join('');
   modal(esc(rowLabel(t, r)), `<dl class="wide">${t.fields.map((f) => `<div><dt>${esc(L(f))}</dt><dd>${show(t, r, f)}</dd></div>`).join('')}</dl>
     <div class="wide">${stateBadge(t, r)}<ul class="feed">${feed}</ul></div>
     ${files ? `<div class="wide"><h4>${T('المرفقات', 'Attachments')}</h4><ul class="files">${files}</ul></div>` : ''}
@@ -1604,6 +1605,7 @@ function download(name, text, type) {
 }
 const csvCell = (v) => '"' + String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
 function restore(file) {
+  if (file && file.size > 50 * 1024 * 1024) return toast(T('الملف أكبر من 50MB', 'File exceeds 50MB'), true);
   const reader = new FileReader();
   reader.onload = () => {
     const safe = (x) => /^[a-f0-9]+$/.test(x?.id);
