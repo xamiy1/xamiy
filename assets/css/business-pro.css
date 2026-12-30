@@ -851,3 +851,9 @@ dialog::backdrop{backdrop-filter:none}
 .sitems.closed{display:none}
 @keyframes sinfade{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 .shell.mini .schev{display:none}
+
+.syncst{font-size:.72rem;color:var(--mu);white-space:nowrap}
+.syncst.ok{color:var(--ok)}
+.syncst.err{color:var(--bad)}
+.syncst.sync{color:var(--wait)}
+tr.voided td{opacity:.55}

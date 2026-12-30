@@ -6,11 +6,11 @@
 // field: [key, Arabic, English, type, extra]
 const F = (k, ar, en, type = 'text', extra) => Object.assign({ k, ar, en, type }, extra);
 const BASE = {
-  person: [F('name', 'الاسم', 'Name'), F('phone', 'الهاتف', 'Phone', 'phone'), F('email', 'البريد', 'Email', 'email'), F('note', 'ملاحظات', 'Notes', 'long')],
-  item:   [F('name', 'الاسم', 'Name'), F('code', 'الرمز', 'Code'), F('unit', 'الوحدة', 'Unit'), F('price', 'السعر', 'Price', 'money')],
-  doc:    [F('name', 'العنوان', 'Title'), F('ref', 'الرقم المرجعي', 'Reference'), F('date', 'التاريخ', 'Date', 'date'), F('note', 'التفاصيل', 'Details', 'long')],
-  work:   [F('name', 'العنوان', 'Title'), F('owner', 'المسؤول', 'Assignee'), F('due', 'موعد التسليم', 'Due date', 'date'), F('note', 'التفاصيل', 'Details', 'long')],
-  asset:  [F('name', 'الاسم', 'Name'), F('serial', 'الرقم التسلسلي', 'Serial no.'), F('place', 'الموقع', 'Location'), F('value', 'القيمة', 'Value', 'money')]
+  person: [F('name', 'الاسم', 'Name', 'text', { req: 1 }), F('phone', 'الهاتف', 'Phone', 'phone'), F('email', 'البريد', 'Email', 'email'), F('note', 'ملاحظات', 'Notes', 'long')],
+  item:   [F('name', 'الاسم', 'Name', 'text', { req: 1 }), F('code', 'الرمز', 'Code'), F('unit', 'الوحدة', 'Unit'), F('price', 'السعر', 'Price', 'money')],
+  doc:    [F('name', 'العنوان', 'Title', 'text', { req: 1 }), F('ref', 'الرقم المرجعي', 'Reference'), F('date', 'التاريخ', 'Date', 'date'), F('note', 'التفاصيل', 'Details', 'long')],
+  work:   [F('name', 'العنوان', 'Title', 'text', { req: 1 }), F('owner', 'المسؤول', 'Assignee'), F('due', 'موعد التسليم', 'Due date', 'date'), F('note', 'التفاصيل', 'Details', 'long')],
+  asset:  [F('name', 'الاسم', 'Name', 'text', { req: 1 }), F('serial', 'الرقم التسلسلي', 'Serial no.'), F('place', 'الموقع', 'Location'), F('value', 'القيمة', 'Value', 'money')]
 };
 
 // "Arabic|English|category"

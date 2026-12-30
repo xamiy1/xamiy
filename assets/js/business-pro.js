@@ -26,7 +26,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const when = (iso) => new Date(iso).toLocaleString(LANG === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /* ---------- icons ---------- */
-const PATHS = {
+const PATHS = { printer: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z', ban: 'M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10ZM5.64 5.64l12.72 12.72',
   home: 'M3 11l9-8 9 8v10H3z',
   panel: 'M3 4h18v16H3zM9 4v16',
   gear: 'M20 7h-9M14 17H5M17 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6M7 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
@@ -208,19 +208,23 @@ async function bpPullMemberCompanies() {
   try {
     const ses = await cl.auth.getSession();
     if (!ses?.data?.session?.user) return;
+    bpSyncMark('sync');
     const r = await cl.rpc('bp_list_member_companies');
-    if (r?.error || !Array.isArray(r.data) || !r.data.length) return;
+    if (r?.error || !Array.isArray(r.data) || !r.data.length) { if (session) bpSyncMark('ok'); return; }
     DB = C.load();
     let changed = false;
     for (const item of r.data) {
       if (!item?.company?.id || !item.employeeId) continue;
       const snap = C.memberSnapshot(item.company, item.employeeId);
       const i = DB.companies.findIndex((c) => c.id === snap.id);
+      if (i >= 0 && bpCompanyMeta(snap.id).dirty) continue; // never clobber unsynced local edits
+      if (i >= 0 && JSON.stringify(DB.companies[i]) === JSON.stringify(snap)) { bpCompanyMeta(snap.id, { updatedAt: item.serverUpdatedAt || item.updated_at || '' }); continue; }
       if (i >= 0) DB.companies[i] = snap; else DB.companies.push(snap);
       bpCompanyMeta(snap.id, { updatedAt: item.serverUpdatedAt || item.updated_at || '', dirty: false });
       changed = true;
     }
-    if (changed && writeDB() && session) render();
+    if (changed && writeDB() && session) { bpSyncMark('ok'); if (!(dlg && dlg.open)) render(); }
+    else if (session) bpSyncMark('ok');
   } catch (e) {}
 }
 async function bpSyncMemberRegistry(cl, comp) {
@@ -244,7 +248,7 @@ async function syncOwnerCompanyNow() {
   if (bpSyncBusy || !session || session.role !== 'owner') return { ok: false, skipped: true };
   const cl = bpSupabase(); if (!cl) return { ok: false, skipped: true };
   const comp = co(); if (!comp?.codeHash) return { ok: false, skipped: true }; // never upload a sanitized member snapshot as owner
-  bpSyncBusy = true;
+  bpSyncBusy = true; bpSyncMark('sync');
   const sent = JSON.stringify(comp);
   try {
     const ses = await cl.auth.getSession();
@@ -258,10 +262,12 @@ async function syncOwnerCompanyNow() {
     const nowComp = co();
     const changedAgain = !!(nowComp && JSON.stringify(nowComp) !== sent);
     bpCompanyMeta(comp.id, { updatedAt: r.data?.updated_at || '', dirty: changedAgain });
+    bpSyncMark('ok');
     await bpSyncMemberRegistry(cl, payload);
     if (changedAgain) queueBpSync();
     return { ok: true };
   } catch (e) {
+    bpSyncMark('err');
     if (/duplicate employee key/.test(String(e?.message || ''))) {
       try { toast(T('تعارض مفتاح موظف مع الخادم — لن تتم مزامنة هذا المفتاح. أعد إصدار مفتاح جديد للموظف المعني.', 'An employee key conflicts with the server — this key will not sync. Reissue a new key for that employee.'), true); } catch (_) {}
     }
@@ -292,7 +298,7 @@ async function syncMemberCompanyNow() {
   const comp = co(); if (!comp) return;
   const meta = bpCompanyMeta(comp.id);
   if (!meta.updatedAt) return;
-  bpSyncBusy = true;
+  bpSyncBusy = true; bpSyncMark('sync');
   const sent = JSON.stringify(comp);
   try {
     const payload = C.memberSnapshot(comp, session.employee);
@@ -305,6 +311,7 @@ async function syncMemberCompanyNow() {
       const nowComp = co();
       const changedAgain = !!(nowComp && JSON.stringify(nowComp) !== sent);
       bpCompanyMeta(comp.id, { updatedAt: data.updated_at || data.serverUpdatedAt || meta.updatedAt, dirty: changedAgain });
+      bpSyncMark('ok');
       if (changedAgain) queueBpSync();
       return;
     }
@@ -322,7 +329,7 @@ async function syncMemberCompanyNow() {
       if (fresh && bpApplyMemberSnapshot(fresh, key) && session) render();
       else bpCompanyMeta(comp.id, { dirty: true });
     }
-  } catch (e) { try { console.warn('[bp-cloud] member sync failed', e); } catch (_) {} }
+  } catch (e) { bpSyncMark('err'); try { console.warn('[bp-cloud] member sync failed', e); } catch (_) {} }
   finally { bpSyncBusy = false; }
 }
 function queueBpSync() {
@@ -335,7 +342,42 @@ function queueBpSync() {
     memberSyncTimer = setTimeout(() => { if (bpSyncBusy) queueBpSync(); else syncMemberCompanyNow(); }, 700);
   }
 }
-window.addEventListener('online', () => queueBpSync());
+window.addEventListener('online', () => { bpPeriodicPull(); queueBpSync(); });
+let bpSyncTxt = '', bpSyncCls = '';
+function bpSyncMark(st) {
+  if (st === 'sync') { bpSyncTxt = T('جارٍ التحديث…', 'Updating…'); bpSyncCls = 'sync'; }
+  else if (st === 'ok') { bpSyncTxt = T('تمت المزامنة', 'Synced') + ' ' + new Date().toLocaleTimeString(LANG === 'ar' ? 'ar' : 'en', { hour: '2-digit', minute: '2-digit' }); bpSyncCls = 'ok'; }
+  else if (st === 'err') { bpSyncTxt = T('تعذّرت المزامنة', 'Sync failed'); bpSyncCls = 'err'; }
+  const el = document.getElementById('bpSyncSt');
+  if (el) { el.textContent = bpSyncTxt; el.className = 'syncst ' + bpSyncCls; }
+}
+async function bpPullOwnerCompany() {
+  if (bpSyncBusy || !session || session.role !== 'owner' || !co()) return;
+  if (bpCompanyMeta(session.company).dirty) return; // never clobber unsynced local edits
+  const cl = bpSupabase(); if (!cl) return;
+  try {
+    const r = await cl.from('bp_companies').select('data,updated_at').eq('id', String(session.company)).single();
+    if (r?.error || !r.data?.data?.id) return;
+    bpSyncMark('sync');
+    const server = r.data.data, meta0 = bpCompanyMeta(session.company);
+    if (meta0.updatedAt && r.data.updated_at && String(r.data.updated_at) <= String(meta0.updatedAt)) { bpSyncMark('ok'); return; }
+    DB = C.load();
+    const i = DB.companies.findIndex((c) => c.id === server.id);
+    if (i >= 0) DB.companies[i] = server; else DB.companies.push(server);
+    if (!writeDB()) return;
+    bpCompanyMeta(server.id, { updatedAt: r.data.updated_at || '', dirty: false });
+    bpSyncMark('ok');
+    if (session && !(dlg && dlg.open)) render();
+  } catch (e) {}
+}
+async function bpPeriodicPull() {
+  try {
+    if (!session || bpSyncBusy || (dlg && dlg.open)) return;
+    if (session.role === 'employee') await bpPullMemberCompanies();
+    else if (session.role === 'owner') await bpPullOwnerCompany();
+  } catch (e) {}
+}
+setInterval(bpPeriodicPull, 60000);
 
 function prefs() {
   const c = co(), id = userId();
@@ -372,6 +414,7 @@ function plain(t, row, f) {
 const show = (t, row, f) => esc(plain(t, row, f));
 const total = (t, f) => C.doneRows(t).reduce((s, r) => s + num(val(t, r, f)), 0);
 const stateBadge = (t, r) => {
+  if (r.voided) return `<span class="badge bad">${T('مبطل', 'Voided')}</span>`;
   if (r.rejected) return `<span class="badge bad">${T('مرفوض', 'Rejected')}</span>`;
   const s = C.nextStep(t, r);
   return s ? `<span class="badge wait">${T('بانتظار', 'Waiting')}: ${esc(s.name)}</span>` : `<span class="badge ok">${T('معتمد', 'Approved')}</span>`;
@@ -520,7 +563,7 @@ function bpLoadView() {
 const go = (name, extra) => { view = Object.assign({ name }, extra); drawer = false; customizing = false; document.body.style.overflow = ''; bpSaveView(); render(); window.scrollTo?.(0, 0); };
 
 const brand = '<a href="/" class="logo">XAMİY <em>Business Pro</em></a>';
-const publicHeader = (right) => `<header class="top">${brand}<div class="actions">${right}</div></header>`;
+const publicHeader = (right) => `<header class="top">${brand}<div class="actions">${right}${btn(LANG === 'ar' ? 'EN' : 'عربي', 'lang', '', 'ghost sm')}</div></header>`;
 
 function bpQuickBlock() {
   if (session) return '';
@@ -646,7 +689,7 @@ function shell(body) {
     <div class="scrim" data-a="drawer"></div>
     <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       <span class="grow"></span>
-      <span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
+      <span id="bpSyncSt" class="syncst ${bpSyncCls}" role="status">${esc(bpSyncTxt)}</span><span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
       <main>${body}</main></div></div>`;
 }
 
@@ -783,6 +826,7 @@ function rowActions(t, r) {
   if (canSign(t, r)) out += btn(I('check', 16) + T('توقيع', 'Sign'), 'sign', r.id, 'sm primary');
   if (canEdit(t)) out += ibtn('edit', T('تعديل', 'Edit'), 'editRow', r.id);
   if (!isOwner() && level(t) >= 3) out += ibtn('trash', T('حذف', 'Delete'), 'delRow', r.id, 'danger');
+  if (isOwner() && !r.voided) out += ibtn('ban', T('إبطال', 'Void'), 'voidRow', r.id, 'danger');
   return out;
 }
 function records(t) {
@@ -791,7 +835,7 @@ function records(t) {
   const screen = t.view === 'queue' && !q ? queueScreen(t) : '';
   const flow = C.flowOf(t).length > 0 || t.rows.some((r) => !C.isDone(r));
   const status = t.fields.find((f) => f.type === 'status');
-  if (!rows.length) return screen || empty('inbox', T('لا توجد سجلات', 'No records'));
+  if (!rows.length) return screen || empty('inbox', T('لا توجد سجلات', 'No records'), canCreate(t) ? btn(I('plus', 17) + T('إضافة سجل', 'Add record'), 'addRow', '', 'primary') : '');
   if (t.view === 'board' && status) {
     const of = (o) => rows.filter((r) => (r.values[status.k] || status.options[0]) === o);
     return `<div class="board">${status.options.map((o) => `<section><h3>${esc(o)}<b class="count">${of(o).length}</b></h3>${of(o).map((r) => `<article class="panel"><b>${esc(rowLabel(t, r))}</b>${flow ? stateBadge(t, r) : ''}${t.fields.slice(1).filter((f) => f !== status).slice(0, 3).map((f) => `<small>${esc(L(f))}: ${show(t, r, f)}</small>`).join('')}
@@ -799,7 +843,7 @@ function records(t) {
   }
   const numeric = t.fields.map((f) => isNum(t, f));
   return screen + `<div class="tablewrap"><table><thead><tr>${t.fields.map((f) => `<th>${esc(L(f))}</th>`).join('')}${flow ? `<th>${T('الحالة', 'State')}</th>` : ''}<th></th></tr></thead><tbody>
-    ${rows.map((r) => `<tr>${t.fields.map((f) => `<td data-label="${esc(L(f))}">${show(t, r, f)}</td>`).join('')}${flow ? `<td data-label="${T('الحالة', 'State')}">${stateBadge(t, r)}</td>` : ''}<td class="rowact"><div class="actions">${rowActions(t, r)}</div></td></tr>`).join('')}
+    ${rows.map((r) => `<tr${r.voided ? ' class="voided"' : ''}>${t.fields.map((f) => `<td data-label="${esc(L(f))}">${show(t, r, f)}</td>`).join('')}${flow ? `<td data-label="${T('الحالة', 'State')}">${stateBadge(t, r)}</td>` : ''}<td class="rowact"><div class="actions">${rowActions(t, r)}</div></td></tr>`).join('')}
     </tbody>${numeric.some(Boolean) && rows.some(C.isDone) ? `<tfoot><tr data-title="${T('مجموع المعتمد', 'Approved total')}">${t.fields.map((f, i) => `<td data-label="${esc(L(f))}" class="${numeric[i] ? '' : 'blank'}">${numeric[i] ? fmt(rows.filter(C.isDone).reduce((s, r) => s + num(val(t, r, f)), 0)) : i ? '' : T('مجموع المعتمد', 'Approved total')}</td>`).join('')}${flow ? '<td class="blank"></td>' : ''}<td class="blank"></td></tr></tfoot>` : ''}</table></div>`;
 }
 function queueScreen(t) {
@@ -824,10 +868,31 @@ function inbox() {
   return shell(pageHead(isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), T('لا تدخل العملية في المجاميع حتى تكتمل كل التواقيع.', 'An operation counts in totals only after every signature.'))
     + (list.length ? `<div class="cards">${list.map(({ t, r }) => `<article class="panel"><small class="muted">${esc(deptOf(t.id).name)} / ${esc(t.name)}</small><h3>${esc(rowLabel(t, r))}</h3>${stateBadge(t, r)}<p class="muted">${esc(signers(C.nextStep(t, r)))}</p><div class="actions">${canSign(t, r) ? btn(I('check', 16) + T('مراجعة وتوقيع', 'Review & sign'), 'sign', r.id, 'primary', `data-tool="${t.id}"`) : ''}${btn(T('التفاصيل', 'Details'), 'detail', r.id, '', `data-tool="${t.id}"`)}</div></article>`).join('')}</div>` : empty('check', T('لا توجد عمليات معلقة.', 'Nothing is pending.'))));
 }
+function bpPrintRecord(t, r) {
+  const c = co() || {};
+  const stateTxt = r.voided ? T('مبطل', 'Voided') : r.rejected ? T('مرفوض', 'Rejected') : C.nextStep(t, r) ? T('بانتظار التوقيع', 'Awaiting signature') : T('معتمد', 'Approved');
+  const rows = t.fields.map((f) => `<tr><th>${esc(L(f))}</th><td>${show(t, r, f)}</td></tr>`).join('');
+  const signs = (r.signs || []).map((s) => `<li>${esc(s.label)} — ${esc(s.name)} · ${esc(when(s.at))}</li>`).join('') + (r.rejected ? `<li>${esc(T('رفضه', 'Rejected by'))} ${esc(r.rejected.name)}: ${esc(r.rejected.reason)} · ${esc(when(r.rejected.at))}</li>` : '') + (r.voided ? `<li>${esc(T('أبطله', 'Voided by'))} ${esc(r.voided.name)}: ${esc(r.voided.reason)} · ${esc(when(r.voided.at))}</li>` : '');
+  const html = '<!DOCTYPE html><html lang="' + LANG + '" dir="' + document.documentElement.dir + '"><head><meta charset="utf-8"><title>' + esc(c.name || 'XAMİY') + '</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:8px;text-align:start}th{background:#f0f0f0;width:32%}ul{line-height:1.9}.sub{color:#666}</style></head><body><h1>' + esc(rowLabel(t, r)) + '</h1><p class="sub">' + esc(c.name || '') + ' · ' + esc(t.name) + ' · <b>' + esc(stateTxt) + '</b></p><table>' + rows + '</table>' + (signs ? '<h3>' + T('سجل التوقيع', 'Signature trail') + '</h3><ul>' + signs + '</ul>' : '') + '<p class="sub">XAMİY Business Pro</p></body></html>';
+  const w = window.open('', '_blank');
+  if (!w) return toast(T('تعذّر فتح نافذة الطباعة', 'Could not open the print window'), true);
+  w.document.write(html); w.document.close(); w.focus();
+  setTimeout(() => { try { w.print(); } catch (e) {} try { const iv = setInterval(() => { if (w.closed) clearInterval(iv); }, 500); setTimeout(() => { clearInterval(iv); try { w.close(); } catch (e) {} }, 60000); } catch (e) {} }, 400);
+}
+function voidModal(t, id) {
+  modal(T('إبطال السجل', 'Void record'), area(T('سبب الإبطال', 'Void reason'), 'reason', '', 'required maxlength="200"'), (form) => {
+    const r = tool(t.id)?.rows.find((x) => x.id === id);
+    if (!r || !isOwner() || r.voided) return closeModal();
+    r.voided = { by: userId(), name: co().owner || co().email || 'Owner', reason: data(form).reason, at: new Date().toISOString() };
+    save(); closeModal(); render(); toast(T('أُبطل السجل', 'Record voided'));
+  }, T('إبطال', 'Void'));
+}
 function detailModal(t, r) {
   modal(esc(rowLabel(t, r)), `<dl class="wide">${t.fields.map((f) => `<div><dt>${esc(L(f))}</dt><dd>${show(t, r, f)}</dd></div>`).join('')}</dl>
     <div class="wide">${stateBadge(t, r)}<ul class="feed">${(r.signs || []).map((s) => `<li><span class="dot"></span><div><b>${esc(s.label)}</b><small>${T('وقّع', 'Signed by')}: ${esc(s.name)} · ${when(s.at)}</small></div></li>`).join('')}
-    ${r.rejected ? `<li><span class="dot bad"></span><div><b>${T('رفضه', 'Rejected by')} ${esc(r.rejected.name)}</b><small>${esc(r.rejected.reason)} · ${when(r.rejected.at)}</small></div></li>` : ''}</ul></div>`, null);
+    ${r.voided ? `<li><span class="dot bad"></span><div><b>${T('أبطله', 'Voided by')} ${esc(r.voided.name)}</b><small>${esc(r.voided.reason)} · ${when(r.voided.at)}</small></div></li>` : ''}${r.rejected ? `<li><span class="dot bad"></span><div><b>${T('رفضه', 'Rejected by')} ${esc(r.rejected.name)}</b><small>${esc(r.rejected.reason)} · ${when(r.rejected.at)}</small></div></li>` : ''}</ul></div><div class="wide"><button type="button" class="btn" data-print-rec>${I('printer', 16)} ${T('طباعة', 'Print')}</button></div>`, null);
+  const pb = dlg.querySelector('[data-print-rec]');
+  if (pb) pb.addEventListener('click', () => bpPrintRecord(t, r));
 }
 
 /* Create, edit or sign a record. `step` limits the inputs to the fields of that signature step. */
@@ -835,7 +900,7 @@ function rowModal(t, row, step) {
   const editable = step ? C.stepFields(t, step) : t.fields.filter((f) => !C.COMPUTED.includes(f.type));
   const ticket = !row && t.view === 'queue' && C.queueState(t) ? C.nextTicket(t, new Date().toISOString().slice(0, 10)) : '';
   const inputs = editable.map((f) => {
-    const v = row?.values[f.k] ?? (f === t.fields[0] ? ticket : ''), label = esc(L(f)), req = f === t.fields[0] ? 'required' : '';
+    const v = row?.values[f.k] ?? (f === t.fields[0] ? ticket : ''), label = esc(L(f)), req = (f.req || f === t.fields[0]) ? 'required' : '';
     if (f.type === 'long') return area(label, f.k, v);
     if (f.type === 'check') return check(label, f.k, !!v);
     if (f.type === 'select' || f.type === 'status') return select(label, f.k, [...(f.type === 'select' ? [['', '—']] : []), ...f.options.map((o) => [o, o])], v);
@@ -891,7 +956,7 @@ function addBlock(kind) {
   const links = t.fields.filter((f) => f.type === 'link' && tool(f.target));
   const others = allTools().filter((x) => x.id !== t.id);
   let body, missing = '';
-  if (kind === 'field') body = name + select(T('النوع', 'Type'), 'type', BASIC_TYPES.map((k) => [k, TYPE_NAMES()[k]]), 'text') + field(T('خيارات القائمة أو الحالة (بفواصل)', 'Choices for list or status (comma separated)'), 'options');
+  if (kind === 'field') body = name + select(T('النوع', 'Type'), 'type', BASIC_TYPES.map((k) => [k, TYPE_NAMES()[k]]), 'text') + field(T('خيارات القائمة أو الحالة (بفواصل)', 'Choices for list or status (comma separated)'), 'options') + check(T('حقل إلزامي', 'Required field'), 'req', false);
   if (kind === 'link') { if (!others.length) missing = T('أنشئ أداة ثانية أولاً ليتم الربط بها.', 'Create a second tool to link to first.'); body = name + select(T('يختار من أداة', 'Picks from tool'), 'target', others.map((x) => [x.id, deptOf(x.id).name + ' / ' + x.name])); }
   if (kind === 'lookup') {
     const choices = links.flatMap((l) => tool(l.target).fields.map((f) => [l.k + '|' + f.k, L(l) + ' › ' + L(f)]));
@@ -911,6 +976,7 @@ function addBlock(kind) {
     const d = data(form);
     if (/[{}]/.test(d.label) || t.fields.some((f) => [f.ar, f.en].includes(d.label))) return fail(form, T('اسم الحقل مكرر أو فيه أقواس', 'Field name is duplicated or has braces'));
     const f = { k: 'f' + uid(), ar: d.label, en: d.label, type: kind === 'field' ? d.type : kind };
+    if (d.req) f.req = 1;
     if (f.type === 'select' || f.type === 'status') {
       f.options = [...new Set(d.options.split(/[,،]/).map((x) => x.trim()).filter(Boolean))];
       if (!f.options.length) return fail(form, T('أدخل الخيارات', 'Enter the choices'));
@@ -951,7 +1017,7 @@ function catalogModal(deptId) {
     const b = e.target.closest('[data-tpl]');
     if (!b) return;
     const tpl = CAT.templates.find((t) => t.id === b.dataset.tpl);
-    const added = addTool(dept(deptId), L(tpl), tpl.build(LANG), tpl.view); editor.select(added.id);
+    const added = addTool(dept(deptId), L(tpl), tpl.build(LANG), tpl.view); const fk = C.financeKind(co(), added); if (fk !== 'none') { added.money = fk; save(); } editor.select(added.id);
     b.disabled = true; render(); toast(T('أُضيفت: ', 'Added: ') + L(tpl));
   });
   draw();
@@ -1085,7 +1151,8 @@ function settings() {
     <section class="panel"><h3>${T('لون النظام', 'Theme color')}</h3><div class="actions">${COLORS.map((c) => `<button type="button" class="swatch ${ui.color === c ? 'on' : ''}" style="background:${c}" data-a="ui" data-key="color" data-id="${c}" aria-label="${c}">${ui.color === c ? I('check', 16) : ''}</button>`).join('')}</div></section>
     <section class="panel"><h3>${T('الخط', 'Font')}</h3>${chips('font', FONTS)}</section>
     <section class="panel"><h3>${T('الخلفية', 'Background')}</h3><div class="bgs">${BGS.map((b) => `<button type="button" class="bgopt bg-${b} ${ui.bg === b ? 'on' : ''}" data-a="ui" data-key="bg" data-id="${b}" ${b.startsWith('photo') ? `style="background-image:url('https://images.unsplash.com/photo-${PHOTOS[+b.slice(5) - 1]}?auto=format&fit=crop&w=300&q=60')"` : ''}><span>${BG_NAMES()[b] || T('صورة ', 'Photo ') + b.slice(5)}</span></button>`).join('')}</div></section>
-    <section class="panel"><h3>${T('حركة الصفحات', 'Page motion')}</h3>${chips('motion', MOTIONS, (x) => moNames[x])}</section>`);
+    <section class="panel"><h3>${T('حركة الصفحات', 'Page motion')}</h3>${chips('motion', MOTIONS, (x) => moNames[x])}</section>
+    <section class="panel"><h3>${T('اللغة', 'Language')}</h3><div class="actions">${btn('العربية', 'lang', '', 'chipbtn ' + (LANG === 'ar' ? 'on' : ''))}${btn('English', 'lang', '', 'chipbtn ' + (LANG === 'en' ? 'on' : ''))}</div></section>`);
 }
 
 /* ---------- render ---------- */
@@ -1102,6 +1169,8 @@ function render() {
   // In full screen the video frame must stay in the page, so only its overlay is rebuilt.
   else if (office.isFull()) { office.sync(); contact.check(); return; }
   const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, tasks: () => shell(tasksView()), settings };
+  const __sy = window.scrollY || 0, __sideEl = document.querySelector('.side');
+  const __ssy = __sideEl ? __sideEl.scrollTop : 0;
   app.innerHTML = screens[view.name]();
   pwEyes(app);
   if (view.name === 'register' && view.step === 3) { const codeInput = app.querySelector('[name=code]'); if (codeInput) { const meter = () => bpPwMeter(codeInput); codeInput.addEventListener('input', meter); meter(); } }
@@ -1111,6 +1180,9 @@ function render() {
   if (view.name === 'builder') editor.mount(app);
   if (view.name === 'presentations') pres.mount(app);
   if (view.name === 'office') office.mount(app);
+  if (__sy) try { window.scrollTo(0, __sy); } catch (e) {}
+  const __side2 = app.querySelector('.side');
+  if (__side2 && __ssy) __side2.scrollTop = __ssy;
   // Money tips also accompany account creation.
   if (view.name === 'register' || view.name === 'welcome') window.XTips?.attach(app.querySelector('main .panel'), LANG);
   contact.check();
@@ -1273,6 +1345,7 @@ const memberActions = {
   editRow: (id, el) => { const x = rowAction(el); if (x && canEdit(x.t)) rowModal(x.t, x.r); },
   sign: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rowModal(x.t, x.r, C.nextStep(x.t, x.r)); },
   reject: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rejectModal(x.t, id); },
+  voidRow: (id, el) => { const x = rowAction(el); if (x && isOwner() && !x.r.voided) voidModal(x.t, id); },
   detail: (id, el) => { const x = rowAction(el); if (x) detailModal(x.t, x.r); },
   delRow: (id, el) => { const x = rowAction(el); if (x && !isOwner() && level(x.t) >= 3) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
   move: (id, el) => { const x = rowAction(el); if (!x || !canEdit(x.t)) return; x.r.values[x.t.fields.find((f) => f.type === 'status').k] = el.dataset.to; save(); render(); },
@@ -1286,7 +1359,7 @@ const memberActions = {
   widget: (id) => widgetModal(id),
   wUp: (id) => moveWidget(id, widgets().findIndex((w) => w.id === id) - 1),
   wDown: (id) => moveWidget(id, widgets().findIndex((w) => w.id === id) + 1),
-  wDel: (id) => { prefs().widgets = widgets().filter((w) => w.id !== id); save(); render(); },
+  wDel: (id) => confirmBox(T('حذف هذه البطاقة من اللوحة؟', 'Delete this card from the dashboard?'), () => { prefs().widgets = widgets().filter((w) => w.id !== id); save(); render(); }),
   resetWidgets: () => { prefs().widgets = defaultWidgets(); save(); render(); },
   ui: (v, el) => { prefs().ui[el.dataset.key] = v; save(); render(); },
   qNew: (id) => {
