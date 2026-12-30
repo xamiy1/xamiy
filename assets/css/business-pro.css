@@ -884,3 +884,15 @@ th.sorted-desc .thsort::after{border-top:6px solid var(--a)}
 .li.late{background:color-mix(in srgb,var(--bad,#e5484d) 8%,transparent);border-radius:10px}
 .notice.late{border-color:color-mix(in srgb,var(--bad,#e5484d) 50%,transparent);background:color-mix(in srgb,var(--bad,#e5484d) 10%,transparent);margin-bottom:.8rem}
 .undobtns{display:inline-flex;gap:.15rem;align-items:center}
+
+/* v92: light back arrow + sync icon */
+.backbtn{display:inline-flex;align-items:center;justify-content:center;width:2.15rem;height:2.15rem;flex:0 0 auto;border-radius:999px;border:1px solid color-mix(in srgb,var(--t) 20%,transparent);background:transparent;color:var(--t);cursor:pointer;padding:0;transition:background .18s,border-color .18s,transform .12s}
+.backbtn:hover{background:color-mix(in srgb,var(--a) 14%,transparent);border-color:var(--a)}
+.backbtn:active{transform:scale(.93)}
+.backbtn svg{display:block}
+[dir="rtl"] .backbtn svg{transform:scaleX(-1)}
+.dhead .backbtn{width:2rem;height:2rem}
+.syncst{display:inline-flex;align-items:center}
+.syncst svg{display:block}
+.syncst.sync svg{animation:bpspin 1s linear infinite}
+@keyframes bpspin{to{transform:rotate(360deg)}}
