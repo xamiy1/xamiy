@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
   const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const RESEND_KEY = Deno.env.get("RESEND_API_KEY") || "";
   const CRON_SECRET = Deno.env.get("CRON_SECRET") || "";
-  const FROM = Deno.env.get("MAIL_FROM") || "XAMİY Reports <reports@xamiy.com>";
+  const FROM = Deno.env.get("MAIL_FROM") || "XAMİY Support <support@xamiy.com>";
   const H = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY };
   const sendMail = async (recipient: string, subject: string, html: string) => {
     const res = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + RESEND_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: FROM, to: [recipient], subject, html }) });
