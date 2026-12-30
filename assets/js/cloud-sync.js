@@ -81,7 +81,7 @@
     var cl = getClient();
     try { if (identity && cl && cl.auth.unlinkIdentity) await cl.auth.unlinkIdentity(identity); } catch (e) {}
     try { if (cl) await cl.auth.signOut(); } catch (e) {}
-    uid = null; email = null; enteredFor = '';
+    uid = null; email = null; enteredFor = ''; try { resetSyncState(); } catch (e) {}
     try { toast(t(key), true); } catch (e) {}
     return false;
   }
@@ -148,48 +148,238 @@
   }
   function saveLocal() { suppress = true; try { save(); } catch (e) {} window.__xDirty = 0; suppress = false; }
 
+  // ---- entity (delta) sync -------------------------------------------------
+  // Array fields whose items carry a stable id (or sale number) sync as
+  // individual rows in sync_rows(user_id,bucket,field,row_id) — only changed
+  // rows are uploaded, instead of the whole bucket JSON on every push.
+  // Everything else (scalars, id-less arrays like audit) stays in user_data.
+  // While ENTITY_CUTOVER is off, user_data also keeps the FULL bucket
+  // (dual-write) so older clients keep working; pull prefers sync_rows
+  // unless user_data is clearly newer (an old client pushed meanwhile).
+  var ENTITY_CUTOVER = false;
+  var entSnap = null;    // {suffix:{fields:{field:{rows:{rowId:{h,o}}}}, scalarHash}}
+  var profSnap = '';     // serialized profiles payload last pushed
+  var bpCompSnap = {};   // companyId -> serialized company last pushed
+  var udKnown = null;    // {bucketSuffix:1} known on server (null = unknown)
+  var bpKnown = null;    // {companyId:1} known on server (null = unknown)
+  var snapUid = '';
+
+  function resetSyncState() {
+    entSnap = null; profSnap = ''; bpCompSnap = {}; udKnown = null; bpKnown = null; snapUid = '';
+  }
+  function noteUid(id) {
+    if (id && snapUid && snapUid !== id) resetSyncState();
+    if (id) snapUid = id;
+  }
+  function hash53(str) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0, ch; i < str.length; i++) {
+      ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+  }
+  function canonStr(v) {
+    if (v === undefined) return 'null';
+    if (v == null || typeof v !== 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) return '[' + v.map(canonStr).join(',') + ']';
+    var ks = Object.keys(v).sort(), parts = [];
+    for (var i = 0; i < ks.length; i++) { var val = v[ks[i]]; if (val !== undefined) parts.push(JSON.stringify(ks[i]) + ':' + canonStr(val)); }
+    return '{' + parts.join(',') + '}';
+  }
+  function rowKeyOf(r) {
+    if (!r || typeof r !== 'object') return null;
+    if (r.id != null && String(r.id) !== '') return 'i#' + String(r.id);
+    if (r.number != null && String(r.number) !== '') return 'n#' + String(r.number);
+    return null;
+  }
+  function entityKeys(v) {
+    if (!Array.isArray(v)) return null;
+    var seen = {}, keys = new Array(v.length);
+    for (var i = 0; i < v.length; i++) {
+      var k = rowKeyOf(v[i]);
+      if (k == null || seen[k]) return null;
+      seen[k] = 1; keys[i] = k;
+    }
+    return keys;
+  }
+  function splitBucket(data) {
+    var scalar = {}, entities = {};
+    Object.keys(data || {}).forEach(function (f) {
+      var v = data[f], keys = entityKeys(v);
+      if (keys) {
+        entities[f] = v.map(function (r, i) { return { key: keys[i], row: r, ord: i, hash: hash53(canonStr(r)) }; });
+      } else {
+        scalar[f] = v;
+      }
+    });
+    return { scalar: scalar, entities: entities };
+  }
+  function strippedScalar(data, parts) {
+    var out = {};
+    Object.keys(data || {}).forEach(function (f) { out[f] = parts.entities[f] ? [] : data[f]; });
+    return out;
+  }
+  function snapFieldsFromSplit(parts) {
+    var fields = {};
+    Object.keys(parts.entities).forEach(function (f) {
+      var rows = {};
+      parts.entities[f].forEach(function (e) { rows[e.key] = { h: e.hash, o: e.ord }; });
+      fields[f] = { rows: rows };
+    });
+    return fields;
+  }
+  function snapFieldsFromPulled(rowsByField) {
+    var fields = {};
+    Object.keys(rowsByField).forEach(function (f) {
+      var rows = {};
+      rowsByField[f].forEach(function (r) { rows[r.row_id] = { h: r.hash || '', o: r.ord || 0 }; });
+      fields[f] = { rows: rows };
+    });
+    return fields;
+  }
+  async function fetchAllRows(cl, table, cols, filters) {
+    var out = [], PAGE = 1000, from = 0;
+    while (true) {
+      var q = cl.from(table).select(cols);
+      filters.forEach(function (fl) { q = q.eq(fl[0], fl[1]); });
+      var r = await q.order('field', { ascending: true }).order('row_id', { ascending: true }).range(from, from + PAGE - 1);
+      if (r && r.error) throw r.error;
+      var batch = (r && r.data) || [];
+      out = out.concat(batch);
+      if (batch.length < PAGE) break;
+      from += PAGE;
+    }
+    return out;
+  }
+  async function reconcileBucket(cl, id, suffix) {
+    var rows = await fetchAllRows(cl, 'sync_rows', 'field,row_id,hash,ord', [['user_id', id], ['bucket', suffix]]);
+    var byField = {};
+    rows.forEach(function (r) { (byField[r.field] = byField[r.field] || []).push(r); });
+    if (!entSnap) entSnap = {};
+    entSnap[suffix] = { fields: snapFieldsFromPulled(byField), scalarHash: null };
+  }
+  async function pushEntities(cl, id, suffix, dataObj, nowIso) {
+    var parts = splitBucket(dataObj);
+    var old = (entSnap && entSnap[suffix]) || { fields: {}, scalarHash: null };
+    var ups = [], delGroups = {}, newFields = {};
+    Object.keys(parts.entities).forEach(function (f) {
+      var cur = {}, rowsSnap = {};
+      parts.entities[f].forEach(function (e) { cur[e.key] = 1; rowsSnap[e.key] = { h: e.hash, o: e.ord }; });
+      newFields[f] = { rows: rowsSnap };
+      var oldRows = (old.fields[f] && old.fields[f].rows) || {};
+      parts.entities[f].forEach(function (e) {
+        var o = oldRows[e.key];
+        if (!o || o.h !== e.hash || o.o !== e.ord) {
+          ups.push({ user_id: id, bucket: suffix, field: f, row_id: e.key, ord: e.ord, hash: e.hash, data: e.row, updated_at: nowIso });
+        }
+      });
+      Object.keys(oldRows).forEach(function (k) { if (!cur[k]) (delGroups[f] = delGroups[f] || []).push(k); });
+    });
+    Object.keys(old.fields).forEach(function (f) {
+      if (!parts.entities[f]) {
+        var ks = Object.keys(old.fields[f].rows || {});
+        if (ks.length) delGroups[f] = ks;
+      }
+    });
+    for (var i = 0; i < ups.length; i += 200) {
+      var ur = await cl.from('sync_rows').upsert(ups.slice(i, i + 200), { onConflict: 'user_id,bucket,field,row_id' });
+      if (ur && ur.error) throw ur.error;
+    }
+    for (var f2 in delGroups) {
+      var ids = delGroups[f2];
+      for (var j = 0; j < ids.length; j += 200) {
+        var dr = await cl.from('sync_rows').delete().eq('user_id', id).eq('bucket', suffix).eq('field', f2).in('row_id', ids.slice(j, j + 200));
+        if (dr && dr.error) throw dr.error;
+      }
+    }
+    return { fields: newFields, scalarHash: old.scalarHash };
+  }
+
+  function profBodyOf(u, id, em, nowIso) {
+    return {
+      id: id, email: em, name: u.name || '', cur: u.cur || 'USD',
+      secs: u.secs || null, setup: u.setup ? 1 : 0, sec: u.sec || 'personal',
+      sec_tools: u.secTools || null, tool_order: u.toolOrder || null,
+      sec_cfg: u.secCfg || null, links: u.links || null, bizs: u.bizs || null,
+      cur_biz: u.curBiz || null, sec9: u.sec9 || null, ref_code: (u.refCode || (typeof referralCode === 'function' ? (u.refCode = referralCode()) : null)), updated_at: nowIso
+    };
+  }
+
   async function pushAll(id, em) {
     var cl = getClient(); if (!cl || !em) return false;
     try {
+      noteUid(id);
       var u = S.users[em]; if (!u) return false;
       var now = new Date().toISOString();
-      var pr = await cl.from('profiles').upsert({
-        id: id, email: em, name: u.name || '', cur: u.cur || 'USD',
-        secs: u.secs || null, setup: u.setup ? 1 : 0, sec: u.sec || 'personal',
-        sec_tools: u.secTools || null, tool_order: u.toolOrder || null,
-        sec_cfg: u.secCfg || null, links: u.links || null, bizs: u.bizs || null,
-        cur_biz: u.curBiz || null, sec9: u.sec9 || null, ref_code: (u.refCode || (typeof referralCode === 'function' ? (u.refCode = referralCode()) : null)), updated_at: now
-      }, { onConflict: 'id' });
-      if (pr && pr.error) throw pr.error;
-      var keys = Object.keys(S.d || {}).filter(function (k) { return k === em || k.indexOf(em + ':') === 0; });
-      var rows = keys.map(function (k) { return { user_id: id, bucket: k.slice(em.length), data: S.d[k], updated_at: now }; });
-      if (rows.length) {
-        var ur = await cl.from('user_data').upsert(rows, { onConflict: 'user_id,bucket' });
-        if (ur && ur.error) throw ur.error;
+      var profBody = profBodyOf(u, id, em, now);
+      var profSer = JSON.stringify(Object.assign({}, profBody, { updated_at: '' }));
+      if (profSer !== profSnap) {
+        var pr = await cl.from('profiles').upsert(profBody, { onConflict: 'id' });
+        if (pr && pr.error) throw pr.error;
+        profSnap = profSer;
       }
-      var ex = await cl.from('user_data').select('bucket').eq('user_id', id);
-      var existing = ((ex && ex.data) || []).map(function (r) { return r.bucket; });
-      var mine = {};
-      rows.forEach(function (r) { mine[r.bucket] = 1; });
-      for (var i = 0; i < existing.length; i++) {
-        if (!mine[existing[i]]) {
-          await cl.from('user_data').delete().eq('user_id', id).eq('bucket', existing[i]);
+      if (!entSnap) entSnap = {};
+      if (!udKnown) {
+        var ex0 = await cl.from('user_data').select('bucket').eq('user_id', id);
+        udKnown = {};
+        ((ex0 && ex0.data) || []).forEach(function (r) { udKnown[r.bucket || ''] = 1; });
+      }
+      var keys = Object.keys(S.d || {}).filter(function (k) { return k === em || k.indexOf(em + ':') === 0; });
+      var suffixes = {};
+      for (var ki = 0; ki < keys.length; ki++) {
+        var k = keys[ki], suffix = k.slice(em.length);
+        suffixes[suffix] = 1;
+        var dataObj = S.d[k] || {};
+        if (!entSnap[suffix]) await reconcileBucket(cl, id, suffix);
+        var newSnap = await pushEntities(cl, id, suffix, dataObj, now);
+        var parts = splitBucket(dataObj);
+        var payload = ENTITY_CUTOVER ? strippedScalar(dataObj, parts) : dataObj;
+        var sHash = hash53(canonStr(payload));
+        if (sHash !== newSnap.scalarHash) {
+          var ur2 = await cl.from('user_data').upsert({ user_id: id, bucket: suffix, data: payload, updated_at: now }, { onConflict: 'user_id,bucket' });
+          if (ur2 && ur2.error) throw ur2.error;
+          newSnap.scalarHash = sHash;
+        }
+        entSnap[suffix] = newSnap;
+        udKnown[suffix] = 1;
+      }
+      for (var bs in udKnown) {
+        if (!suffixes[bs]) {
+          await cl.from('user_data').delete().eq('user_id', id).eq('bucket', bs);
+          await cl.from('sync_rows').delete().eq('user_id', id).eq('bucket', bs);
+          delete udKnown[bs];
+          delete entSnap[bs];
         }
       }
       var owned = bpOwnedLocal(em);
-      if (owned.length) {
-        var br = await cl.from('bp_companies').upsert(owned.map(function (c) {
-          return { id: String(c.id), owner_id: id, owner_email: em, data: c, updated_at: now };
-        }), { onConflict: 'id' });
+      var changedCos = [];
+      owned.forEach(function (c) {
+        var ser = JSON.stringify(c);
+        if (bpCompSnap[String(c.id)] !== ser) changedCos.push({ c: c, ser: ser });
+      });
+      if (changedCos.length) {
+        var br = await cl.from('bp_companies').upsert(changedCos.map(function (x) { return { id: String(x.c.id), owner_id: id, owner_email: em, data: x.c, updated_at: now }; }), { onConflict: 'id' });
         if (br && br.error) throw br.error;
+        changedCos.forEach(function (x) { bpCompSnap[String(x.c.id)] = x.ser; });
+        await syncBpMembers(cl, owned);
       }
-      await syncBpMembers(cl, owned);
-      var exb = await cl.from('bp_companies').select('id').eq('owner_id', id);
-      var exIds = ((exb && exb.data) || []).map(function (r) { return String(r.id); });
+      if (!bpKnown) {
+        var exb = await cl.from('bp_companies').select('id').eq('owner_id', id);
+        bpKnown = {};
+        ((exb && exb.data) || []).forEach(function (r) { bpKnown[String(r.id)] = 1; });
+      }
       var myIds = {};
       owned.forEach(function (c) { myIds[String(c.id)] = 1; });
-      for (var j = 0; j < exIds.length; j++) {
-        if (!myIds[exIds[j]]) await cl.from('bp_companies').delete().eq('id', exIds[j]).eq('owner_id', id);
+      for (var cid in bpKnown) {
+        if (!myIds[cid]) {
+          await cl.from('bp_companies').delete().eq('id', cid).eq('owner_id', id);
+          delete bpKnown[cid];
+          delete bpCompSnap[cid];
+        }
       }
       markSynced(em, id);
       bpSnapshot = localStorage.getItem(BP_KEY) || '';
@@ -203,6 +393,7 @@
 
   async function pullAll(id, em, pwHash) {
     var cl = getClient(); if (!cl || !em) return false;
+    try { noteUid(id); } catch (e) {}
     try {
       var pr = await cl.from('profiles').select('*').eq('id', id).maybeSingle();
       var row = pr && pr.data;
@@ -228,10 +419,44 @@
       if (row.bizs) u.bizs = row.bizs;
       if (row.cur_biz) u.curBiz = row.cur_biz;
       if (row.sec9) u.sec9 = row.sec9;
+      if (row.ref_code) u.refCode = row.ref_code;
       u.plan = u.plan || 'free';
+      try { profSnap = JSON.stringify(Object.assign({}, profBodyOf(u, id, em, ''), { updated_at: '' })); } catch (e) {}
       S.sess = em;
       var dr = await cl.from('user_data').select('*').eq('user_id', id);
-      ((dr && dr.data) || []).forEach(function (r) { S.d[em + (r.bucket || '')] = r.data; });
+      var udAt = {};
+      ((dr && dr.data) || []).forEach(function (r) { S.d[em + (r.bucket || '')] = r.data; udAt[r.bucket || ''] = r.updated_at || ''; });
+      // Entity rows (sync_rows) are authoritative per array-field, unless the
+      // scalar copy is clearly newer (an older client pushed after the last
+      // entity sync — dual-write transition only).
+      try {
+        if (!entSnap) entSnap = {};
+        var erows = await fetchAllRows(cl, 'sync_rows', 'bucket,field,row_id,ord,hash,data,updated_at', [['user_id', id]]);
+        var grouped = {};
+        erows.forEach(function (r) {
+          var b = grouped[r.bucket || ''] = grouped[r.bucket || ''] || { fields: {}, maxAt: '' };
+          (b.fields[r.field] = b.fields[r.field] || []).push(r);
+          if (!b.maxAt || String(r.updated_at || '') > b.maxAt) b.maxAt = String(r.updated_at || '');
+        });
+        Object.keys(grouped).forEach(function (suffix) {
+          var g = grouped[suffix], key = em + suffix;
+          var scalarNewer = !ENTITY_CUTOVER && udAt[suffix] && g.maxAt && (new Date(udAt[suffix]).getTime() > new Date(g.maxAt).getTime() + 2000);
+          if (scalarNewer) {
+            var parts0 = splitBucket(S.d[key] || {});
+            var payload0 = ENTITY_CUTOVER ? strippedScalar(S.d[key] || {}, parts0) : (S.d[key] || {});
+            entSnap[suffix] = { fields: snapFieldsFromSplit(parts0), scalarHash: hash53(canonStr(payload0)) };
+            return;
+          }
+          var cur = S.d[key] || {};
+          Object.keys(g.fields).forEach(function (f) {
+            cur[f] = g.fields[f].slice().sort(function (a, b) { return (a.ord || 0) - (b.ord || 0); }).map(function (r) { return r.data; });
+          });
+          S.d[key] = cur;
+          var parts1 = splitBucket(cur);
+          var payload1 = ENTITY_CUTOVER ? strippedScalar(cur, parts1) : cur;
+          entSnap[suffix] = { fields: snapFieldsFromPulled(g.fields), scalarHash: hash53(canonStr(payload1)) };
+        });
+      } catch (e) { try { console.warn('[xamiy-cloud] entity pull failed', e); } catch (_) {} }
       saveLocal();
       var br = await cl.from('bp_companies').select('*').eq('owner_id', id);
       var cloudCos = ((br && br.data) || []).map(function (r) { return r.data; }).filter(Boolean);
@@ -243,6 +468,7 @@
         db.companies = Object.keys(byId).map(function (k) { return byId[k]; });
         try { localStorage.setItem(BP_KEY, JSON.stringify(db)); } catch (e) {}
         bpSnapshot = localStorage.getItem(BP_KEY) || '';
+        try { cloudCos.forEach(function (c) { if (c && c.id != null) { bpCompSnap[String(c.id)] = JSON.stringify(c); if (!bpKnown) bpKnown = {}; bpKnown[String(c.id)] = 1; } }); } catch (e) {}
       }
       try {
         var mr = await cl.rpc('bp_list_member_companies');
@@ -614,7 +840,7 @@
   }
 
   async function signOut() {
-    var cl = getClient(); uid = null; email = null; enteredFor = '';
+    var cl = getClient(); uid = null; email = null; enteredFor = ''; try { resetSyncState(); } catch (e) {}
     if (cl) { try { await cl.auth.signOut(); } catch (e) {} }
   }
 
