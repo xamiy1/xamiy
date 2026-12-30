@@ -20,30 +20,36 @@ const MAX_ATTEMPTS = 5;
 type Lang = "ar" | "en" | "tr";
 const normLang = (x: unknown): Lang => (x === "en" || x === "tr" ? x : "ar");
 
-const COPY: Record<Lang, { subject: string; title: string; body: string; foot: string; badCode: string; sendFail: string; notConfig: string }> = {
+const COPY: Record<Lang, { subject: string; tag: string; title: string; body: string; exp: string; sec: string; badCode: string; sendFail: string; notConfig: string }> = {
   ar: {
     subject: "رمز استعادة كلمة المرور — XAMİY",
+    tag: "الدعم الفني",
     title: "رمز استعادة كلمة المرور",
-    body: "أدخل هذا الرمز في تطبيق XAMİY لتعيين كلمة مرور جديدة. الرمز صالح لمدة 10 دقائق فقط.",
-    foot: "إذا لم تطلب هذا الرمز، تجاهل هذه الرسالة. — فريق XAMİY Support",
+    body: "أدخل هذا الرمز في تطبيق XAMİY لتعيين كلمة مرور جديدة لحسابك.",
+    exp: "هذا الرمز صالح لمدة 10 دقائق فقط.",
+    sec: "نصيحة أمنية: لا تشارك هذا الرمز مع أي شخص — فريق XAMİY لن يطلب منك الرمز أبداً. إذا لم تطلب استعادة كلمة المرور، تجاهل هذه الرسالة.",
     badCode: "الرمز غير صحيح أو انتهت صلاحيته",
     sendFail: "تعذّر إرسال رمز الاستعادة. حاول مرة أخرى لاحقاً.",
     notConfig: "البريد غير مهيأ بعد على الخادم.",
   },
   en: {
     subject: "Your XAMİY password reset code",
-    title: "Your password reset code",
-    body: "Enter this code in the XAMİY app to set a new password. It expires in 10 minutes.",
-    foot: "If you did not request this code, please ignore this email. — XAMİY Support",
+    tag: "Support Team",
+    title: "Password reset code",
+    body: "Enter this code in the XAMİY app to set a new password for your account.",
+    exp: "This code expires in 10 minutes.",
+    sec: "Security tip: never share this code with anyone — XAMİY will never ask you for it. If you didn't request a password reset, please ignore this email.",
     badCode: "Invalid or expired code",
     sendFail: "Could not send the reset code. Please try again later.",
     notConfig: "Email is not configured on the server yet.",
   },
   tr: {
     subject: "XAMİY parola sıfırlama kodunuz",
+    tag: "Destek Ekibi",
     title: "Parola sıfırlama kodunuz",
-    body: "Yeni bir parola belirlemek için bu kodu XAMİY uygulamasına girin. Kod 10 dakika içinde geçerlidir.",
-    foot: "Bu kodu siz talep etmediyseniz, lütfen bu e-postayı görmezden gelin. — XAMİY Support",
+    body: "Hesabınız için yeni bir parola belirlemek üzere bu kodu XAMİY uygulamasına girin.",
+    exp: "Kodun süresi 10 dakika içinde dolacaktır.",
+    sec: "Güvenlik ipucu: bu kodu kimseyle paylaşmayın — XAMİY sizden asla istemez. Parola sıfırlama talebinde bulunmadıysanız, bu e-postayı görmezden gelin.",
     badCode: "Kod geçersiz veya süresi doldu",
     sendFail: "Sıfırlama kodu gönderilemedi. Lütfen daha sonra tekrar deneyin.",
     notConfig: "E-posta sunucuda henüz yapılandırılmadı.",
@@ -61,13 +67,37 @@ function genCode(): string {
 }
 function mailHtml(code: string, lang: Lang): string {
   const c = COPY[lang];
-  const dir = lang === "ar" ? "rtl" : "ltr";
-  return `<div dir="${dir}" style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#172033;text-align:center">
-<h2 style="margin:0 0 10px">${c.title}</h2>
-<p style="color:#445;font-size:15px;margin:0 0 18px">${c.body}</p>
-<div style="display:inline-block;font-size:34px;font-weight:700;letter-spacing:8px;color:#172033;background:#f1f4fa;border:1px solid #d9e1ee;border-radius:12px;padding:12px 22px" dir="ltr">${code}</div>
-<p style="color:#99;font-size:12px;margin-top:22px">${c.foot}</p>
-</div>`;
+  const rtl = lang === "ar";
+  const align = rtl ? "right" : "left";
+  const dir = rtl ? "rtl" : "ltr";
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f4f6f3;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f3;padding:34px 12px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e3e8e0;border-radius:16px;overflow:hidden">
+<tr><td bgcolor="#1d9e57" style="background:#1d9e57;padding:24px 30px;text-align:${align}" dir="${dir}">
+<div style="font-size:27px;font-weight:800;color:#ffffff;letter-spacing:1px">XAMİY</div>
+<div style="font-size:12px;color:#d9f4e3;margin-top:3px">${c.tag}</div>
+</td></tr>
+<tr><td style="padding:30px 30px 4px;text-align:${align}" dir="${dir}">
+<h1 style="margin:0 0 10px;font-size:22px;line-height:1.4;color:#14231a">${c.title}</h1>
+<p style="margin:0;font-size:15px;line-height:1.75;color:#44524a">${c.body}</p>
+</td></tr>
+<tr><td align="center" style="padding:24px 30px 4px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td dir="ltr" style="background:#eef6f0;border:1.5px solid #1d9e57;border-radius:14px;padding:16px 22px 16px 32px;font-size:37px;font-weight:800;letter-spacing:10px;color:#14231a;font-family:Arial,Helvetica,sans-serif">${code}</td></tr></table>
+</td></tr>
+<tr><td style="padding:14px 30px 0;text-align:center" dir="${dir}">
+<p style="margin:0;font-size:13px;color:#7a877e">${c.exp}</p>
+</td></tr>
+<tr><td style="padding:20px 30px 28px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#fff8e6;border:1px solid #f0e2b6;border-radius:10px;padding:12px 16px;font-size:12.5px;line-height:1.75;color:#7a6420;text-align:${align}" dir="${dir}">${c.sec}</td></tr></table>
+</td></tr>
+<tr><td style="background:#f7faf7;border-top:1px solid #e8eee8;padding:16px 30px;text-align:center">
+<p style="margin:0;font-size:12px;color:#8a978d">XAMİY Support · xamiy.com</p>
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
 }
 
 Deno.serve(async (req) => {
