@@ -114,6 +114,22 @@ function build(typeId, level, lang, id) {
   tool(finance, 'المصاريف', 'Expenses', [F('البيان', 'Description'), F('المبلغ', 'Amount', 'money'), choice('التصنيف', 'Category', ['إيجار', 'رواتب', 'فواتير', 'مشتريات', 'أخرى'], ['Rent', 'Salaries', 'Bills', 'Purchases', 'Other']), F('التاريخ', 'Date', 'date')]);
 
   if (level >= 2) {
+    // v96: document chain sharing the same fields: quotation -> order -> invoice (ops) -> return.
+    const baseFields = [ref, date, who, what, qty, price, discount, total];
+    const quote = tool(sales, 'عروض الأسعار', 'Quotations', baseFields.slice());
+    const order = tool(sales, 'الأوامر', 'Orders', baseFields.slice());
+    const returns = tool(sales, 'المرتجعات', 'Returns', baseFields.slice());
+    quote.docStage = 'quote'; quote.docPrefix = 'QT'; quote.chainNext = order.id; quote.money = 'none';
+    order.docStage = 'order'; order.docPrefix = 'SO'; order.chainNext = ops.id; order.money = 'none';
+    ops.docStage = 'invoice'; ops.docPrefix = 'INV'; ops.chainNext = returns.id;
+    returns.docStage = 'return'; returns.docPrefix = 'RT'; returns.money = 'out';
+    // v98: CRM deals pipeline (board by stage, expected value = value x probability).
+    const dealValue = F('قيمة الصفقة', 'Deal value', 'money'), prob = F('احتمالية الإغلاق %', 'Win probability %', 'number');
+    const expected = formula('القيمة المتوقعة', 'Expected value', (r) => `${r(dealValue)} * ${r(prob)} / 100`);
+    const dealStage = choice('المرحلة', 'Stage', ['جديد', 'قيد التواصل', 'تفاوض', 'عرض مقدم', 'فاز', 'خسر'], ['New', 'Contacted', 'Negotiation', 'Proposal sent', 'Won', 'Lost'], 'status');
+    const deals = tool(sales, 'الصفقات', 'Deals', [ref, who, dealValue, prob, expected, F('الإغلاق المتوقع', 'Expected close', 'date'), F('المتابعة القادمة', 'Next follow-up', 'date'), dealStage], 'board');
+    deals.money = 'none';
+    sales.tools = [items, clients, quote, order, ops, deals, returns];
     const receipt = F('رقم السند', 'Receipt no.'), forOp = link('العملية', 'Operation', ops), paid = F('المبلغ', 'Amount', 'money');
     const payments = tool(finance, 'التحصيل', 'Collections', [receipt, forOp, paid, choice('طريقة الدفع', 'Method', ['نقدي', 'بطاقة', 'تحويل'], ['Cash', 'Card', 'Transfer']), F('التاريخ', 'Date', 'date')]);
     const collected = rollup('المحصّل', 'Collected', payments, forOp, paid);
@@ -140,7 +156,7 @@ function build(typeId, level, lang, id) {
     const staffName = F('الاسم', 'Name');
     const staff = tool(hr, 'سجل الموظفين', 'Staff records', [staffName, F('المسمى', 'Job title'), F('الهاتف', 'Phone', 'phone'), F('الراتب', 'Salary', 'money')]);
     const day = F('البيان', 'Entry'), person = link('الموظف', 'Employee', staff), hours = F('الساعات', 'Hours', 'number');
-    const attendance = tool(hr, 'الحضور', 'Attendance', [day, person, F('التاريخ', 'Date', 'date'), hours]);
+    const attendance = tool(hr, 'الحضور', 'Attendance', [day, person, F('التاريخ', 'Date', 'date'), hours, choice('الوردية', 'Shift', ['صباحي', 'مسائي', 'ليلي'], ['Morning', 'Evening', 'Night']), F('ساعات إضافية', 'Overtime hours', 'number'), F('مكافأة', 'Bonus', 'money'), F('خصومات', 'Deductions', 'money')]);
     staff.fields.push(rollup('ساعات العمل', 'Hours worked', attendance, person, hours));
     const leave = tool(hr, 'طلبات الإجازة', 'Leave requests', [F('البيان', 'Request'), link('الموظف', 'Employee', staff), F('من', 'From', 'date'), F('إلى', 'To', 'date'), F('السبب', 'Reason', 'long')]);
     leave.flow = [{ id: id(), name: T('تقديم الطلب', 'Submit'), who: [], fields: [] }, { id: id(), name: T('موافقة المدير', 'Manager approval'), who: [], fields: [] }];
