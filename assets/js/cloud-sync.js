@@ -379,8 +379,12 @@
   async function sendOtp(em) {
     var cl = getClient(); if (!cl) return { ok: false, text: t('cloudOff') };
     try {
-      var r = await cl.auth.signInWithOtp({ email: em, options: { shouldCreateUser: false } });
-      if (r.error) return { ok: false, text: cloudErr(r.error) };
+      var lang = 'ar';
+      try { lang = (typeof S !== 'undefined' && S.p && S.p.lang) || 'ar'; } catch (e) {}
+      var r = await cl.functions.invoke('password-reset-otp', { body: { action: 'send', email: em, lang: lang } });
+      if (r.error) return { ok: false, text: t('cloudFail') };
+      var d = r.data || {};
+      if (d.ok === false) return { ok: false, text: d.text || t('cloudFail') };
       return { ok: true };
     } catch (e) { return { ok: false, text: cloudErr(e) }; }
   }
@@ -388,9 +392,15 @@
   async function verifyOtp(em, token) {
     var cl = getClient(); if (!cl) return { ok: false, text: t('cloudOff') };
     try {
-      var r = await cl.auth.verifyOtp({ email: em, token: token, type: 'email' });
-      if (r.error) return { ok: false, text: cloudErr(r.error) };
-      if (r.data && r.data.user) { uid = r.data.user.id; email = em; }
+      var lang = 'ar';
+      try { lang = (typeof S !== 'undefined' && S.p && S.p.lang) || 'ar'; } catch (e) {}
+      var r = await cl.functions.invoke('password-reset-otp', { body: { action: 'verify', email: em, code: token, lang: lang } });
+      if (r.error) return { ok: false, text: t('cloudFail') };
+      var d = r.data || {};
+      if (!d.ok || !d.hashed_token) return { ok: false, text: d.text || t('cloudFail') };
+      var v = await cl.auth.verifyOtp({ token_hash: d.hashed_token, type: 'recovery' });
+      if (v.error) return { ok: false, text: cloudErr(v.error) };
+      if (v.data && v.data.user) { uid = v.data.user.id; email = em; }
       return { ok: true };
     } catch (e) { return { ok: false, text: cloudErr(e) }; }
   }
