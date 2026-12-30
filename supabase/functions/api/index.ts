@@ -13,10 +13,20 @@ Deno.serve(async (req) => {
   if (!token && req.method === "POST") { try { const b = await req.json(); token = String(b?.token || ""); } catch { /* ignore */ } }
   if (!token) return jsonRes({ error: "missing token" }, 401);
   const H = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY };
-  const pRes = await fetch(SUPABASE_URL + "/rest/v1/profiles?api_token=eq." + encodeURIComponent(token) + "&select=id,email,cur,plan,pro_until", { headers: H });
+  async function sha256hex(s: string): Promise<string> {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  // Tokens are stored hashed (api_token_hash). Legacy plaintext fallback during migration window.
+  const th = await sha256hex(token);
+  const pRes = await fetch(SUPABASE_URL + "/rest/v1/profiles?api_token_hash=eq." + th + "&select=id,email,cur,plan,pro_until", { headers: H });
   if (!pRes.ok) return jsonRes({ error: "lookup failed" }, 500);
-  const profs = await pRes.json();
-  const prof = profs?.[0];
+  let profs = await pRes.json();
+  let prof = profs?.[0];
+  if (!prof) {
+    const lRes = await fetch(SUPABASE_URL + "/rest/v1/profiles?api_token=eq." + encodeURIComponent(token) + "&select=id,email,cur,plan,pro_until", { headers: H }).catch(() => null);
+    if (lRes && lRes.ok) { const lp = await lRes.json().catch(() => []); prof = lp?.[0]; }
+  }
   if (!prof) return jsonRes({ error: "invalid token" }, 401);
   let tx: any[] = [];
   // Entity rows first (post-cutover tx lives in sync_rows); legacy fallback.

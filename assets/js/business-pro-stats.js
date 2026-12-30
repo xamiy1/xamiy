@@ -234,7 +234,7 @@ function tbl(r) {
     + `</tbody></table>` + (r.note ? `<p class="muted">${esc(r.note)}</p>` : '');
 }
 const dl = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
-const csvQ = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+const csvQ = (v) => '"' + String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
 function expCsv() { const r = currentReport(); const all = [r.heads, ...r.rows.map((x) => x.c), ...(r.tots ? [r.tots.c] : [])]; dl(r.title + '.csv', '\ufeff' + all.map((row) => row.map(csvQ).join(',')).join('\r\n'), 'text/csv;charset=utf-8'); }
 function expXls() {
   const r = currentReport();
@@ -248,6 +248,7 @@ function expPdf() {
   const html = '<!DOCTYPE html><html lang="' + T('ar', 'en') + '" dir="' + document.documentElement.dir + '"><head><meta charset="utf-8"><title>' + esc(r.title) + '</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:8px;text-align:start}th{background:#f0f0f0}td:first-child{font-weight:bold}</style></head><body><h1>' + esc(r.title) + '</h1><p>' + esc(company.name || '') + '</p><table><thead><tr>' + r.heads.map((h) => `<th>${esc(h)}</th>`).join('') + '</tr></thead><tbody>' + r.rows.map((x) => '<tr>' + x.c.map((v, i) => cell(x, i)).join('') + '</tr>').join('') + (r.tots ? '<tr>' + r.tots.c.map((v, i) => cell(r.tots, i)).join('') + '</tr>' : '') + '</tbody></table><p>XAMİY Business Pro</p></body></html>';
   const w = window.open('', '_blank');
   if (!w) return;
+  try { w.opener = null; } catch (e) {}
   w.document.write(html); w.document.close(); w.focus();
   setTimeout(() => { try { w.print(); } catch (e) {} }, 400);
 }

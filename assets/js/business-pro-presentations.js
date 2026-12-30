@@ -678,7 +678,7 @@ const actions = {
     const w = window.open('', '_blank'); if (!w) return toast(T('فعّل النوافذ المنبثقة لتصدير PDF', 'Allow pop-ups to export PDF'), true);
     let css = '';
     try { for (const sh of document.styleSheets) { try { css += [...sh.cssRules].map((r) => r.cssText).join('\n'); } catch (e) {} } } catch (e) {}
-    w.document.write('<!doctype html><html dir="' + ((typeof getLang === 'function' ? getLang() : 'ar') === 'ar' ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>' + esc(dk.name) + '</title><style>' + css + 'body{background:#fff;margin:0}.pres-page{page-break-after:always;width:100%;height:97vh;overflow:hidden}.pres-page:last-child{page-break-after:auto}</style></head><body>' + pages + '</body></html>');
+    try{w.opener=null}catch(e){}w.document.write('<!doctype html><html dir="' + ((typeof getLang === 'function' ? getLang() : 'ar') === 'ar' ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>' + esc(dk.name) + '</title><style>' + css + 'body{background:#fff;margin:0}.pres-page{page-break-after:always;width:100%;height:97vh;overflow:hidden}.pres-page:last-child{page-break-after:auto}</style></head><body>' + pages + '</body></html>');
     w.document.close(); w.focus();
     setTimeout(() => { try { w.print(); } catch (e) {} }, 700);
   },

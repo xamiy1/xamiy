@@ -12,12 +12,18 @@ async function sha256hex(s: string): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 const mem = new Map<string, { t: number; v: any }>();
+const rl = new Map<string, number[]>(); // per-isolate rate limit: 30 req/min/IP
 const TTL_MS = 30 * 864e5;
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const xff = req.headers.get("x-forwarded-for") || "";
-  const ip = xff.split(",")[0].trim();
+  const parts = xff.split(",");
+  const ip = parts[parts.length - 1].trim(); // platform appends the real client IP last; earlier entries may be client-supplied
   if (!ip || /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|127\.|::1|fd|fe80)/i.test(ip)) return jsonRes({ ok: false });
+  const nowMs = Date.now();
+  const hits = (rl.get(ip) || []).filter((t) => nowMs - t < 60000);
+  if (hits.length >= 30) return jsonRes({ ok: false, error: "rate limited" }, 429);
+  hits.push(nowMs); rl.set(ip, hits);
   const key = await sha256hex(ip);
   const hit = mem.get(key);
   if (hit && Date.now() - hit.t < 3600e3) return jsonRes(hit.v);
