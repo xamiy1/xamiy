@@ -10,7 +10,7 @@ Deno.serve(async (req) => {
   const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
-  const MAIL_FROM = Deno.env.get("MAIL_FROM") || "XAMİY <onboarding@resend.dev>";
+  const MAIL_FROM = Deno.env.get("MAIL_FROM") || "XAMİY Support <support@xamiy.com>";
   const authHeader = req.headers.get("Authorization") || "";
   const token = authHeader.replace(/^Bearer\s+/i, "");
   if (!SUPABASE_URL || !SERVICE_KEY) return jsonRes({ error: "missing config" }, 500);

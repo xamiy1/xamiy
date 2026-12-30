@@ -376,6 +376,25 @@
     } catch (e) { return { ok: false, text: cloudErr(e) }; }
   }
 
+  async function sendOtp(em) {
+    var cl = getClient(); if (!cl) return { ok: false, text: t('cloudOff') };
+    try {
+      var r = await cl.auth.signInWithOtp({ email: em, options: { shouldCreateUser: false } });
+      if (r.error) return { ok: false, text: cloudErr(r.error) };
+      return { ok: true };
+    } catch (e) { return { ok: false, text: cloudErr(e) }; }
+  }
+
+  async function verifyOtp(em, token) {
+    var cl = getClient(); if (!cl) return { ok: false, text: t('cloudOff') };
+    try {
+      var r = await cl.auth.verifyOtp({ email: em, token: token, type: 'email' });
+      if (r.error) return { ok: false, text: cloudErr(r.error) };
+      if (r.data && r.data.user) { uid = r.data.user.id; email = em; }
+      return { ok: true };
+    } catch (e) { return { ok: false, text: cloudErr(e) }; }
+  }
+
   async function social(p) {
     var cl = getClient(); if (!cl) return { ok: false, text: t('cloudOff') };
     var provider = p === 'x' ? 'twitter' : p;
@@ -676,6 +695,7 @@
             if (typeof window !== 'undefined' && window.xOnRecovery) window.xOnRecovery();
             return;
           }
+          try { if (usr && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && localStorage.getItem('xamiy-otp-reset') == '1') { if (window.xOnRecovery) window.xOnRecovery(); return; } } catch (e) {}
           if (usr && usr.email && typeof S !== 'undefined' && !S.sess && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION')) {
             var u0 = usr;
             setTimeout(function () { try { if (typeof S !== 'undefined' && !S.sess) enterWithSession(u0); } catch (e) {} }, 700);
@@ -706,7 +726,7 @@
   window.XCloud = {
     enabled: enabled,
     tryAuth: tryAuth,
-    sendReset: sendReset,
+    sendReset: sendReset, sendOtp: sendOtp, verifyOtp: verifyOtp,
     checkEmail: checkEmail,
     signOut: signOut,
     pushNow: pushNow,
