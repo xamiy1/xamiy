@@ -3,7 +3,8 @@ window.BPStats = function (ui) {
 'use strict';
 const { T, L, esc, I, btn, modal, closeModal, data, select, save, render, pageHead, fmt, C, co, allTools, plain, COLORS } = ui;
 const PERIODS = () => [['1', T('هذا الشهر', 'This month')], ['6', T('6 أشهر', '6 months')], ['12', T('12 شهراً', '12 months')], ['0', T('الكل', 'All time')]];
-const state = { period: '6', demo: false };
+const state = { period: '6', demo: false, rpt: 'pl', from: '', to: '', acctKind: 'client', acctParty: '' };
+const CURRS = ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR', 'KWD', 'EGP', 'TRY', 'JOD', 'IQD', 'SYP', 'LBP', 'LYD', 'MAD', 'TND', 'DZD', 'OMR', 'BHD'];
 
 /* ---------- data ---------- */
 const monthKey = (d) => d.getFullYear() * 12 + d.getMonth();
@@ -112,6 +113,160 @@ const panel = (title, body, wide) => `<article class="panel stat ${wide ? 'wide'
 const kpi = (label, value, tone = '', note = '') => `<article class="panel kpi ${tone}"><span>${label}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ''}</article>`;
 const margin = (d) => (d.income ? Math.round((d.income - d.spending) / d.income * 100) + '%' : '—');
 
+/* ---------- v93: financial statements (income statement, account statement, aging, VAT) ---------- */
+const PARTY = /عملاء|زبائن|مرضى|طلاب|متدرب|نزلاء|مسافر|مشترك|متبرع|مراجع|أعضاء|موكل|تجار|مشترون|مورد|مستأجر|مرسل|أصحاب|جهات|client|customer|patient|student|supplier|vendor|merchant|buyer|renter|shipper|distributor|partner/i;
+const isPartyTool = (t) => !!t && PARTY.test(t.name);
+function partyName(entry) {
+  const f = entry.tool.fields.find((x) => x.type === 'link' && isPartyTool(allTools().find((t) => t.id === x.target)));
+  if (f && entry.row.values[f.k]) return plain(entry.tool, entry.row, f);
+  const g = entry.tool.fields.find((x) => x.type === 'link');
+  return g && entry.row.values[g.k] ? plain(entry.tool, entry.row, g) : '';
+}
+const pad2 = (n) => String(n).padStart(2, '0');
+const isoOf = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+function dISO(v) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function stmtRange() {
+  const now = new Date();
+  let a = dISO(state.from) || new Date(now.getFullYear(), now.getMonth(), 1);
+  let b = dISO(state.to) || new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (b < a) { const tmp = a; a = b; b = tmp; }
+  b = new Date(b.getFullYear(), b.getMonth(), b.getDate(), 23, 59, 59, 999);
+  return { a, b };
+}
+const inRange = (x, a, b) => x.date >= a && x.date <= b;
+const chgStr = (cur, prev) => !prev ? '—' : ((cur - prev) >= 0 ? '+' : '') + Math.round((cur - prev) / Math.abs(prev) * 100) + '%';
+function plReport() {
+  const { a, b } = stmtRange();
+  const len = b - a, pa = new Date(a.getTime() - len - 864e5), pb = new Date(a.getTime() - 864e5);
+  const led = C.ledger(co());
+  const agg = (x, y) => {
+    const cur = led.filter((e) => inRange(e, x, y));
+    const g = (kind) => group(cur.filter((e) => e.kind === kind), (e) => e.tool.name, (e) => e.amount);
+    const sum = (l) => l.reduce((s2, r) => s2 + r.v, 0);
+    const inc = g('in'), sp = g('out');
+    return { inc, sp, ti: sum(inc), ts: sum(sp), net: sum(inc) - sum(sp) };
+  };
+  const cur = agg(a, b), prev = agg(pa, pb);
+  const rows = [];
+  const sec = (list, pList) => {
+    const pm = Object.fromEntries(pList.map((r) => [r.label, r.v]));
+    const seen = new Set();
+    list.forEach((r) => { rows.push({ c: [r.label, r.v, pm[r.label] || 0, chgStr(r.v, pm[r.label] || 0)], num: [1, 2] }); seen.add(r.label); });
+    pList.forEach((r) => { if (!seen.has(r.label)) rows.push({ c: [r.label, 0, r.v, chgStr(0, r.v)], num: [1, 2] }); });
+  };
+  rows.push({ c: [T('الإيرادات', 'Revenue'), '', '', ''], num: [] });
+  sec(cur.inc, prev.inc);
+  rows.push({ c: [T('إجمالي الإيرادات', 'Total revenue'), cur.ti, prev.ti, chgStr(cur.ti, prev.ti)], num: [1, 2] });
+  rows.push({ c: [T('المصروفات', 'Expenses'), '', '', ''], num: [] });
+  sec(cur.sp, prev.sp);
+  rows.push({ c: [T('إجمالي المصروفات', 'Total expenses'), cur.ts, prev.ts, chgStr(cur.ts, prev.ts)], num: [1, 2] });
+  return { title: T('قائمة الأرباح والخسائر', 'Profit and loss statement'), heads: [T('البند', 'Item'), T('الفترة الحالية', 'Current period'), T('الفترة السابقة', 'Previous period'), T('التغير', 'Change')], rows, tots: { c: [T('صافي الربح', 'Net profit'), cur.net, prev.net, chgStr(cur.net, prev.net)], num: [1, 2] }, note: T('الفترة السابقة بنفس طول الفترة الحالية مباشرة قبلها.', 'The previous period is the same length, immediately before.') };
+}
+function partyList(kind) {
+  const names = new Set();
+  C.ledger(co()).forEach((x) => { const p = partyName(x); if (p) names.add(p); });
+  return [...names].sort();
+}
+function acctReport() {
+  const kind = state.acctKind === 'supplier' ? 'supplier' : 'client';
+  const parties = partyList(kind);
+  if (!state.acctParty || !parties.includes(state.acctParty)) state.acctParty = parties[0] || '';
+  const p = state.acctParty;
+  const entries = C.ledger(co()).filter((x) => partyName(x) === p).sort((x, y) => x.date - y.date);
+  let bal = 0;
+  const rows = entries.map((x) => {
+    const isIn = x.kind === 'in';
+    const debit = kind === 'client' ? (isIn ? x.amount : 0) : (isIn ? x.amount : 0);
+    const credit = kind === 'client' ? (isIn ? 0 : x.amount) : (isIn ? x.amount : 0);
+    bal += kind === 'client' ? debit - credit : credit - debit;
+    const label = plain(x.tool, x.row, x.tool.fields[0]) || x.tool.name;
+    return { c: [isoOf(x.date), `${label} · ${x.tool.name}`, debit || '', credit || '', bal], num: [2, 3, 4] };
+  });
+  const totD = rows.reduce((s2, r) => s2 + (r.c[2] || 0), 0), totC = rows.reduce((s2, r) => s2 + (r.c[3] || 0), 0);
+  return { title: T('كشف حساب', 'Statement of account') + ' — ' + (kind === 'client' ? T('عميل', 'Client') : T('مورد', 'Supplier')) + ': ' + p, heads: [T('التاريخ', 'Date'), T('البيان', 'Description'), T('مدين', 'Debit'), T('دائن', 'Credit'), T('الرصيد', 'Balance')], rows, tots: { c: [T('الإجمالي', 'Totals'), '', totD, totC, bal], num: [2, 3, 4] }, parties, kind };
+}
+function agingReport() {
+  const led = C.ledger(co());
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const bucket = (x) => { const age = Math.floor((today - x.date) / 864e5); return age <= 30 ? 0 : age <= 60 ? 1 : age <= 90 ? 2 : 3; };
+  const rows = [];
+  const mk = (kind, label) => {
+    const by = new Map();
+    led.filter((x) => x.kind === kind).forEach((x) => { const p = partyName(x) || x.tool.name; const arr = by.get(p) || [0, 0, 0, 0]; arr[bucket(x)] += x.amount; by.set(p, arr); });
+    [...by].sort((a2, b2) => b2[1].reduce((s2, v) => s2 + v, 0) - a2[1].reduce((s2, v) => s2 + v, 0)).forEach(([p, arr]) => rows.push({ c: [label, p, arr[0], arr[1], arr[2], arr[3], arr.reduce((s2, v) => s2 + v, 0)], num: [2, 3, 4, 5, 6] }));
+  };
+  mk('in', T('عميل', 'Client'));
+  mk('out', T('مورد', 'Supplier'));
+  const tots = { c: [T('الإجمالي', 'Totals'), '', 0, 0, 0, 0, 0], num: [2, 3, 4, 5, 6] };
+  rows.forEach((r) => { for (let i = 2; i <= 6; i++) tots.c[i] += r.c[i] || 0; });
+  return { title: T('تقرير أعمار المستحقات والمديونيات', 'Receivables and payables aging'), heads: [T('النوع', 'Type'), T('الطرف', 'Party'), T('0–30 يوم', '0-30 days'), T('31–60', '31-60'), T('61–90', '61-90'), T('أكثر من 90', 'Over 90'), T('الإجمالي', 'Total')], rows, tots, note: T('العمر يُحسب من تاريخ السجل المعتمد حتى اليوم.', 'Age is counted from the approved record date to today.') };
+}
+function vatReport() {
+  const { a, b } = stmtRange();
+  const led = C.ledger(co()).filter((x) => inRange(x, a, b) && x.tool.vat > 0);
+  const by = new Map();
+  led.forEach((x) => {
+    const rate = x.tool.vat, tax = Math.round(x.amount * rate / (100 + rate) * 100) / 100;
+    const k = x.tool.id + '|' + x.kind;
+    const row = by.get(k) || { name: x.tool.name, kind: x.kind === 'in' ? T('مخرجات', 'Output') : T('مدخلات', 'Input'), gross: 0, tax: 0 };
+    row.gross += x.amount; row.tax += tax; by.set(k, row);
+  });
+  const rows = [...by.values()].map((r) => ({ c: [r.name, r.kind, r.gross, r.tax, r.gross - r.tax], num: [2, 3, 4] }));
+  const outTax = rows.filter((r) => r.c[1] === T('مخرجات', 'Output')).reduce((s2, r) => s2 + r.c[3], 0);
+  const inTax = rows.filter((r) => r.c[1] === T('مدخلات', 'Input')).reduce((s2, r) => s2 + r.c[3], 0);
+  return { title: T('تقرير ضريبة القيمة المضافة', 'VAT report'), heads: [T('الأداة', 'Tool'), T('الاتجاه', 'Direction'), T('المبلغ الإجمالي', 'Gross amount'), T('الضريبة المدمجة', 'Embedded VAT'), T('الصافي', 'Net')], rows, tots: { c: [T('صافي الضريبة المستحقة (المخرجات − المدخلات)', 'Net VAT due (output − input)'), '', '', outTax - inTax, ''], num: [3] }, note: T('الضريبة مدمجة في المبالغ المسجلة: الضريبة = المبلغ × النسبة ÷ (100 + النسبة). المخرجات: ' + fmt(outTax) + ' · المدخلات: ' + fmt(inTax), 'VAT is embedded in recorded amounts: tax = amount × rate ÷ (100 + rate). Output: ' + fmt(outTax) + ' · Input: ' + fmt(inTax)) };
+}
+function currentReport() {
+  return state.rpt === 'acct' ? acctReport() : state.rpt === 'aging' ? agingReport() : state.rpt === 'vat' ? vatReport() : plReport();
+}
+function tbl(r) {
+  if (!r.rows.length) return none();
+  const cell = (row, i) => { const v = row.c[i]; const txt = row.num.includes(i) && v !== '' && v != null ? fmt(v) : (v ?? ''); return `<td class="${row.num.includes(i) ? 'num' : ''}">${esc(txt)}</td>`; };
+  return `<table><thead><tr>${r.heads.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>`
+    + r.rows.map((row) => `<tr>${row.c.map((v, i) => cell(row, i)).join('')}</tr>`).join('')
+    + (r.tots ? `<tr class="tot">${r.tots.c.map((v, i) => cell(r.tots, i)).join('')}</tr>` : '')
+    + `</tbody></table>` + (r.note ? `<p class="muted">${esc(r.note)}</p>` : '');
+}
+const dl = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+const csvQ = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+function expCsv() { const r = currentReport(); const all = [r.heads, ...r.rows.map((x) => x.c), ...(r.tots ? [r.tots.c] : [])]; dl(r.title + '.csv', '\ufeff' + all.map((row) => row.map(csvQ).join(',')).join('\r\n'), 'text/csv;charset=utf-8'); }
+function expXls() {
+  const r = currentReport();
+  const row = (cells) => '<tr>' + cells.map((v) => `<td>${esc(v ?? '')}</td>`).join('') + '</tr>';
+  const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table><caption>${esc(r.title)}</caption><thead>${row(r.heads)}</thead><tbody>${r.rows.map((x) => row(x.c)).join('')}${r.tots ? row(r.tots.c) : ''}</tbody></table></body></html>`;
+  dl(r.title + '.xls', html, 'application/vnd.ms-excel;charset=utf-8');
+}
+function expPdf() {
+  const r = currentReport(), company = co() || {};
+  const cell = (row, i) => { const v = row.c[i]; const txt = row.num.includes(i) && v !== '' && v != null ? fmt(v) : (v ?? ''); return `<td>${esc(txt)}</td>`; };
+  const html = '<!DOCTYPE html><html lang="' + T('ar', 'en') + '" dir="' + document.documentElement.dir + '"><head><meta charset="utf-8"><title>' + esc(r.title) + '</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:8px;text-align:start}th{background:#f0f0f0}td:first-child{font-weight:bold}</style></head><body><h1>' + esc(r.title) + '</h1><p>' + esc(company.name || '') + '</p><table><thead><tr>' + r.heads.map((h) => `<th>${esc(h)}</th>`).join('') + '</tr></thead><tbody>' + r.rows.map((x) => '<tr>' + x.c.map((v, i) => cell(x, i)).join('') + '</tr>').join('') + (r.tots ? '<tr>' + r.tots.c.map((v, i) => cell(r.tots, i)).join('') + '</tr>' : '') + '</tbody></table><p>XAMİY Business Pro</p></body></html>';
+  const w = window.open('', '_blank');
+  if (!w) return;
+  w.document.write(html); w.document.close(); w.focus();
+  setTimeout(() => { try { w.print(); } catch (e) {} }, 400);
+}
+function stmts() {
+  if (state.demo) return '';
+  const r = currentReport();
+  const { a, b } = stmtRange();
+  const rpts = [['pl', T('الأرباح والخسائر', 'Profit & loss')], ['acct', T('كشف حساب', 'Account statement')], ['aging', T('أعمار المستحقات', 'Aging')], ['vat', T('ضريبة القيمة المضافة', 'VAT')]];
+  let ctrl = `<label>${T('التقرير', 'Report')}<select data-stmt="rpt">${rpts.map(([v, l]) => `<option value="${v}"${state.rpt === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  if (state.rpt === 'pl' || state.rpt === 'vat') ctrl += `<label>${T('من', 'From')}<input type="date" data-stmt="from" value="${state.from || isoOf(a)}"></label><label>${T('إلى', 'To')}<input type="date" data-stmt="to" value="${state.to || isoOf(b)}"></label>`;
+  if (state.rpt === 'acct') ctrl += `<label>${T('النوع', 'Type')}<select data-stmt="acctKind"><option value="client"${r.kind === 'client' ? ' selected' : ''}>${T('عميل', 'Client')}</option><option value="supplier"${r.kind === 'supplier' ? ' selected' : ''}>${T('مورد', 'Supplier')}</option></select></label><label>${T('الطرف', 'Party')}<select data-stmt="acctParty">${(r.parties || []).map((p) => `<option value="${esc(p)}"${state.acctParty === p ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label>`;
+  return `<section class="panel stat wide stmts"><h3>${T('القوائم والتقارير المالية', 'Financial statements & reports')}</h3><div class="stmtctrl">${ctrl}</div>${tbl(r)}<div class="actions">${btn(I('download', 15) + 'CSV', 'rptCsv', '', 'sm')}${btn(I('download', 15) + T('Excel', 'Excel'), 'rptXls', '', 'sm')}${btn(I('printer', 15) + T('طباعة / PDF', 'Print / PDF'), 'rptPdf', '', 'sm')}</div></section>`;
+}
+document.addEventListener('change', (e) => {
+  const el = e.target.closest && e.target.closest('[data-stmt]');
+  if (!el) return;
+  const k = el.dataset.stmt;
+  if (k === 'rpt') state.rpt = el.value;
+  else if (k === 'acctKind') { state.acctKind = el.value; state.acctParty = ''; }
+  else if (k === 'acctParty') state.acctParty = el.value;
+  else if (k === 'from') state.from = el.value;
+  else if (k === 'to') state.to = el.value;
+  render();
+});
+
 /* ---------- screens ---------- */
 function view() {
   const d = state.demo ? sample() : real(), profit = d.income - d.spending;
@@ -152,7 +307,7 @@ function view() {
     ${panel(T('التواقيع حسب الموظف', 'Signatures by employee'), one(d.signers.slice(0, 8)))}
     ${panel(T('الموظفون حسب المسمى', 'Employees by job title'), donut(top(d.titles)))}
     ${panel(T('رسائل XContact', 'XContact messages'), donut(d.messages))}
-  </div>`;
+  </div>${stmts()}`;
 }
 
 // Short money summary for the owner's home page.
@@ -169,9 +324,10 @@ function sources() {
   const list = allTools().filter((t) => C.moneyField(co(), t));
   const kinds = [['in', T('إيرادات', 'Revenue')], ['out', T('إنفاق', 'Spending')], ['none', T('لا تُحتسب', 'Not counted')]];
   if (!list.length) return modal(T('مصادر الأرباح والإنفاق', 'Money sources'), `<p class="wide">${T('لا توجد أدوات فيها مبالغ مالية بعد.', 'No tool holds money amounts yet.')}</p>`, null);
-  modal(T('مصادر الأرباح والإنفاق', 'Money sources'), `<p class="wide muted">${T('حدد كيف تُحتسب كل أداة. لا تحتسب العملية نفسها مرتين، مثل الفاتورة وتحصيلها.', 'Choose how each tool counts. Do not count one operation twice, such as an invoice and its payment.')}</p>`
+  modal(T('مصادر الأرباح والإنفاق', 'Money sources'), `${select(T('عملة الشركة الأساسية', 'Company base currency'), 'coCur', [['', '—'], ...CURRS.map((c) => [c, c])], co().cur || '')}<p class="wide muted">${T('حدد كيف تُحتسب كل أداة. لا تحتسب العملية نفسها مرتين، مثل الفاتورة وتحصيلها.', 'Choose how each tool counts. Do not count one operation twice, such as an invoice and its payment.')}</p>`
     + list.map((t) => select(`${esc(t.name)} · ${esc(L(C.moneyField(co(), t)))}`, t.id, kinds, C.financeKind(co(), t))).join(''), (form) => {
     const chosen = data(form);
+    if (chosen.coCur) co().cur = chosen.coCur; else delete co().cur;
     list.forEach((t) => { if (chosen[t.id] !== C.financeKind(co(), t)) t.money = chosen[t.id]; });
     save(); closeModal(); render();
   });
@@ -180,7 +336,10 @@ function sources() {
 const actions = {
   statPeriod: (id) => { state.period = id; render(); },
   statDemo: () => { state.demo = !state.demo; render(); },
-  statSources: () => sources()
+  statSources: () => sources(),
+  rptCsv: () => expCsv(),
+  rptXls: () => expXls(),
+  rptPdf: () => expPdf()
 };
-return { view, summary, actions, reset: () => Object.assign(state, { period: '6', demo: false }) };
+return { view, summary, actions, reset: () => Object.assign(state, { period: '6', demo: false, rpt: 'pl', from: '', to: '', acctKind: 'client', acctParty: '' }) };
 };

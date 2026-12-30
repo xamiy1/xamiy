@@ -210,12 +210,13 @@ function rowDate(t, row) {
   const d = new Date(f ? row.values[f.k] + 'T12:00:00' : row.at);
   return Number.isNaN(d.getTime()) ? new Date(row.at || 0) : d;
 }
+function rateToBase(company, t) { if (!t.cur || !company.cur || t.cur === company.cur) return 1; const r = num(t.rate); return r > 0 ? r : 1; }
 function ledger(company) {
   return allTools(company).flatMap((t) => {
     const kind = financeKind(company, t);
     if (kind === 'none') return [];
     const f = moneyField(company, t);
-    return doneRows(t).filter((r) => !r.rejected).map((r) => ({ kind, tool: t, row: r, amount: num(value(company, t, r, f)), date: rowDate(t, r) }));
+    return doneRows(t).filter((r) => !r.rejected).map((r) => ({ kind, tool: t, row: r, amount: num(value(company, t, r, f)) * rateToBase(company, t), date: rowDate(t, r) }));
   });
 }
 
@@ -323,5 +324,5 @@ function queueState(t) {
 // Tickets restart at 1 every day.
 const nextTicket = (t, day) => t.rows.filter((r) => String(r.at).slice(0, 10) === day).reduce((m, r) => Math.max(m, num(r.values[t.fields[0].k])), 0) + 1;
 
-window.BPCore = { moneyField, financeKind, rowDate, ledger, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, sha256Hex, fastKeyHash, globalKeyHash, keyClashes, memberSnapshot, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket };
+window.BPCore = { moneyField, financeKind, rowDate, ledger, rateToBase, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, sha256Hex, fastKeyHash, globalKeyHash, keyClashes, memberSnapshot, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket };
 })();

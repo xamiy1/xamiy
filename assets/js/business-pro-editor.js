@@ -14,6 +14,7 @@ window.BPEditor = function (ui) {
   const deptOf = (id) => co().depts.find((d) => d.tools.some((t) => t.id === id));
 
   const state = { company: '', sel: '', from: '', zoom: 0, scroll: null, history: [], last: '', rows: {}, q: '', group: '' };
+const CURRS = ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR', 'KWD', 'EGP', 'TRY', 'JOD', 'IQD', 'SYP', 'LBP', 'LYD', 'MAD', 'TND', 'DZD', 'OMR', 'BHD'];
   function reset() {
     if (state.company === co().id) return;
     Object.assign(state, { company: co().id, sel: '', from: '', zoom: 0, scroll: null, history: [], last: '', rows: {} });
@@ -124,6 +125,9 @@ window.BPEditor = function (ui) {
         ${select(T('طريقة العرض', 'View'), 'view', [['table', T('جدول', 'Table')], ['board', T('لوحة أعمدة', 'Board')], ['queue', T('شاشة دور', 'Queue screen')]], t.view, 'data-insp="view"')}
         ${select(T('القسم', 'Section'), 'dept', co().depts.map((d) => [d.id, d.name]), deptOf(t.id).id, 'data-insp="dept"')}
         ${select(T('النوع المالي', 'Financial type'), 'money', [['', T('تلقائي حسب الاسم', 'Auto by name')], ['in', T('إيراد', 'Income')], ['out', T('مصروف', 'Expense')], ['none', T('لا يُحسب', 'Ignore')]], t.money || '', 'data-insp="money"')}
+        ${select(T('العملة', 'Currency'), 'cur', [['', T('عملة الشركة', 'Company currency')], ...CURRS.map((c) => [c, c])], t.cur || '', 'data-insp="cur"')}
+        <label><span>${T('سعر الصرف إلى عملة الشركة', 'Rate to company currency')}</span><input type="number" step="any" min="0" data-insp="rate" value="${esc(t.rate ?? '')}" placeholder="1"></label>
+        <label><span>${T('نسبة الضريبة %', 'VAT rate %')}</span><input type="number" step="any" min="0" max="100" data-insp="vat" value="${esc(t.vat ?? '')}" placeholder="0"></label>
         <div><span class="lbl">${T('لون البطاقة', 'Card color')}</span><div class="actions">${COLORS.map((c, i) => `<button type="button" class="swatch sm ${t.color === c ? 'on' : ''}" style="background:${c}" data-a="edColor" data-id="${c}" aria-label="${T('لون', 'Color')} ${i + 1}"></button>`).join('')}</div></div>
       </div>
       <h4>${T('الحقول', 'Fields')}</h4>
@@ -263,6 +267,9 @@ window.BPEditor = function (ui) {
       const t = tool(state.sel), v = el.value.trim();
       if (!t) return render();
       if (el.dataset.insp === 'money') { if (v) t.money = v; else delete t.money; save(); return render(); }
+      if (el.dataset.insp === 'cur') { if (v) t.cur = v; else delete t.cur; save(); return render(); }
+      if (el.dataset.insp === 'rate') { const r = parseFloat(v); if (r > 0) t.rate = r; else delete t.rate; save(); return render(); }
+      if (el.dataset.insp === 'vat') { const r = parseFloat(v); if (r > 0 && r <= 100) t.vat = r; else delete t.vat; save(); return render(); }
       if (el.dataset.insp === 'req') { const f = t.fields.find((x) => x.k === el.dataset.k); if (f) { if (el.checked) f.req = 1; else delete f.req; } save(); return render(); }
       if (!v) return render();
       if (el.dataset.insp === 'name') t.name = v;

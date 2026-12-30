@@ -501,16 +501,47 @@ function bpPwMeter(inp) {
 }
 
 let dlgSubmit = null;
-function modal(title, body, onSubmit, okText = T('حفظ', 'Save')) {
-  dlgSubmit = onSubmit;
+/* ---------- v93: modal draft preservation (create forms keep typed values across accidental closes) ---------- */
+let bpDraftDk;
+function bpDraftKeyNow() {
+  if (bpDraftDk === null) return null;
+  if (typeof bpDraftDk === 'string') return 'xamiy-bp-draft:' + bpDraftDk;
+  if (view.name === 'builder') return null;
+  const title = (dlg.querySelector('.dhead h2') || {}).textContent || '';
+  return 'xamiy-bp-draft:' + view.name + ':' + (view.tool || '') + ':' + title;
+}
+function bpDraftCapture() {
+  try {
+    const key = bpDraftKeyNow(); if (!key || !dlgSubmit) return;
+    const form = dlg.querySelector('form'); if (!form) return;
+    const vals = {}; let any = false;
+    form.querySelectorAll('[name]').forEach((el) => { if (el.type === 'password' || el.type === 'file') return; const v = el.type === 'checkbox' ? el.checked : el.value; if (v !== '' && v !== false) any = true; vals[el.name] = v; });
+    if (!any) return;
+    const txt = JSON.stringify(vals);
+    if (txt.length < 20000) sessionStorage.setItem(key, txt);
+  } catch (e) {}
+}
+function bpDraftClear() { try { const key = bpDraftKeyNow(); if (key) sessionStorage.removeItem(key); } catch (e) {} }
+function bpDraftApply() {
+  try {
+    const key = bpDraftKeyNow(); if (!key) return;
+    const raw = sessionStorage.getItem(key); if (!raw) return;
+    const vals = JSON.parse(raw), form = dlg.querySelector('form'); if (!form) return;
+    Object.entries(vals).forEach(([k, v]) => { const el = form.elements[k]; if (!el || el.type === 'password' || el.type === 'file') return; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+  } catch (e) {}
+}
+function modal(title, body, onSubmit, okText = T('حفظ', 'Save'), draftKey) {
+  bpDraftDk = draftKey;
+  dlgSubmit = onSubmit ? (form) => { bpDraftClear(); return onSubmit(form); } : null;
   dlg.innerHTML = `<form method="dialog"><header class="dhead"><h2>${title}</h2>${backBtn('close', '')}</header>
     <div class="grid">${body}</div><p class="err" role="alert"></p>
     ${onSubmit ? `<div class="actions end"><button class="btn primary">${okText}</button>${btn(T('إلغاء', 'Cancel'), 'close')}</div>` : ''}</form>`;
   if (!dlg.open) dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
+  if (onSubmit) bpDraftApply();
   const entry = onSubmit ? '.grid input:not([type=password]):not([type=checkbox]), .grid select, .grid textarea' : '[data-a="edSection"]';
   if (dlg.querySelector(entry)) window.XTips?.attach(dlg.querySelector('form'), LANG);
 }
-function closeModal() { dlgSubmit = null; if (dlg.open) dlg.close ? dlg.close() : dlg.removeAttribute('open'); dlg.innerHTML = ''; }
+function closeModal() { bpDraftDk = undefined; dlgSubmit = null; if (dlg.open) dlg.close ? dlg.close() : dlg.removeAttribute('open'); dlg.innerHTML = ''; }
 const fail = (form, msg) => { const e = form.querySelector('.err'); if (e) e.textContent = msg; else toast(msg, true); };
 const data = (form) => Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()]));
 const confirmBox = (msg, yes) => modal(T('تأكيد', 'Confirm'), `<p class="wide">${msg}</p>`, () => { closeModal(); yes(); }, T('نعم، تابع', 'Yes, continue'));
@@ -582,7 +613,7 @@ let view = { name: 'home' };
 let drawer = false, customizing = false;
 /* Refresh restore: remember the current screen (per tab) and reopen it after a reload. */
 const BP_VIEW_KEY = 'xamiy-bp-view';
-const BP_VIEW_SAVE = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'tasks'];
+const BP_VIEW_SAVE = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'tasks', 'gsearch'];
 function bpSaveView() {
   try {
     if (!BP_VIEW_SAVE.includes(view.name)) return;
@@ -691,7 +722,7 @@ function navItems() {
   const count = pending().length, mail = contact.unread();
   const tcount = ((co() && co().tasks) || []).filter((t) => !t.done).length;
   const tlate = lateTasks().length;
-  const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count], ['contact', 'mail', 'XContact', mail], ['tasks', 'check', T('المهام', 'Tasks'), tcount, tlate ? 'bad' : '']];
+  const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count], ['contact', 'mail', 'XContact', mail], ['tasks', 'check', T('المهام', 'Tasks'), tcount, tlate ? 'bad' : ''], ['gsearch', 'search', T('بحث عام', 'Global search')]];
   if (isOwner()) main.splice(1, 0, ['stats', 'chart', T('الإحصائيات والأرباح', 'Statistics & profit')], ['office', 'camera', 'XCompany 2D'], ['presentations', 'screen', T('العروض التقديمية', 'Presentations')]);
   const manage = isOwner() ? [['builder', 'tool', T('محرر النظام', 'System editor')], ['templates', 'grid', T('القوالب الجاهزة', 'Ready templates')], ['flows', 'flow', T('مسارات التوقيع', 'Signature flows')], ['staff', 'users', T('الموظفون', 'Employees')], ['profile', 'building', T('ملف الشركة', 'Company')]] : [];
   return { main, manage };
@@ -866,6 +897,7 @@ function rowActions(t, r) {
   let out = ibtn('eye', T('التفاصيل', 'Details'), 'detail', r.id);
   if (canSign(t, r)) out += btn(I('check', 16) + T('توقيع', 'Sign'), 'sign', r.id, 'sm primary');
   if (canEdit(t)) out += ibtn('edit', T('تعديل', 'Edit'), 'editRow', r.id);
+  if (canCreate(t) && t.view !== 'queue') out += ibtn('copy', T('نسخ', 'Duplicate'), 'dupRow', r.id);
   if (isOwner() || level(t) >= 3) out += ibtn('trash', T('حذف', 'Delete'), 'delRow', r.id, 'danger');
   if (isOwner() && !r.voided) out += ibtn('ban', T('إبطال', 'Void'), 'voidRow', r.id, 'danger');
   return out;
@@ -913,6 +945,12 @@ function calView(t, df, rows) {
   for (let i = 0; i < tail; i++) cells += '<td class="calcell empty"></td>';
   return `<div class="actions chips calnav">${btn(T('السابق', 'Prev'), 'calPrev', '', 'chipbtn sm')}<b>${esc(title)}</b>${btn(T('التالي', 'Next'), 'calNext', '', 'chipbtn sm')}${btn(T('اليوم', 'Today'), 'calToday', '', 'chipbtn sm')}</div><div class="calwrap"><table class="caltable"><thead><tr>${wd.map((w) => `<th>${esc(w)}</th>`).join('')}</tr></thead><tbody><tr>${cells}</tr></tbody></table></div>${undated ? `<p class="muted">${undated} ${T('سجل بلا تاريخ لا يظهر في التقويم', 'records without a date are not shown in the calendar')}</p>` : ''}`;
 }
+function bulkBar(t, rows) {
+  const sel = rows.filter((r) => view.bsel && view.bsel[r.id]);
+  if (!sel.length) return '';
+  const canDel = isOwner() || level(t) >= 3;
+  return `<div class="actions bulkbar"><b>${sel.length} ${T('مختار', 'selected')}</b>${canDel ? btn(I('trash', 15) + T('حذف', 'Delete'), 'bulkDel', '', 'sm danger') : ''}${btn(I('download', 15) + 'CSV', 'bulkCsv', '', 'sm')}${btn(I('printer', 15) + T('طباعة', 'Print'), 'bulkPrint', '', 'sm')}${btn(T('إلغاء التحديد', 'Clear selection'), 'bulkClear', '', 'sm ghost')}</div>`;
+}
 function records(t) {
   const q = (view.q || '').toLowerCase();
   const base = q ? t.rows.filter((r) => t.fields.map((f) => plain(t, r, f)).join(' ').toLowerCase().includes(q)) : t.rows;
@@ -936,9 +974,9 @@ function records(t) {
   const page = Math.max(1, view.page || 1), shown = rows.slice(0, page * PAGE_SIZE);
   const sorted = view.sort && view.sort.t === t.id ? view.sort : null;
   const th = t.fields.map((f) => `<th class="sortable${sorted && sorted.k === f.k ? ' dir-' + sorted.dir : ''}"><button type="button" class="thsort" data-a="sort" data-id="${f.k}">${esc(L(f))}</button></th>`).join('');
-  return screen + chips + `<div class="tablewrap"><table><thead><tr>${th}${flow ? `<th>${T('الحالة', 'State')}</th>` : ''}<th></th></tr></thead><tbody>
-    ${shown.map((r) => `<tr${r.voided ? ' class="voided"' : ''}>${t.fields.map((f) => `<td data-label="${esc(L(f))}">${show(t, r, f)}</td>`).join('')}${flow ? `<td data-label="${T('الحالة', 'State')}">${stateBadge(t, r)}</td>` : ''}<td class="rowact"><div class="actions">${rowActions(t, r)}</div></td></tr>`).join('')}
-    </tbody>${numeric.some(Boolean) && base.some(C.isDone) ? `<tfoot><tr data-title="${T('مجموع المعتمد', 'Approved total')}">${t.fields.map((f, i) => `<td data-label="${esc(L(f))}" class="${numeric[i] ? '' : 'blank'}">${numeric[i] ? fmt(base.filter(C.isDone).reduce((s, r) => s + num(val(t, r, f)), 0)) : i ? '' : T('مجموع المعتمد', 'Approved total')}</td>`).join('')}${flow ? '<td class="blank"></td>' : ''}<td class="blank"></td></tr></tfoot>` : ''}</table></div><div class="recfoot"><span class="muted">${T('عرض', 'Showing')} ${shown.length} ${T('من', 'of')} ${rows.length}</span>${rows.length > shown.length ? btn(I('plus', 15) + T('عرض المزيد', 'Show more'), 'moreRows', '', 'sm') : ''}</div>`;
+  return screen + chips + bulkBar(t, rows) + `<div class="tablewrap"><table><thead><tr><th class="bulkh"><input type="checkbox" data-bulkall${shown.length && shown.every((r) => view.bsel && view.bsel[r.id]) ? ' checked' : ''} aria-label="${T('تحديد الكل', 'Select all')}"></th>${th}${flow ? `<th>${T('الحالة', 'State')}</th>` : ''}<th></th></tr></thead><tbody>
+    ${shown.map((r) => `<tr${r.voided ? ' class="voided"' : ''}><td class="bulkc"><input type="checkbox" data-bulkrow="${r.id}"${view.bsel && view.bsel[r.id] ? ' checked' : ''} aria-label="${esc(rowLabel(t, r))}"></td>${t.fields.map((f) => `<td data-label="${esc(L(f))}">${show(t, r, f)}</td>`).join('')}${flow ? `<td data-label="${T('الحالة', 'State')}">${stateBadge(t, r)}</td>` : ''}<td class="rowact"><div class="actions">${rowActions(t, r)}</div></td></tr>`).join('')}
+    </tbody>${numeric.some(Boolean) && base.some(C.isDone) ? `<tfoot><tr data-title="${T('مجموع المعتمد', 'Approved total')}"><td class="blank"></td>${t.fields.map((f, i) => `<td data-label="${esc(L(f))}" class="${numeric[i] ? '' : 'blank'}">${numeric[i] ? fmt(base.filter(C.isDone).reduce((s, r) => s + num(val(t, r, f)), 0)) : i ? '' : T('مجموع المعتمد', 'Approved total')}</td>`).join('')}${flow ? '<td class="blank"></td>' : ''}<td class="blank"></td></tr></tfoot>` : ''}</table></div><div class="recfoot"><span class="muted">${T('عرض', 'Showing')} ${shown.length} ${T('من', 'of')} ${rows.length}</span>${rows.length > shown.length ? btn(I('plus', 15) + T('عرض المزيد', 'Show more'), 'moreRows', '', 'sm') : ''}</div>`;
 }
 function queueScreen(t) {
   const q = C.queueState(t);
@@ -959,36 +997,55 @@ const signers = (s) => (s.who.length ? s.who.map((id) => emp(id)?.name).filter(B
 
 function inbox() {
   const list = pending();
+  const waitSince = (r) => { const s = (r.signs || []).at(-1); return new Date(s ? s.at : r.at); };
+  const H48 = 48 * 36e5;
+  list.sort((a, b) => waitSince(a.r) - waitSince(b.r));
   return shell(pageHead(isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), T('لا تدخل العملية في المجاميع حتى تكتمل كل التواقيع.', 'An operation counts in totals only after every signature.'))
-    + (list.length ? `<div class="cards">${list.map(({ t, r }) => `<article class="panel"><small class="muted">${esc(deptOf(t.id).name)} / ${esc(t.name)}</small><h3>${esc(rowLabel(t, r))}</h3>${stateBadge(t, r)}<p class="muted">${esc(signers(C.nextStep(t, r)))}</p><div class="actions">${canSign(t, r) ? btn(I('check', 16) + T('مراجعة وتوقيع', 'Review & sign'), 'sign', r.id, 'primary', `data-tool="${t.id}"`) : ''}${btn(T('التفاصيل', 'Details'), 'detail', r.id, '', `data-tool="${t.id}"`)}</div></article>`).join('')}</div>` : empty('check', T('لا توجد عمليات معلقة.', 'Nothing is pending.'))));
+    + (list.length ? `<div class="cards">${list.map(({ t, r }) => { const since = waitSince(r), late = Date.now() - since.getTime() > H48; return `<article class="panel${late ? ' lateitem' : ''}"><small class="muted">${esc(deptOf(t.id).name)} / ${esc(t.name)}</small><h3>${esc(rowLabel(t, r))}</h3>${stateBadge(t, r)}${late ? `<span class="badge bad">${T('بانتظار منذ أكثر من يومين', 'Waiting over 2 days')}</span>` : ''}<p class="muted">${esc(signers(C.nextStep(t, r)))}${late ? ' · ' + T('منذ', 'since') + ' ' + esc(when(since.toISOString())) : ''}</p><div class="actions">${canSign(t, r) ? btn(I('check', 16) + T('مراجعة وتوقيع', 'Review & sign'), 'sign', r.id, 'primary', `data-tool="${t.id}"`) : ''}${btn(T('التفاصيل', 'Details'), 'detail', r.id, '', `data-tool="${t.id}"`)}</div></article>`; }).join('')}</div>` : empty('check', T('لا توجد عمليات معلقة.', 'Nothing is pending.'))));
 }
-function bpPrintRecord(t, r) {
+function recordPrintBody(t, r) {
   const c = co() || {};
   const stateTxt = r.voided ? T('مبطل', 'Voided') : r.rejected ? T('مرفوض', 'Rejected') : C.nextStep(t, r) ? T('بانتظار التوقيع', 'Awaiting signature') : T('معتمد', 'Approved');
   const rows = t.fields.map((f) => `<tr><th>${esc(L(f))}</th><td>${show(t, r, f)}</td></tr>`).join('');
   const signs = (r.signs || []).map((s) => `<li>${esc(s.label)} — ${esc(s.name)} · ${esc(when(s.at))}</li>`).join('') + (r.rejected ? `<li>${esc(T('رفضه', 'Rejected by'))} ${esc(r.rejected.name)}: ${esc(r.rejected.reason)} · ${esc(when(r.rejected.at))}</li>` : '') + (r.voided ? `<li>${esc(T('أبطله', 'Voided by'))} ${esc(r.voided.name)}: ${esc(r.voided.reason)} · ${esc(when(r.voided.at))}</li>` : '');
-  const html = '<!DOCTYPE html><html lang="' + LANG + '" dir="' + document.documentElement.dir + '"><head><meta charset="utf-8"><title>' + esc(c.name || 'XAMİY') + '</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:8px;text-align:start}th{background:#f0f0f0;width:32%}ul{line-height:1.9}.sub{color:#666}</style></head><body><h1>' + esc(rowLabel(t, r)) + '</h1><p class="sub">' + esc(c.name || '') + ' · ' + esc(t.name) + ' · <b>' + esc(stateTxt) + '</b></p><table>' + rows + '</table>' + (signs ? '<h3>' + T('سجل التوقيع', 'Signature trail') + '</h3><ul>' + signs + '</ul>' : '') + '<p class="sub">XAMİY Business Pro</p></body></html>';
+  return `<h1>${esc(rowLabel(t, r))}</h1><p class="sub">${esc(c.name || '')} · ${esc(t.name)} · <b>${esc(stateTxt)}</b></p><table>${rows}</table>` + (signs ? '<h3>' + T('سجل التوقيع', 'Signature trail') + '</h3><ul>' + signs + '</ul>' : '');
+}
+function bpPrintDoc(bodyHtml) {
+  const c = co() || {};
+  const html = '<!DOCTYPE html><html lang="' + LANG + '" dir="' + document.documentElement.dir + '"><head><meta charset="utf-8"><title>' + esc(c.name || 'XAMİY') + '</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #bbb;padding:8px;text-align:start}th{background:#f0f0f0;width:32%}ul{line-height:1.9}.sub{color:#666}hr{border:0;border-top:2px solid #999;margin:26px 0}</style></head><body>' + bodyHtml + '<p class="sub">XAMİY Business Pro</p></body></html>';
   const w = window.open('', '_blank');
   if (!w) return toast(T('تعذّر فتح نافذة الطباعة', 'Could not open the print window'), true);
   w.document.write(html); w.document.close(); w.focus();
   setTimeout(() => { try { w.print(); } catch (e) {} try { const iv = setInterval(() => { if (w.closed) clearInterval(iv); }, 500); setTimeout(() => { clearInterval(iv); try { w.close(); } catch (e) {} }, 60000); } catch (e) {} }, 400);
 }
+function bpPrintRecord(t, r) { bpPrintDoc(recordPrintBody(t, r)); }
+function bpPrintRecords(t, rows) { bpPrintDoc(rows.map((r) => recordPrintBody(t, r)).join('<hr>')); }
 function voidModal(t, id) {
   modal(T('إبطال السجل', 'Void record'), area(T('سبب الإبطال', 'Void reason'), 'reason', '', 'required maxlength="200"'), (form) => {
     const r = tool(t.id)?.rows.find((x) => x.id === id);
     if (!r || !isOwner() || r.voided) return closeModal();
     pushUndo(T('إبطال سجل', 'Void record')); r.voided = { by: userId(), name: co().owner || co().email || 'Owner', reason: data(form).reason, at: new Date().toISOString() };
+    histPush(r, 'void');
     save(); closeModal(); render(); toast(T('أُبطل السجل', 'Record voided'));
   }, T('إبطال', 'Void'));
 }
+function histPush(r, type) {
+  if (!r) return;
+  (r.hist ||= []).push({ t: type, by: userId(), name: isOwner() ? (co()?.owner || 'Owner') : (me()?.name || ''), at: new Date().toISOString() });
+  if (r.hist.length > 50) r.hist.shift();
+}
 function detailModal(t, r) {
+  const feed = [
+    ...(r.signs || []).map((s) => ({ at: s.at, html: `<li><span class="dot"></span><div><b>${esc(s.label)}</b><small>${T('وقّع', 'Signed by')}: ${esc(s.name)} · ${when(s.at)}</small></div></li>` })),
+    ...(r.hist || []).filter((h) => h.t === 'create' || h.t === 'edit').map((h) => ({ at: h.at, html: `<li><span class="dot"></span><div><b>${esc(h.t === 'create' ? T('أُنشئ', 'Created') : T('عُدّل', 'Edited'))}</b><small>${esc(h.name || '')} · ${when(h.at)}</small></div></li>` })),
+    ...(r.voided ? [{ at: r.voided.at, html: `<li><span class="dot bad"></span><div><b>${T('أبطله', 'Voided by')} ${esc(r.voided.name)}</b><small>${esc(r.voided.reason)} · ${when(r.voided.at)}</small></div></li>` }] : []),
+    ...(r.rejected ? [{ at: r.rejected.at, html: `<li><span class="dot bad"></span><div><b>${T('رفضه', 'Rejected by')} ${esc(r.rejected.name)}</b><small>${esc(r.rejected.reason)} · ${when(r.rejected.at)}</small></div></li>` }] : []),
+  ].sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0)).map((x) => x.html).join('');
   modal(esc(rowLabel(t, r)), `<dl class="wide">${t.fields.map((f) => `<div><dt>${esc(L(f))}</dt><dd>${show(t, r, f)}</dd></div>`).join('')}</dl>
-    <div class="wide">${stateBadge(t, r)}<ul class="feed">${(r.signs || []).map((s) => `<li><span class="dot"></span><div><b>${esc(s.label)}</b><small>${T('وقّع', 'Signed by')}: ${esc(s.name)} · ${when(s.at)}</small></div></li>`).join('')}
-    ${r.voided ? `<li><span class="dot bad"></span><div><b>${T('أبطله', 'Voided by')} ${esc(r.voided.name)}</b><small>${esc(r.voided.reason)} · ${when(r.voided.at)}</small></div></li>` : ''}${r.rejected ? `<li><span class="dot bad"></span><div><b>${T('رفضه', 'Rejected by')} ${esc(r.rejected.name)}</b><small>${esc(r.rejected.reason)} · ${when(r.rejected.at)}</small></div></li>` : ''}</ul></div><div class="wide"><button type="button" class="btn" data-print-rec>${I('printer', 16)} ${T('طباعة', 'Print')}</button></div>`, null);
+    <div class="wide">${stateBadge(t, r)}<ul class="feed">${feed}</ul></div><div class="wide"><button type="button" class="btn" data-print-rec>${I('printer', 16)} ${T('طباعة', 'Print')}</button></div>`, null);
   const pb = dlg.querySelector('[data-print-rec]');
   if (pb) pb.addEventListener('click', () => bpPrintRecord(t, r));
 }
-
 /* Create, edit or sign a record. `step` limits the inputs to the fields of that signature step. */
 function rowModal(t, row, step) {
   const editable = step ? C.stepFields(t, step) : t.fields.filter((f) => !C.COMPUTED.includes(f.type));
@@ -1020,14 +1077,16 @@ function rowModal(t, row, step) {
     C.takeSnapshot(co(), fresh, record);
     if (step) C.sign(fresh, record, freshStep, userId(), me()?.name || co().owner || 'Owner');
     if (!current) fresh.rows.push(record);
+    if (!current) histPush(record, 'create'); else if (!step) histPush(record, 'edit');
     if (save()) { closeModal(); render(); if (step) toast(record.done ? T('اعتُمدت العملية نهائياً', 'The operation is approved') : T('تم توقيعك وأُرسلت للخطوة التالية', 'Signed and sent to the next step')); }
-  }, step ? T('توقيع', 'Sign') : T('حفظ', 'Save'));
+  }, step ? T('توقيع', 'Sign') : T('حفظ', 'Save'), row ? null : 'rownew:' + t.id);
 }
 function rejectModal(t, id) {
   modal(T('رفض العملية', 'Reject operation'), area(T('سبب الرفض', 'Reason'), 'reason', '', 'required maxlength="200"'), (form) => {
     const r = tool(t.id)?.rows.find((x) => x.id === id);
     if (!r || !canSign(tool(t.id), r)) return closeModal();
     r.rejected = { by: userId(), name: me()?.name || co().owner || 'Owner', reason: data(form).reason, at: new Date().toISOString() };
+    histPush(r, 'reject');
     save(); closeModal(); render();
   }, T('رفض', 'Reject'));
 }
@@ -1168,6 +1227,17 @@ async function bpImportEmployees(input) {
   } catch (e) { toast(T('تعذر الاستيراد', 'Import failed'), true); }
 }
 window.bpImportEmployees = bpImportEmployees;
+function gresHtml() {
+  const q = (view.gq || '').trim().toLowerCase();
+  if (q.length < 2) return `<p class="muted center">${T('اكتب حرفين على الأقل للبحث في كل الأدوات', 'Type at least 2 characters to search all tools')}</p>`;
+  const hits = [];
+  allTools().forEach((t) => { if (!level(t)) return; t.rows.forEach((r) => { if (t.fields.map((f) => plain(t, r, f)).join(' ').toLowerCase().includes(q)) hits.push({ t, r }); }); });
+  if (!hits.length) return `<p class="muted center">${T('لا نتائج مطابقة', 'No matching results')}</p>`;
+  return `<div class="cards">${hits.slice(0, 50).map(({ t, r }) => `<article class="panel"><small class="muted">${esc(deptOf(t.id)?.name || '')} / ${esc(t.name)}</small><h3>${esc(rowLabel(t, r))}</h3>${stateBadge(t, r)}<div class="actions">${btn(I('eye', 15) + T('فتح', 'Open'), 'gopen', t.id, 'sm primary', `data-row="${r.id}"`)}</div></article>`).join('')}</div>${hits.length > 50 ? `<p class="muted center">${T('أول 50 نتيجة من', 'First 50 of')} ${hits.length}</p>` : ''}`;
+}
+function gsearchView() {
+  return shell(pageHead(T('بحث عام', 'Global search'), T('يبحث في سجلات كل أدواتك وعلى كل الحقول.', 'Searches records across all your tools and fields.')) + `<label class="search">${I('search', 17)}<input data-gsearch placeholder="${T('بحث في كل شيء…', 'Search everything…')}" value="${esc(view.gq || '')}"></label><div id="gres">${gresHtml()}</div>`);
+}
 function tasksView() {
   const c = co(); c.tasks = c.tasks || [];
   const owner = isOwner();
@@ -1175,13 +1245,36 @@ function tasksView() {
   const done = c.tasks.filter((t) => t.done).length;
   const byPerson = {};
   c.tasks.forEach((t) => { if (t.assignee) { byPerson[t.assignee] = byPerson[t.assignee] || { done: 0, all: 0 }; byPerson[t.assignee].all++; if (t.done) byPerson[t.assignee].done++; } });
-  const rows = list.map((t) => `<div class="li section-item${t.due && !t.done && t.due < today() ? ' late' : ''}"><span><b style="${t.done ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(t.title)}</b><br><small>${esc(t.assignee || '—')}${t.due ? ' · ' + esc(t.due) : ''}${t.due && !t.done && t.due < today() ? ' · <b class="neg">' + T('متأخرة', 'Overdue') + '</b>' : ''}${t.due && !t.done && t.due === today() ? ' · <b>' + T('مستحقة اليوم', 'Due today') + '</b>' : ''}</small></span><span class="row"><button class="chip ${t.done ? 'on' : ''}" data-a="taskToggle" data-id="${t.id}">${t.done ? T('تم', 'Done') : T('إتمام', 'Complete')}</button>${owner ? `<button class="ib" data-a="taskDel" data-id="${t.id}" aria-label="Delete">${I('x', 16)}</button>` : ''}</span></div>`).join('');
+  const rows = list.map((t) => `<div class="li section-item${t.due && !t.done && t.due < today() ? ' late' : ''}"><span><b style="${t.done ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(t.title)}</b><br><small>${esc(t.assignee || '—')}${t.due ? ' · ' + esc(t.due) : ''}${t.due && !t.done && t.due < today() ? ' · <b class="neg">' + T('متأخرة', 'Overdue') + '</b>' : ''}${t.recur ? ' · ' + T('متكررة', 'Recurring') : ''}${t.due && !t.done && t.due === today() ? ' · <b>' + T('مستحقة اليوم', 'Due today') + '</b>' : ''}</small></span><span class="row"><button class="chip ${t.done ? 'on' : ''}" data-a="taskToggle" data-id="${t.id}">${t.done ? T('تم', 'Done') : T('إتمام', 'Complete')}</button>${owner ? `<button class="ib" data-a="taskEdit" data-id="${t.id}" aria-label="${T('تعديل', 'Edit')}">${I('edit', 16)}</button><button class="ib" data-a="taskDel" data-id="${t.id}" aria-label="Delete">${I('x', 16)}</button>` : ''}</span></div>`).join('');
   const people = Object.entries(byPerson).map(([n, v]) => `<div class="li"><span>${esc(n)}</span><b>${v.done}/${v.all}</b></div>`).join('');
   const late = lateTasks().length;
   return pageHead(T('لوحة المهام', 'Tasks board'), T('مهام الفريق — الإنجاز يظهر هنا مباشرة', 'Team tasks — achievement shows here live') + ` — ${done}/${c.tasks.length}`, owner ? btn(I('plus', 17) + T('مهمة جديدة', 'New task'), 'taskAdd', '', 'primary') : '')
     + (late ? `<p class="notice late">${I('inbox', 17)}<span>${T('تنبيه:', 'Reminder:')} ${late} ${T('مهمة متأخرة تحتاج إنجاز', 'overdue tasks need completion')}</span></p>` : '')
     + `<div class="card">${rows || `<p>${T('لا مهام بعد', 'No tasks yet')}</p>`}</div>`
     + (people ? `<div class="card"><h3>${T('الإنجاز حسب الشخص', 'Achievement by person')}</h3>${people}</div>` : '');
+}
+function bpAdvanceDue(iso, recur) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
+  if (recur === 'daily') d.setDate(d.getDate() + 1);
+  else if (recur === 'weekly') d.setDate(d.getDate() + 7);
+  else if (recur === 'monthly') { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function taskModal(task) {
+  const c = co(); c.tasks = c.tasks || [];
+  const people = [...new Set([...(c.employees || []).map((e) => e.name), ...c.tasks.map((t) => t.assignee).filter(Boolean), ...(task && task.assignee ? [task.assignee] : [])])];
+  const t0 = task || {};
+  modal(task ? T('تعديل المهمة', 'Edit task') : T('مهمة جديدة', 'New task'),
+    `<label>${T('العنوان', 'Title')}<input name="title" required value="${esc(t0.title || '')}"></label><label>${T('المسؤول', 'Assignee')}<select name="assignee"><option value="">${T('بدون مسؤول', 'Unassigned')}</option>${people.map((n) => `<option value="${esc(n)}"${t0.assignee === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label><label>${T('تاريخ الاستحقاق', 'Due date')}<input name="due" type="date" value="${esc(t0.due || '')}"></label><label>${T('التكرار', 'Repeat')}<select name="recur">${[['', T('لا يتكرر', 'Does not repeat')], ['daily', T('يومياً', 'Daily')], ['weekly', T('أسبوعياً', 'Weekly')], ['monthly', T('شهرياً', 'Monthly')]].map(([v, l]) => `<option value="${v}"${(t0.recur || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`,
+    (form) => {
+      const d = data(form); if (!d.title) return;
+      pushUndo(task ? T('تعديل مهمة', 'Edit task') : T('مهمة جديدة', 'New task'));
+      if (task) Object.assign(task, { title: d.title, assignee: d.assignee || '', due: d.due || '', recur: d.recur || '' });
+      else c.tasks.push({ id: uid(), title: d.title, assignee: d.assignee || '', due: d.due || '', recur: d.recur || '', done: false, createdAt: Date.now() });
+      save(); closeModal(); render();
+    }, undefined, task ? null : 'task:new');
 }
 function staffView() {
   return shell('<input type="file" id="bpEmpCsvInput" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onchange="bpImportEmployees(this)">' + pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary') + btn(T('استيراد CSV', 'Import CSV'), 'importEmpCsv'))
@@ -1257,7 +1350,7 @@ let lastPage = '';
 function render() {
   if (session && (!co() || (!isOwner() && !me()?.active))) setSession(null);
   try { if (session && co()) { const rk = 'xamiy-bp-taskrem-' + today(); if (!sessionStorage.getItem(rk) && lateTasks().length) { sessionStorage.setItem(rk, '1'); const ln = lateTasks().length; setTimeout(() => toast(T('تنبيه: لديك ' + ln + ' مهمة متأخرة', 'Reminder: you have ' + ln + ' overdue tasks')), 700); } } } catch (e) {}
-  const inside = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'tasks', 'welcome'];
+  const inside = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'tasks', 'gsearch', 'welcome'];
   if (inside.includes(view.name) && !session) view = { name: 'home' };
   if (session && !inside.includes(view.name)) view = { name: 'dash' };
   if (session && ['builder', 'templates', 'flows', 'staff', 'profile', 'stats', 'office', 'presentations'].includes(view.name) && !isOwner()) view = { name: 'dash' };
@@ -1266,7 +1359,7 @@ function render() {
   if (view.name !== 'office') office.leavePage();
   // In full screen the video frame must stay in the page, so only its overlay is rebuilt.
   else if (office.isFull()) { office.sync(); contact.check(); return; }
-  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, tasks: () => shell(tasksView()), settings };
+  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, gsearch: gsearchView, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, tasks: () => shell(tasksView()), settings };
   const __sy = window.scrollY || 0, __sideEl = document.querySelector('.side');
   const __ssy = __sideEl ? __sideEl.scrollTop : 0;
   app.innerHTML = screens[view.name]();
@@ -1423,12 +1516,12 @@ const actions = {
   go: (id) => { if (id === 'office' && view.name !== 'office') office.reset(); go(id); },
   prev: () => { const form = app.querySelector('form'); if (form) Object.assign(draft, data(form)); go('register', { step: view.step - 1 }); },
   lang: () => { const f = app.querySelector('form[data-f="register"]'); if (f) Object.assign(draft, data(f)); LANG = LANG === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('xamiy-bp-lang', LANG); } catch (e) {} render(); },
-  close: () => closeModal(),
+  close: () => { bpDraftCapture(); closeModal(); },
   bpQuick: (id) => { const ma = mainAccount(), c = DB.companies.find((x) => x.id === id); if (!ma || !c || !ownedCompanies(ma.email).some((x) => x.id === id)) return; if (!c.ownerEmail) { c.ownerEmail = ma.email; save(); } setSession({ company: c.id, role: 'owner' }); go('dash'); },
   copy: (text) => navigator.clipboard?.writeText(text).then(() => toast(T('تم النسخ', 'Copied'))).catch(() => toast(T('تعذر النسخ، انسخه يدوياً', 'Copy failed, copy it manually'), true))
 };
 const memberActions = {
-  taskToggle: (id) => { const t = (co().tasks || []).find((x) => x.id === id); if (!t) return; t.done = !t.done; if (t.done) t.doneAt = Date.now(); save(); render(); },
+  taskToggle: (id) => { const c = co(), t = (c.tasks || []).find((x) => x.id === id); if (!t) return; const completing = !t.done; if (completing && t.recur) pushUndo(T('إتمام مهمة متكررة', 'Complete recurring task')); t.done = completing; if (t.done) { t.doneAt = Date.now(); if (t.recur) c.tasks.push({ id: uid(), title: t.title, assignee: t.assignee || '', due: bpAdvanceDue(t.due, t.recur), recur: t.recur, done: false, createdAt: Date.now(), seriesId: t.seriesId || t.id }); } save(); render(); },
   coswitch: () => { if (!isOwner()) return; const list = ownedCompanies(mainAccount()?.email || co().email); if (!list.some((c) => c.id === co().id)) list.unshift(co()); modal(T('شركاتي ومتاجري', 'My companies and stores'), `<div class="wide stack">${list.map((c) => `<button type="button" class="btn ${c.id === co().id ? 'primary' : 'ghost'} block" data-a="coset" data-id="${c.id}">${esc(c.name)} — ${c.kind === 'store' ? T('متجر', 'Store') : T('شركة', 'Company')}${c.id === co().id ? ' ✓' : ''}</button>`).join('')}<button type="button" class="btn primary block" data-a="coquick">${T('إنشاء سريع بنفس الحساب', 'Quick create with this account')}</button><button type="button" class="btn primary block" data-a="coreg">${T('إنشاء شركة أو متجر جديد', 'Create a new company or store')}</button></div>`, null); },
   coset: (id) => { if (!isOwner()) return; closeModal(); setSession({ company: id, role: 'owner' }); go('dash'); },
   coquick: () => { if (!isOwner()) return; closeModal(); setSession(null); go('quick'); },
@@ -1455,6 +1548,12 @@ const memberActions = {
   voidRow: (id, el) => { const x = rowAction(el); if (x && isOwner() && !x.r.voided) voidModal(x.t, id); },
   detail: (id, el) => { const x = rowAction(el); if (x) detailModal(x.t, x.r); },
   delRow: (id, el) => { const x = rowAction(el); if (x && (isOwner() || level(x.t) >= 3)) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
+  dupRow: (id, el) => { const x = rowAction(el); if (!x || !canCreate(x.t) || x.t.view === 'queue') return; pushUndo(T('نسخ سجل', 'Duplicate record')); const copy = JSON.parse(JSON.stringify(x.r)); copy.id = uid(); copy.at = new Date().toISOString(); copy.by = userId(); copy.signs = []; copy.done = !C.flowOf(x.t).length; delete copy.rejected; delete copy.voided; delete copy.hist; histPush(copy, 'create'); x.t.rows.splice(x.t.rows.indexOf(x.r) + 1, 0, copy); save(); render(); toast(T('نُسخ السجل', 'Record duplicated')); },
+  bulkDel: () => { const t = tool(view.tool); if (!t || !(isOwner() || level(t) >= 3)) return; const ids = t.rows.filter((r) => view.bsel && view.bsel[r.id]).map((r) => r.id); if (!ids.length) return; confirmBox(T('حذف', 'Delete') + ' ' + ids.length + ' ' + T('سجلاً مختاراً؟', 'selected records?'), () => { pushUndo(T('حذف جماعي', 'Bulk delete')); t.rows = t.rows.filter((r) => !ids.includes(r.id)); view.bsel = {}; save(); render(); }); },
+  bulkCsv: () => { const t = tool(view.tool); if (!t) return; const sel = t.rows.filter((r) => view.bsel && view.bsel[r.id]); if (!sel.length) return; const lines = [[...t.fields.map(L), T('معتمد', 'Approved')], ...sel.map((r) => [...t.fields.map((f) => plain(t, r, f)), C.isDone(r) ? T('نعم', 'Yes') : T('لا', 'No')])]; download(t.name + '.csv', '\ufeff' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8'); },
+  bulkPrint: () => { const t = tool(view.tool); if (!t) return; const sel = t.rows.filter((r) => view.bsel && view.bsel[r.id]); if (sel.length) bpPrintRecords(t, sel); },
+  bulkClear: () => { view.bsel = {}; render(); },
+  gopen: (id, el) => { const t = tool(id), r = t && t.rows.find((x) => x.id === el.dataset.row); if (!t || !r || !level(t)) return; go('tool', { tool: id, dept: deptOf(id)?.id }); detailModal(t, r); },
   move: (id, el) => { const x = rowAction(el); if (!x || !canEdit(x.t)) return; pushUndo(T('نقل سجل', 'Move record')); x.r.values[x.t.fields.find((f) => f.type === 'status').k] = el.dataset.to; save(); render(); },
   csv: () => {
     const t = tool(view.tool);
@@ -1489,7 +1588,8 @@ const memberActions = {
   full: () => { const el = document.getElementById('queue'); if (el?.requestFullscreen) el.requestFullscreen().catch(() => {}); }
 };
 const ownerActions = {
-  taskAdd: () => modal(T('مهمة جديدة', 'New task'), `<label>${T('العنوان', 'Title')}<input name="title" required></label><label>${T('المسؤول', 'Assignee')}<select name="assignee"><option value="">${T('بدون مسؤول', 'Unassigned')}</option>${[...new Set([...(co().employees || []).map((e) => e.name), ...((co().tasks || []).map((t) => t.assignee).filter(Boolean))])].map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label><label>${T('تاريخ الاستحقاق', 'Due date')}<input name="due" type="date"></label>`, (form) => { const d = data(form); if (!d.title) return; co().tasks = co().tasks || []; co().tasks.push({ id: uid(), title: d.title, assignee: d.assignee || '', due: d.due || '', done: false, createdAt: Date.now() }); save(); render(); }),
+  taskAdd: () => taskModal(null),
+  taskEdit: (id) => { if (!isOwner()) return; const t = (co().tasks || []).find((x) => x.id === id); if (t) taskModal(t); },
   taskDel: (id) => { pushUndo(T('حذف مهمة', 'Delete task')); co().tasks = (co().tasks || []).filter((t) => t.id !== id); save(); render(); },
   newDept: () => nameModal(T('قسم جديد', 'New department'), '', (name) => { co().depts.push({ id: uid(), name, tools: [] }); save(); render(); }),
   delDept: (id) => confirmBox(T('حذف القسم وكل أدواته وسجلاته؟', 'Delete the section with all its tools and records?'), () => { pushUndo(T('حذف قسم', 'Delete section')); C.removeTools(co(), dept(id).tools.map((t) => t.id)); co().depts = co().depts.filter((d) => d.id !== id); save(); render(); }),
@@ -1589,10 +1689,15 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('input', (e) => {
   if (e.target.matches('[data-search]')) { view.q = e.target.value; view.page = 1; document.getElementById('records').innerHTML = records(tool(view.tool)); }
+  if (e.target.matches('[data-gsearch]')) { view.gq = e.target.value; const g = document.getElementById('gres'); if (g) g.innerHTML = gresHtml(); }
   if (e.target.matches('[data-tplsearch]')) editor.search(e.target.value);
   if (e.target.matches('[data-all]') && e.target.value !== '') e.target.closest('fieldset').querySelectorAll('select:not([data-all])').forEach((s) => (s.value = e.target.value));
 });
-document.addEventListener('change', (e) => { if (e.target.matches('[data-restore]') && e.target.files[0] && isOwner()) restore(e.target.files[0]); });
+document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-bulkrow]')) { const t = tool(view.tool); if (!t) return; view.bsel ||= {}; if (e.target.checked) view.bsel[e.target.dataset.bulkrow] = 1; else delete view.bsel[e.target.dataset.bulkrow]; render(); return; }
+  if (e.target.matches('[data-bulkall]')) { const t = tool(view.tool); if (!t) return; view.bsel ||= {}; const on = e.target.checked; document.querySelectorAll('#records [data-bulkrow]').forEach((cb) => { if (on) view.bsel[cb.dataset.bulkrow] = 1; else delete view.bsel[cb.dataset.bulkrow]; }); render(); return; }
+  if (e.target.matches('[data-restore]') && e.target.files[0] && isOwner()) restore(e.target.files[0]);
+});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && drawer) memberActions.drawer();
   else if (e.key === 'Escape' && view.name === 'office' && office.focused() && !dlg.open) office.unfocus();
@@ -1629,7 +1734,7 @@ document.addEventListener('drop', (e) => {
   pushUndo(T('نقل سجل', 'Move record'));
   r.values[status.k] = col; save(); render();
 });
-dlg.addEventListener('cancel', () => { dlgSubmit = null; });
+dlg.addEventListener('cancel', () => { bpDraftCapture(); dlgSubmit = null; });
 // Another tab saved: update objects in place so open forms keep working on live records.
 window.addEventListener('storage', (e) => {
   if (e.key !== C.DB_KEY) return;

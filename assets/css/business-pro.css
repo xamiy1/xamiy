@@ -896,3 +896,15 @@ th.sorted-desc .thsort::after{border-top:6px solid var(--a)}
 .syncst svg{display:block}
 .syncst.sync svg{animation:bpspin 1s linear infinite}
 @keyframes bpspin{to{transform:rotate(360deg)}}
+
+/* v93: bulk selection, late pending, statements */
+.bulkbar{align-items:center;gap:.5rem;background:color-mix(in srgb,var(--a) 10%,transparent);border:1px solid color-mix(in srgb,var(--a) 35%,transparent);border-radius:12px;padding:.5rem .8rem;margin-bottom:.7rem}
+.bulkh,.bulkc{width:2rem;text-align:center}
+.lateitem{border-color:color-mix(in srgb,var(--bad,#e5484d) 55%,transparent)}
+.stmts .panel table{width:100%;border-collapse:collapse;font-size:.88rem}
+.stmts th,.stmts td{padding:.4rem .5rem;border-bottom:1px solid color-mix(in srgb,var(--t) 10%,transparent);text-align:start}
+.stmts .tot td{font-weight:700;border-top:2px solid color-mix(in srgb,var(--t) 25%,transparent)}
+.stmts .num{text-align:end;font-variant-numeric:tabular-nums}
+.stmtctrl{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin-bottom:.7rem}
+.stmtctrl label{display:flex;flex-direction:column;gap:.25rem;font-size:.8rem;color:var(--mu)}
+.stmtctrl select,.stmtctrl input{font:inherit;font-size:.9rem;padding:.4rem .6rem;border-radius:10px;border:1px solid color-mix(in srgb,var(--t) 20%,transparent);background:var(--c);color:var(--t)}
