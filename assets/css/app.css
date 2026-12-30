@@ -978,3 +978,7 @@ body.vip-open{overflow:hidden}
 /* ---- v65: referrals ---- */
 .ref-logo-prev{display:flex;justify-content:center;background:rgba(255,255,255,.04);border-radius:14px;padding:1rem;overflow:hidden}
 .ref-logo-prev svg{max-width:100%;height:auto}
+
+/* v73: topbar section-switch button */
+.secbtn{display:inline-flex;align-items:center;gap:.35rem;width:auto;padding:0 .65rem}
+#bsecTxt{font-size:.72rem;font-weight:700;line-height:1}
