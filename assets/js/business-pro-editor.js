@@ -134,6 +134,11 @@ const CURRS = ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR', 'KWD', 'EGP', 'TRY', 'J
         ${select(T('اتجاه الحركة', 'Movement direction'), 'stkDir', [['in', T('إدخال إلى المخزون', 'Into stock')], ['out', T('إخراج من المخزون', 'Out of stock')]], t.stockMove?.dir || 'in', 'data-insp="stkDir"')}
         ${select(T('حقل كمية المخزون (عندما تكون هذه الأداة أصنافاً)', 'Stock quantity field (when this tool holds items)'), 'stockQty', [['', '—'], ...t.fields.filter((f) => ['number', 'money'].includes(f.type)).map((f) => [f.k, L(f)])], t.stockQty || '', 'data-insp="stockQty"')}
         <label><span>${T('حد تنبيه انخفاض المخزون', 'Low-stock alert threshold')}</span><input type="number" step="any" min="0" data-insp="lowAt" value="${esc(t.lowAt ?? '')}" placeholder="0"></label>
+        <h4>${T('سلسلة المستندات', 'Document chain')}</h4>
+        ${select(T('مرحلة المستند', 'Document stage'), 'docStage', [['', '—'], ['quote', T('عرض سعر', 'Quotation')], ['order', T('أمر', 'Order')], ['invoice', T('فاتورة', 'Invoice')], ['purchase', T('طلب شراء', 'Purchase order')], ['return', T('مرتجع', 'Return')], ['receipt', T('سند قبض/تسوية', 'Receipt/adjustment')]], t.docStage || '', 'data-insp="docStage"')}
+        ${select(T('يُحوَّل إلى الأداة التالية', 'Converts to next tool'), 'chainNext', [['', '—'], ...allTools().filter((x) => x.id !== t.id).map((x) => [x.id, x.name])], t.chainNext || '', 'data-insp="chainNext"')}
+        <label><span>${T('بادئة الرقم', 'Number prefix')}</span><input data-insp="docPrefix" maxlength="8" value="${esc(t.docPrefix || '')}" placeholder="INV"></label>
+        <p class="muted">${T('مع مرحلة مستند وبادئة يُرقَّم كل سجل تلقائياً (مثل INV-0001)، وزر التحويل ينشئ السجل التالي بنفس القيم.', 'With a stage and prefix each record is numbered automatically (e.g. INV-0001), and the convert button creates the next document with the same values.')}</p>
         <p class="muted">${T('عند اعتماد سجل حركة مرتبط يُعدَّل مخزون الصنف مرة واحدة، ويُعكَس عند الإبطال أو الحذف. تعديل كمية سجل معتمد لاحقاً لا يعيد الضبط.', 'When a linked movement record is approved, item stock adjusts once, and reverses on void or delete. Editing an approved record later does not re-adjust.')}</p>
         <div><span class="lbl">${T('لون البطاقة', 'Card color')}</span><div class="actions">${COLORS.map((c, i) => `<button type="button" class="swatch sm ${t.color === c ? 'on' : ''}" style="background:${c}" data-a="edColor" data-id="${c}" aria-label="${T('لون', 'Color')} ${i + 1}"></button>`).join('')}</div></div>
       </div>
@@ -280,6 +285,9 @@ const CURRS = ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR', 'KWD', 'EGP', 'TRY', 'J
       if (el.dataset.insp === 'stkItem' || el.dataset.insp === 'stkQty' || el.dataset.insp === 'stkDir') { t.stockMove = t.stockMove || {}; if (el.dataset.insp === 'stkItem') { if (v) t.stockMove.item = v; else delete t.stockMove.item; } else if (el.dataset.insp === 'stkQty') { if (v) t.stockMove.qty = v; else delete t.stockMove.qty; } else t.stockMove.dir = v || 'in'; if (!t.stockMove.item || !t.stockMove.qty) delete t.stockMove; save(); return render(); }
       if (el.dataset.insp === 'stockQty') { if (v) t.stockQty = v; else delete t.stockQty; save(); return render(); }
       if (el.dataset.insp === 'lowAt') { const r = parseFloat(v); if (r > 0) t.lowAt = r; else delete t.lowAt; save(); return render(); }
+      if (el.dataset.insp === 'docStage') { if (v) t.docStage = v; else { delete t.docStage; delete t.docPrefix; delete t.chainNext; } save(); return render(); }
+      if (el.dataset.insp === 'chainNext') { if (v) t.chainNext = v; else delete t.chainNext; save(); return render(); }
+      if (el.dataset.insp === 'docPrefix') { const px = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); if (px) t.docPrefix = px; else delete t.docPrefix; save(); return render(); }
       if (el.dataset.insp === 'req') { const f = t.fields.find((x) => x.k === el.dataset.k); if (f) { if (el.checked) f.req = 1; else delete f.req; } save(); return render(); }
       if (!v) return render();
       if (el.dataset.insp === 'name') t.name = v;

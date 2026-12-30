@@ -724,7 +724,7 @@ function navItems() {
   const tlate = lateTasks().length;
   const main = [['dash', 'home', T('الرئيسية', 'Home')], ['inbox', 'inbox', isOwner() ? T('العمليات المعلقة', 'Pending operations') : T('بانتظار توقيعي', 'Awaiting my signature'), count], ['contact', 'mail', 'XContact', mail], ['tasks', 'check', T('المهام', 'Tasks'), tcount, tlate ? 'bad' : ''], ['gsearch', 'search', T('بحث عام', 'Global search')]];
   if (isOwner()) main.splice(1, 0, ['stats', 'chart', T('الإحصائيات والأرباح', 'Statistics & profit')], ['office', 'camera', 'XCompany 2D'], ['presentations', 'screen', T('العروض التقديمية', 'Presentations')]);
-  const manage = isOwner() ? [['builder', 'tool', T('محرر النظام', 'System editor')], ['templates', 'grid', T('القوالب الجاهزة', 'Ready templates')], ['flows', 'flow', T('مسارات التوقيع', 'Signature flows')], ['staff', 'users', T('الموظفون', 'Employees')], ['profile', 'building', T('ملف الشركة', 'Company')]] : [];
+  const manage = isOwner() ? [['builder', 'tool', T('محرر النظام', 'System editor')], ['templates', 'grid', T('القوالب الجاهزة', 'Ready templates')], ['flows', 'flow', T('مسارات التوقيع', 'Signature flows')], ['acct', 'chart', T('المحاسبة', 'Accounting')], ['staff', 'users', T('الموظفون', 'Employees')], ['profile', 'building', T('ملف الشركة', 'Company')]] : [];
   return { main, manage };
 }
 const SIDE_KEY = 'xamiy-side-collapsed';
@@ -899,6 +899,7 @@ function rowActions(t, r) {
   if (canEdit(t)) out += ibtn('edit', T('تعديل', 'Edit'), 'editRow', r.id);
   if (canCreate(t) && t.view !== 'queue') out += ibtn('copy', T('نسخ', 'Duplicate'), 'dupRow', r.id);
   if (isOwner() || level(t) >= 3) out += ibtn('trash', T('حذف', 'Delete'), 'delRow', r.id, 'danger');
+  if (t.chainNext && !r.voided && !r._convertedTo && tool(t.chainNext) && canCreate(tool(t.chainNext))) out += ibtn('swap', T('تحويل إلى المستند التالي', 'Convert to next document'), 'convertDoc', r.id);
   if (isOwner() && !r.voided) out += ibtn('ban', T('إبطال', 'Void'), 'voidRow', r.id, 'danger');
   return out;
 }
@@ -989,7 +990,7 @@ function queueScreen(t) {
 function toolView() {
   const t = tool(view.tool);
   if (!t || !level(t)) return dash();
-  return shell(pageHead(esc(t.name), esc(deptOf(t.id).name), (canCreate(t) ? btn(I('plus', 17) + T('إضافة', 'Add'), 'addRow', '', 'primary') : '') + btn(I('download', 17) + 'CSV', 'csv') + (isOwner() ? btn(I('tool', 17) + T('تعديل البنية', 'Edit structure'), 'buildTool', t.id) : ''))
+  return shell(pageHead(esc(t.name), esc(deptOf(t.id).name), (canCreate(t) ? btn(I('plus', 17) + T('إضافة', 'Add'), 'addRow', '', 'primary') : '') + btn(I('download', 17) + 'CSV', 'csv') + (canCreate(t) ? btn(I('upload', 17) + T('استيراد', 'Import'), 'importOpen', '', 'sm') : '') + (t.stockQty ? btn(I('box', 17) + T('جرد المخزون', 'Stocktake'), 'stocktakeOpen', '', 'sm') : '') + (BP_PEOPLE.test(t.name) ? btn(I('cart', 17) + T('الكوبونات', 'Coupons'), 'couponsOpen', '', 'sm') : '') + (isOwner() ? btn(I('tool', 17) + T('تعديل البنية', 'Edit structure'), 'buildTool', t.id) : ''))
     + (C.flowOf(t).length ? `<ol class="flowline">${C.flowOf(t).map((s, i) => `<li><b>${i + 1}</b><div>${esc(s.name)}<small>${esc(signers(s))}</small></div></li>`).join('')}</ol>` : '')
     + `${(() => { const df = t.fields.find((f) => f.type === 'date'); return df && t.view !== 'board' && t.view !== 'queue' ? `<div class="actions chips">${btn(I('table', 15) + T('جدول', 'Table'), 'calMode', 'table', 'chipbtn ' + (!view.cal ? 'on' : ''))}${btn(I('cal', 15) + T('تقويم', 'Calendar'), 'calMode', 'cal', 'chipbtn ' + (view.cal ? 'on' : ''))}</div>` : ''; })()}<label class="search">${I('search', 17)}<input data-search placeholder="${T('بحث…', 'Search…')}" value="${esc(view.q || '')}"></label><div id="records">${records(t)}</div>`);
 }
@@ -1008,7 +1009,7 @@ function recordPrintBody(t, r) {
   const stateTxt = r.voided ? T('مبطل', 'Voided') : r.rejected ? T('مرفوض', 'Rejected') : C.nextStep(t, r) ? T('بانتظار التوقيع', 'Awaiting signature') : T('معتمد', 'Approved');
   const rows = t.fields.map((f) => `<tr><th>${esc(L(f))}</th><td>${show(t, r, f)}</td></tr>`).join('');
   const signs = (r.signs || []).map((s) => `<li>${esc(s.label)} — ${esc(s.name)} · ${esc(when(s.at))}</li>`).join('') + (r.rejected ? `<li>${esc(T('رفضه', 'Rejected by'))} ${esc(r.rejected.name)}: ${esc(r.rejected.reason)} · ${esc(when(r.rejected.at))}</li>` : '') + (r.voided ? `<li>${esc(T('أبطله', 'Voided by'))} ${esc(r.voided.name)}: ${esc(r.voided.reason)} · ${esc(when(r.voided.at))}</li>` : '');
-  return `<h1>${esc(rowLabel(t, r))}</h1><p class="sub">${esc(c.name || '')} · ${esc(t.name)} · <b>${esc(stateTxt)}</b></p><table>${rows}</table>` + (signs ? '<h3>' + T('سجل التوقيع', 'Signature trail') + '</h3><ul>' + signs + '</ul>' : '');
+  return `<h1>${esc(rowLabel(t, r))}</h1><p class="sub">${esc(c.name || '')} · ${esc(t.name)} · <b>${esc(stateTxt)}</b>${r.docNo ? ' · ' + T('رقم المستند', 'Document no.') + ': <b>' + esc(r.docNo) + '</b>' : ''}</p><table>${rows}</table>` + (signs ? '<h3>' + T('سجل التوقيع', 'Signature trail') + '</h3><ul>' + signs + '</ul>' : '');
 }
 function bpPrintDoc(bodyHtml) {
   const c = co() || {};
@@ -1028,6 +1029,7 @@ function voidModal(t, id) {
     pushUndo(T('إبطال سجل', 'Void record')); r.voided = { by: userId(), name: co().owner || co().email || 'Owner', reason: data(form).reason, at: new Date().toISOString() };
     histPush(r, 'void');
     if (r._stockApplied) { stockApply(t, r, -1); r._stockApplied = false; delete r._stockDelta; }
+    bpAfterReverse(tool(t.id) || t, r);
     bpEvent('record.voided', tool(t.id) || t, r);
     save(); closeModal(); render(); toast(T('أُبطل السجل', 'Record voided'));
   }, T('إبطال', 'Void'));
@@ -1054,9 +1056,449 @@ function stockApply(t, r, sign) {
     const qty = C.num(C.value(co(), t, r, qf));
     const delta = sign < 0 && r._stockDelta != null ? -r._stockDelta : (cfg.dir === 'out' ? -qty : qty) * sign;
     item.values[it.stockQty] = String(Math.round((C.num(C.value(co(), it, item, iqf)) + delta) * 1000) / 1000);
+    // v97: batches (FEFO) and serial numbers mirror the same approval, and restore exactly on reversal.
+    try {
+      if (sign > 0 && cfg.dir === 'out') {
+        if (Array.isArray(item.batches) && item.batches.length) { const a = C.allocateBatches(item.batches, qty); if (a.alloc.length) { C.applyBatchAlloc(item.batches, a.alloc, -1); r._batchAlloc = a.alloc; } }
+        if (Array.isArray(item.serials) && item.serials.length) { const used = []; serialCodesOf(t, r).forEach((cd) => { const sn = item.serials.find((x) => x.code === cd && x.st !== 'out'); if (sn) { sn.st = 'out'; used.push(sn.code); } }); if (used.length) r._serialAlloc = used; }
+      } else if (sign < 0) {
+        if (r._batchAlloc) { C.applyBatchAlloc(item.batches || [], r._batchAlloc, 1); delete r._batchAlloc; }
+        if (r._serialAlloc) { r._serialAlloc.forEach((cd) => { const sn = (item.serials || []).find((x) => x.code === cd); if (sn) sn.st = 'in'; }); delete r._serialAlloc; }
+      }
+    } catch (e) {}
     return delta;
   } catch (e) {}
 }
+function serialCodesOf(t, r) {
+  const f = t.fields.find((x) => /تسلسل|serial/i.test((x.ar || '') + ' ' + (x.en || '')) && ['text', 'long'].includes(x.type));
+  return f ? String(r.values[f.k] || '').split(/[\n,;،]+/).map((x) => x.trim()).filter(Boolean) : [];
+}
+/* ---------- v96: document chain, recurring records, bulk import ---------- */
+const BP_PEOPLE = /عملاء|زبائن|مرضى|طلاب|متدرب|نزلاء|مسافر|مشترك|متبرع|مراجع|أعضاء|موكل|تجار|مشترون|مستأجر|مرسل|أصحاب|أطفال|الجهات|client|customer|patient|student|trainee|guest|traveller|member|donor|visitor|shopper|buyer|renter|shipper|merchant|owner|children|learner|distributor|site/i;
+function meName() { return isOwner() ? (co()?.owner || co()?.email || 'Owner') : (me()?.name || ''); }
+function fieldByName(t, re) { return t.fields.find((f) => re.test((f.ar || '') + ' ' + (f.en || ''))); }
+function assignDocNo(t, r) {
+  if (!t || !t.docStage || !r || r.docNo) return;
+  const c = co(); if (!c) return;
+  c.docSeq = c.docSeq || {};
+  const n = (c.docSeq[t.id] || 0) + 1; c.docSeq[t.id] = n;
+  r.docNo = (t.docPrefix || 'DOC') + '-' + String(n).padStart(4, '0');
+}
+function docStageLabel(s) { return ({ quote: T('عرض سعر', 'Quotation'), order: T('أمر', 'Order'), invoice: T('فاتورة', 'Invoice'), purchase: T('طلب شراء', 'Purchase order'), return: T('مرتجع', 'Return'), receipt: T('سند قبض', 'Receipt') })[s] || s || ''; }
+function convertDoc(t, r, targetId) {
+  const dest = allTools().find((x) => x.id === targetId);
+  if (!dest || !canCreate(dest) || r.voided || r.rejected) return;
+  if (r._convertedTo === dest.id) return toast(T('حُوّل هذا السجل من قبل إلى: ', 'This record was already converted to: ') + (dest.name || ''), true);
+  pushUndo(T('تحويل مستند', 'Convert document'));
+  const values = {};
+  t.fields.forEach((f) => {
+    if (C.COMPUTED.includes(f.type) || r.values[f.k] === undefined) return;
+    const df = dest.fields.find((x) => x.k === f.k) || dest.fields.find((x) => x.type === f.type && (f.type === 'link' ? x.target === f.target : (x.ar === f.ar || x.en === f.en)));
+    if (df) values[df.k] = r.values[f.k];
+  });
+  const nr = { id: uid(), values, by: userId(), at: new Date().toISOString(), signs: [], done: !C.flowOf(dest).length, comments: [], files: [] };
+  histPush(nr, 'create'); assignDocNo(dest, nr); dest.rows.push(nr);
+  r._convertedTo = dest.id; r._convertedDocNo = nr.docNo || ''; histPush(r, 'edit');
+  if (nr.done) { const sd = stockApply(dest, nr, 1); if (sd != null) nr._stockDelta = sd; nr._stockApplied = true; bpAfterApprove(dest, nr); }
+  bpEvent('record.created', dest, nr); bpEvent('record.edited', t, r);
+  save(); render(); toast(T('أُنشئ المستند التالي', 'Next document created') + (nr.docNo ? ' · ' + nr.docNo : ''));
+}
+function bpRecurRun() {
+  const c = co(); if (!c || !session) return 0;
+  const tk = 'xamiy-bp-recur-' + c.id + '-' + today();
+  try { if (sessionStorage.getItem(tk)) return 0; sessionStorage.setItem(tk, '1'); } catch (e) {}
+  let made = 0;
+  allTools().forEach((t) => {
+    if (t.view === 'queue') return;
+    t.rows.slice().forEach((r) => {
+      const rc = r.recur;
+      if (!rc || rc.active === false || r.voided || !rc.next) return;
+      const origNext = rc.next; let guard = 0;
+      while (rc.next && rc.next <= today() && guard < 12) {
+        guard++;
+        const clone = JSON.parse(JSON.stringify(r));
+        clone.id = uid(); clone.at = new Date().toISOString(); clone.by = userId();
+        clone.signs = []; clone.done = !C.flowOf(t).length;
+        ['rejected', 'voided', 'hist', '_stockApplied', '_stockDelta', '_batchAlloc', '_serialAlloc', '_journalId', '_coupon', '_pointsCredited', '_pointsTo', 'docNo', '_convertedTo', '_convertedDocNo'].forEach((k) => delete clone[k]);
+        clone.comments = []; clone.files = [];
+        t.fields.filter((f) => f.type === 'date' && clone.values[f.k]).forEach((f) => { const nv = C.addPeriodISO(String(clone.values[f.k]).slice(0, 10), rc.per, (rc.every || 1) * guard); if (nv) clone.values[f.k] = nv; });
+        clone._fromRecur = r.id;
+        clone.recur = { ...rc, active: false, next: C.addPeriodISO(origNext, rc.per, (rc.every || 1) * guard) };
+        histPush(clone, 'create'); assignDocNo(t, clone); t.rows.push(clone); made++;
+        if (clone.done) { const sd = stockApply(t, clone, 1); if (sd != null) clone._stockDelta = sd; clone._stockApplied = true; bpAfterApprove(t, clone); }
+        bpEvent('record.created', t, clone);
+        rc.next = C.addPeriodISO(rc.next, rc.per, rc.every || 1);
+        if (rc.until && rc.next > rc.until) { rc.active = false; break; }
+      }
+    });
+  });
+  if (made) save();
+  return made;
+}
+let impData = null;
+function impParse(text) {
+  const t = tool(view.tool); if (!t) return;
+  const rows = C.parseCsv(text);
+  if (rows.length < 2) return toast(T('الملف فارغ أو بلا صفوف بيانات', 'The file is empty or has no data rows'), true);
+  impData = { rows };
+  const fields = t.fields.filter((f) => !C.COMPUTED.includes(f.type));
+  const optsFor = (h) => { const m = fields.find((f) => [f.ar, f.en].some((n) => String(n).toLowerCase() === String(h).trim().toLowerCase())); return `<option value="">${T('تجاهل', 'Ignore')}</option>` + fields.map((f) => `<option value="${f.k}"${m && m.k === f.k ? ' selected' : ''}>${esc(L(f))}</option>`).join(''); };
+  const mapBox = dlg.querySelector('[data-impmap]');
+  if (mapBox) mapBox.innerHTML = '<h4>' + T('مطابقة الأعمدة', 'Column mapping') + '</h4>' + rows[0].map((h, i) => `<label><span>${esc(h || ('#' + (i + 1)))}</span><select data-impcol="${i}">${optsFor(h)}</select></label>`).join('');
+  const prev = dlg.querySelector('[data-impprev]');
+  if (prev) prev.innerHTML = '<h4>' + T('معاينة', 'Preview') + ' (' + (rows.length - 1) + ')</h4><div class="tablewrap"><table><thead><tr>' + rows[0].map((h) => `<th>${esc(h)}</th>`).join('') + '</tr></thead><tbody>' + rows.slice(1, 6).map((r) => '<tr>' + rows[0].map((_, i) => `<td>${esc(r[i] ?? '')}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+}
+function importModal(t) {
+  impData = null;
+  modal(T('استيراد سجلات — ', 'Import records — ') + esc(t.name), `<div class="wide stack">
+    <p class="hint">${T('اختر ملف CSV أو الصق محتواه ثم عايِن وطابِق الأعمدة. أول صف هو الترويسات بأسماء الحقول.', 'Choose a CSV file or paste its content, then preview and map the columns. The first row is headers using field names.')}</p>
+    <label><span>${T('ملف', 'File')}</span><input type="file" accept=".csv,.txt,.tsv,text/csv" data-impfile></label>
+    <label class="wide"><span>${T('أو لصق النص', 'Or paste text')}</span><textarea rows="5" data-imptext dir="ltr"></textarea></label>
+    <div class="actions">${btn(T('معاينة ومطابقة', 'Preview & map'), 'impPreview', '', 'sm')}</div>
+    <div data-impmap></div><div data-impprev></div></div>`, (form) => {
+    if (!impData) return fail(form, T('عايِن الملف أولاً', 'Preview the file first'));
+    const rows = impData.rows; impData = null;
+    const map = {};
+    form.querySelectorAll('[data-impcol]').forEach((sel) => { if (sel.value && map[sel.value] == null) map[sel.value] = +sel.dataset.impcol; });
+    if (!Object.keys(map).length) return fail(form, T('طابِق عموداً واحداً على الأقل', 'Map at least one column'));
+    pushUndo(T('استيراد سجلات', 'Import records'));
+    let added = 0, skipped = 0, warned = 0;
+    const linkCache = {};
+    rows.slice(1, 1001).forEach((cells) => {
+      const values = {};
+      Object.entries(map).forEach(([fk, ci]) => {
+        const f = t.fields.find((x) => x.k === fk); let v = String(cells[ci] ?? '').trim();
+        if (f.type === 'link') {
+          if (!v) { values[fk] = ''; return; }
+          const tx = tool(f.target);
+          if (!linkCache[fk]) { linkCache[fk] = new Map(); (tx ? C.doneRows(tx) : []).forEach((rr) => { linkCache[fk].set(rr.id.toLowerCase(), rr.id); linkCache[fk].set(rowLabel(tx, rr).trim().toLowerCase(), rr.id); }); }
+          const hit = linkCache[fk].get(v.toLowerCase());
+          if (hit) values[fk] = hit; else { values[fk] = ''; warned++; }
+          return;
+        }
+        if (['number', 'money'].includes(f.type)) { const nn = v.replace(/[٠-٩]/g, (d) => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/[^0-9.\-]/g, ''); values[fk] = nn === '' || nn === '-' ? '' : String(num(nn)); return; }
+        if (f.type === 'date') { const m = /(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(v); values[fk] = m ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : ''; if (v && !values[fk]) warned++; return; }
+        if (f.type === 'check') { values[fk] = /^(1|true|yes|نعم|صح)$/i.test(v) ? '1' : ''; return; }
+        if (['select', 'status'].includes(f.type)) { values[fk] = (f.options || []).includes(v) ? v : ''; if (v && !values[fk]) warned++; return; }
+        values[fk] = v.slice(0, 500);
+      });
+      const missing = t.fields.some((f) => (f.req || f === t.fields[0]) && !C.COMPUTED.includes(f.type) && String(values[f.k] ?? '').trim() === '');
+      if (missing) { skipped++; return; }
+      const rec = { id: uid(), values, by: userId(), at: new Date().toISOString(), signs: [], done: !C.flowOf(t).length, comments: [], files: [] };
+      C.takeSnapshot(co(), t, rec); assignDocNo(t, rec); histPush(rec, 'create'); t.rows.push(rec); added++;
+      if (rec.done) { const sd = stockApply(t, rec, 1); if (sd != null) rec._stockDelta = sd; rec._stockApplied = true; bpAfterApprove(t, rec); }
+    });
+    save(); closeModal(); render();
+    toast(T('أُضيفت سجلات', 'Records added') + ': ' + added + (skipped ? ' · ' + T('تُخطّي', 'skipped') + ': ' + skipped : '') + (warned ? ' · ' + T('تحذيرات', 'warnings') + ': ' + warned : ''));
+  }, T('استيراد الآن', 'Import now'));
+}
+/* ---------- v97: stocktake, batch/serial helpers, payroll ---------- */
+function expirySoon() {
+  const out = [];
+  allTools().forEach((t) => { if (!t.stockQty) return; (t.rows || []).forEach((r) => { (r.batches || []).forEach((b) => { if (num(b.qty) > 0 && b.exp) { const dd = C.daysBetween(today(), b.exp); if (dd != null && dd >= 0 && dd <= 30) out.push({ t, r, b, dd }); } }); }); });
+  return out.sort((a, b) => a.dd - b.dd);
+}
+function stocktakeModal(t) {
+  const qf = t.fields.find((f) => f.k === t.stockQty); if (!qf) return;
+  const items = t.rows.filter((r) => !r.voided && !r.rejected);
+  modal(T('جرد المخزون', 'Stocktake') + ' — ' + esc(t.name), `<div class="wide stack"><p class="hint">${T('قارن الكمية المعدودة فعلاً بكمية النظام لكل صنف. ستُنشأ سجلات تسوية بالفروقات فقط، وتبقى قابلة للمراجعة في أداة التسويات.', 'Compare the physically counted quantity with the system quantity per item. Adjustment records are created for differences only, and stay reviewable in the adjustments tool.')}</p>`
+    + items.slice(0, 300).map((r) => `<div class="li"><span>${esc(rowLabel(t, r))}<br><small>${T('النظام', 'System')}: ${esc(plain(t, r, qf))}</small></span><input type="number" step="any" data-count="${r.id}" value="${esc(plain(t, r, qf))}" style="width:110px" aria-label="${esc(rowLabel(t, r))}"></div>`).join('')
+    + (items.length > 300 ? `<p class="muted">${T('تظهر أول 300 صنف فقط في الجرد الواحد.', 'Only the first 300 items appear in one stocktake.')}</p>` : '') + '</div>', (form) => {
+    const c = co(); const d = deptOf(t.id);
+    let adj = allTools().find((x) => x.id === t.stockAdjTool) || d.tools.find((x) => x.name === T('تسويات المخزون', 'Stock adjustments'));
+    if (!adj) {
+      adj = { id: uid(), name: T('تسويات المخزون', 'Stock adjustments'), view: 'table', adjItemK: 'f' + uid(), adjDeltaK: 'f' + uid(), adjReasonK: 'f' + uid(), money: 'none', docStage: 'receipt', docPrefix: 'ADJ', rows: [], flow: [] };
+      adj.fields = [
+        { k: adj.adjItemK, ar: 'الصنف', en: 'Item', type: 'link', target: t.id },
+        { k: adj.adjDeltaK, ar: 'الفرق', en: 'Difference', type: 'number' },
+        { k: adj.adjReasonK, ar: T('جرد فعلي', 'Stocktake'), en: T('جرد فعلي', 'Stocktake'), type: 'select', options: [T('جرد فعلي', 'Stocktake'), T('تلف', 'Damage'), T('سرقة/فقد', 'Loss'), T('تصحيح', 'Correction')] }
+      ];
+      adj.stockMove = { item: adj.adjItemK, qty: adj.adjDeltaK, dir: 'in' };
+      d.tools.push(adj); t.stockAdjTool = adj.id;
+    }
+    pushUndo(T('جرد مخزون', 'Stocktake'));
+    let n = 0;
+    items.slice(0, 300).forEach((r) => {
+      const inp = form.querySelector(`[data-count="${r.id}"]`); if (!inp) return;
+      const counted = parseFloat(inp.value); if (!Number.isFinite(counted)) return;
+      const sys = num(C.value(c, t, r, qf));
+      const diff = Math.round((counted - sys) * 1000) / 1000;
+      if (!diff) return;
+      const row = { id: uid(), values: { [adj.adjItemK]: r.id, [adj.adjDeltaK]: String(diff), [adj.adjReasonK]: T('جرد فعلي', 'Stocktake') }, by: userId(), at: new Date().toISOString(), signs: [], done: true, comments: [], files: [] };
+      histPush(row, 'create'); assignDocNo(adj, row); adj.rows.push(row);
+      const sd = stockApply(adj, row, 1); if (sd != null) row._stockDelta = sd; row._stockApplied = true;
+      bpEvent('record.created', adj, row); n++;
+    });
+    save(); closeModal(); render(); toast(T('أُنشئت تسويات', 'Adjustments created') + ': ' + n);
+  }, T('اعتماد الجرد', 'Confirm stocktake'));
+}
+function payslipCalc(e, month) {
+  const agg = { ot: 0, bonus: 0, ded: 0 };
+  allTools().filter((tt) => /حضور|attendance/i.test(tt.name)).forEach((tt) => {
+    const lf = tt.fields.find((f) => f.type === 'link'); if (!lf) return;
+    const tgt = tool(lf.target); if (!tgt) return;
+    const df = tt.fields.find((f) => f.type === 'date'); if (!df) return;
+    const otF = fieldByName(tt, /إضافي|overtime/i), bonF = fieldByName(tt, /مكافأة|bonus/i), dedF = fieldByName(tt, /خصم|deduction/i);
+    tt.rows.filter((r) => C.isDone(r) && String(r.values[df.k] || '').slice(0, 7) === month).forEach((r) => {
+      const linked = tgt.rows.find((x) => x.id === r.values[lf.k]);
+      if (!linked || rowLabel(tgt, linked) !== e.name) return;
+      if (otF) agg.ot += num(C.value(co(), tt, r, otF));
+      if (bonF) agg.bonus += num(C.value(co(), tt, r, bonF));
+      if (dedF) agg.ded += num(C.value(co(), tt, r, dedF));
+    });
+  });
+  const outstanding = (e.advances || []).filter((a) => String(a.at || '').slice(0, 7) <= month).reduce((s, a) => s + Math.max(0, num(a.amt) - num(a.repaid)), 0);
+  return { agg, res: C.computePayslip({ salary: num(e.salary), otHours: agg.ot, bonus: agg.bonus, deduction: agg.ded, advanceDue: outstanding }) };
+}
+function payslipApply(e, month) {
+  e.payslips = e.payslips || [];
+  const oldIdx = e.payslips.findIndex((p) => p.month === month);
+  if (oldIdx >= 0) { const old = e.payslips[oldIdx]; (old.advAlloc || []).forEach((al) => { const a = (e.advances || []).find((x) => x.id === al.advId); if (a) a.repaid = C.r2(Math.max(0, num(a.repaid) - num(al.amt))); }); e.payslips.splice(oldIdx, 1); }
+  const { agg, res } = payslipCalc(e, month);
+  let rest = res.advTake; const alloc = [];
+  (e.advances || []).filter((a) => String(a.at || '').slice(0, 7) <= month && num(a.amt) - num(a.repaid) > 0).sort((x, y) => (String(x.at) < String(y.at) ? -1 : 1)).forEach((a) => { if (rest <= 0) return; const take = C.r2(Math.min(rest, num(a.amt) - num(a.repaid))); if (take > 0) { a.repaid = C.r2(num(a.repaid) + take); alloc.push({ advId: a.id, amt: take }); rest = C.r2(rest - take); } });
+  const slip = { month, at: new Date().toISOString(), base: res.base, otHours: C.r2(agg.ot), otRate: res.otRate, otAmt: res.otAmt, bonus: res.bonus, gross: res.gross, deduction: res.deduction, dedCarry: res.dedCarry, advTake: res.advTake, advCarry: res.advCarry, net: res.net, advAlloc: alloc };
+  e.payslips.push(slip);
+  return slip;
+}
+function payslipHtml(e, slip) {
+  const c = co() || {};
+  const row = (label, v, bold) => `<tr${bold ? ' style="font-weight:bold"' : ''}><th>${esc(label)}</th><td>${esc(v)}</td></tr>`;
+  return `<h1>${T('كشف راتب', 'Payslip')} — ${esc(e.name)}</h1><p class="sub">${esc(c.name || '')} · ${esc(slip.month)} · ${esc(e.title || '')}</p><table>`
+    + row(T('الراتب الأساسي', 'Base salary'), fmt(slip.base))
+    + row(T('عمل إضافي', 'Overtime') + ' (' + fmt(slip.otHours) + ' × ' + fmt(slip.otRate) + ')', fmt(slip.otAmt))
+    + row(T('المكافآت', 'Bonuses'), fmt(slip.bonus))
+    + row(T('الإجمالي المستحق', 'Gross due'), fmt(slip.gross), true)
+    + row(T('الخصومات', 'Deductions'), fmt(slip.deduction))
+    + (slip.dedCarry > 0 ? row(T('خصومات مرحّلة لشهر لاحق', 'Deductions carried forward'), fmt(slip.dedCarry)) : '')
+    + row(T('استقطاع السلف', 'Advances recovered'), fmt(slip.advTake))
+    + (slip.advCarry > 0 ? row(T('سلف متبقية مرحّلة', 'Advances carried forward'), fmt(slip.advCarry)) : '')
+    + row(T('صافي المستحق', 'Net due'), fmt(slip.net), true)
+    + `</table>`;
+}
+function payslipModal(e) {
+  if (!e || !isOwner()) return;
+  const months = []; const now = new Date();
+  for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+  modal(T('كشف الراتب', 'Payslip') + ' — ' + esc(e.name), select(T('الشهر', 'Month'), 'month', months.map((m) => [m, m]), months[0]) + `<p class="hint wide">${T('يُحسب من الراتب الأساسي وساعات الحضور الإضافية والمكافآت والخصومات والسلف المستحقة في ذلك الشهر. إعادة إنشاء نفس الشهر تستبدل الكشف السابق.', 'Calculated from base salary, attendance overtime, bonuses, deductions and advances due that month. Regenerating the same month replaces its payslip.')}</p>`, (form) => {
+    pushUndo(T('كشف راتب', 'Payslip'));
+    const slip = payslipApply(e, data(form).month);
+    save(); closeModal(); bpPrintDoc(payslipHtml(e, slip)); render();
+  }, T('إنشاء وطباعة', 'Create & print'));
+}
+function empAdvModal(e) {
+  if (!e || !isOwner()) return;
+  modal(T('سلفة جديدة', 'New advance') + ' — ' + esc(e.name), field(T('المبلغ', 'Amount'), 'amt', 'type="number" step="any" min="0.01" required') + field(T('ملاحظة', 'Note'), 'note', 'maxlength="120"'), (form) => {
+    const d = data(form); const amt = parseFloat(d.amt);
+    if (!(amt > 0)) return fail(form, T('أدخل مبلغاً صحيحاً', 'Enter a valid amount'));
+    pushUndo(T('سلفة موظف', 'Employee advance'));
+    (e.advances ||= []).push({ id: uid(), at: today(), amt: C.r2(amt), note: d.note || '', repaid: 0 });
+    save(); closeModal(); render(); toast(T('حُفظت السلفة', 'Advance saved'));
+  });
+}
+/* ---------- v98: CRM helpers, coupons, loyalty, journal posting ---------- */
+function followOverdue() {
+  const out = [];
+  allTools().forEach((t) => {
+    if (t.view !== 'board') return;
+    const sf = t.fields.find((f) => f.type === 'status');
+    const df = t.fields.find((f) => f.type === 'date' && /متابعة|follow/i.test((f.ar || '') + ' ' + (f.en || '')));
+    if (!sf || !df) return;
+    t.rows.forEach((r) => { const st = String(r.values[sf.k] || ''), du = String(r.values[df.k] || '').slice(0, 10); if (du && du < today() && !/فاز|خسر|won|lost/i.test(st) && !r.voided) out.push({ t, r, du }); });
+  });
+  return out;
+}
+function peopleLink(t) {
+  return t.fields.find((f) => f.type === 'link' && tool(f.target) && !tool(f.target).stockQty && BP_PEOPLE.test(tool(f.target).name))
+    || t.fields.find((f) => f.type === 'link' && tool(f.target) && !tool(f.target).stockQty);
+}
+function couponApply(t, r) {
+  if (r._coupon || r.voided || r.rejected) return 0;
+  const cf = t.fields.find((f) => /كوبون|coupon/i.test((f.ar || '') + ' ' + (f.en || '')) && ['text', 'long', 'select'].includes(f.type));
+  if (!cf) return 0;
+  const code = String(r.values[cf.k] || '').trim().toUpperCase(); if (!code) return 0;
+  const cp = (co().coupons || []).find((x) => x.active !== false && String(x.code).toUpperCase() === code);
+  if (!cp || (cp.exp && cp.exp < today()) || (cp.maxUses && (cp.uses || 0) >= cp.maxUses)) return 0;
+  const mf = C.moneyField(co(), t); if (!mf) return 0;
+  const amt = num(C.value(co(), t, r, mf)); if (amt <= 0) return 0;
+  const disc = C.r2(cp.kind === 'pct' ? amt * num(cp.val) / 100 : Math.min(num(cp.val), amt));
+  if (disc <= 0) return 0;
+  const df = t.fields.find((f) => /خصم|discount/i.test((f.ar || '') + ' ' + (f.en || '')) && f.type === 'money');
+  if (df) r.values[df.k] = String(C.r2(num(C.value(co(), t, r, df)) + disc));
+  cp.uses = (cp.uses || 0) + 1;
+  r._coupon = { code: cp.code, disc, couponId: cp.id };
+  return disc;
+}
+function couponUndo(t, r) {
+  if (!r._coupon) return;
+  const cp = (co().coupons || []).find((x) => x.id === r._coupon.couponId);
+  if (cp) cp.uses = Math.max(0, (cp.uses || 0) - 1);
+  delete r._coupon;
+}
+function couponsModal() {
+  const c = co(); c.coupons = c.coupons || [];
+  modal(T('الكوبونات ونقاط الولاء', 'Coupons & loyalty'), `<div class="wide stack">`
+    + c.coupons.map((cp) => `<div class="li"><span><code>${esc(cp.code)}</code><small>${cp.kind === 'pct' ? fmt(cp.val) + '%' : fmt(cp.val)} · ${T('استُخدم', 'used')} ${cp.uses || 0}${cp.maxUses ? '/' + cp.maxUses : ''} · ${esc(cp.exp || T('بلا انتهاء', 'no expiry'))}</small></span>${btn(cp.active === false ? T('تفعيل', 'Enable') : T('تعطيل', 'Disable'), 'couponToggle', cp.id, 'sm')}</div>`).join('')
+    + (c.coupons.length ? '' : `<p class="muted">${T('لا كوبونات بعد.', 'No coupons yet.')}</p>`)
+    + `<p class="hint">${T('يُطبَّق الكوبون تلقائياً عند اعتماد سجل فيه حقل باسم «كوبون»، وتُمنح نقاط ولاء للعميل عند كل بيع معتمد (نقطة لكل 10 من العملة، قابلة للتعديل من إعدادات كوبونات لاحقاً عبر الحقل).', 'A coupon applies automatically when an approved record has a field named “Coupon”, and loyalty points are granted to the customer on each approved sale.')}</p>`
+    + field(T('الكود', 'Code'), 'code', 'required maxlength="24"')
+    + select(T('النوع', 'Kind'), 'kind', [['pct', T('نسبة %', 'Percent %')], ['amt', T('مبلغ ثابت', 'Fixed amount')]], 'pct')
+    + field(T('القيمة', 'Value'), 'val', 'type="number" step="any" min="0.01" required')
+    + field(T('الانتهاء (اختياري)', 'Expiry (optional)'), 'exp', 'type="date"')
+    + field(T('الحد الأقصى للاستخدامات (اختياري)', 'Max uses (optional)'), 'maxUses', 'type="number" min="1" step="1"')
+    + '</div>', (form) => {
+    const d = data(form);
+    const code = d.code.trim().toUpperCase().replace(/\s+/g, '-');
+    if (!code || c.coupons.some((x) => String(x.code).toUpperCase() === code)) return fail(form, T('الكود مكرر أو غير صحيح', 'Code is duplicated or invalid'));
+    if (!(parseFloat(d.val) > 0)) return fail(form, T('أدخل قيمة صحيحة', 'Enter a valid value'));
+    pushUndo(T('كوبون جديد', 'New coupon'));
+    c.coupons.push({ id: uid(), code, kind: d.kind === 'amt' ? 'amt' : 'pct', val: C.r2(d.val), exp: d.exp || '', maxUses: parseInt(d.maxUses) > 0 ? parseInt(d.maxUses) : 0, uses: 0, active: true });
+    save(); closeModal(); render(); couponsModal();
+  });
+}
+function pointsApply(t, r) {
+  if (r._pointsCredited != null || r.voided || r.rejected) return;
+  if (C.financeKind(co(), t) !== 'in') return;
+  const lf = peopleLink(t); if (!lf) return;
+  const tt = tool(lf.target); const crow = tt && tt.rows.find((x) => x.id === r.values[lf.k]);
+  if (!crow) return;
+  const mf = C.moneyField(co(), t); if (!mf) return;
+  const pts = C.pointsFor(num(C.value(co(), t, r, mf)) * C.rateToBase(co(), t), co().loyaltyPer || 10);
+  if (pts <= 0) return;
+  crow.points = String(num(crow.points) + pts);
+  r._pointsCredited = pts; r._pointsTo = crow.id;
+}
+function pointsUndo(t, r) {
+  if (r._pointsCredited == null) return;
+  const lf = peopleLink(t);
+  const tt = lf && tool(lf.target);
+  const crow = tt && tt.rows.find((x) => x.id === (r._pointsTo || r.values[lf.k]));
+  if (crow) crow.points = String(Math.max(0, num(crow.points) - r._pointsCredited));
+  delete r._pointsCredited; delete r._pointsTo;
+}
+function journalPostForRow(t, r) {
+  const c = co();
+  if (!c || !C.isDone(r) || r.voided || r.rejected) return null;
+  if (C.journalForSrc(c, t.id, r.id).some((e) => !e.reversed)) return null;
+  const mf = C.moneyField(c, t); if (!mf) return null;
+  const amt = C.r2(num(C.value(c, t, r, mf)) * C.rateToBase(c, t));
+  if (amt <= 0) return null;
+  const rate = num(t.vat), tax = rate > 0 ? C.r2(amt * rate / (100 + rate)) : 0, net = C.r2(amt - tax);
+  let lines = null;
+  if (/تحصيل|collection|receipt|المقبوضات/i.test(t.name)) lines = [{ code: '1110', d: amt }, { code: '1310', c: amt }];
+  else {
+    const kind = C.financeKind(c, t);
+    if (kind === 'in') lines = [{ code: '1310', d: amt }, { code: '4100', c: net }, ...(tax > 0 ? [{ code: '2110', c: tax }] : [])];
+    else if (kind === 'out') {
+      if (/مشتريات|purchase/i.test(t.name)) lines = [{ code: '1510', d: net }, ...(tax > 0 ? [{ code: '2110', d: tax }] : []), { code: '2210', c: amt }];
+      else if (/رواتب|salar|payroll/i.test(t.name)) lines = [{ code: '5200', d: amt }, { code: '1110', c: amt }];
+      else lines = [{ code: '5100', d: net }, ...(tax > 0 ? [{ code: '2110', d: tax }] : []), { code: '1110', c: amt }];
+    }
+  }
+  if (!lines) return null;
+  const e = C.postJournal(c, { desc: t.name + ' · ' + rowLabel(t, r), lines, src: { toolId: t.id, rowId: r.id }, by: meName() });
+  if (e) r._journalId = e.id;
+  return e;
+}
+function journalReverseForRow(t, r) {
+  C.journalForSrc(co(), t.id, r.id).filter((e) => !e.reversed).forEach((e) => C.reverseJournal(co(), e.id, meName()));
+  delete r._journalId;
+}
+function journalCorrect(t, r) {
+  journalReverseForRow(t, r);
+  journalPostForRow(t, r);
+}
+function bpAfterApprove(t, r) {
+  try { couponApply(t, r); } catch (e) {}
+  try { pointsApply(t, r); } catch (e) {}
+  try { journalPostForRow(t, r); } catch (e) {}
+}
+function bpAfterReverse(t, r) {
+  try { journalReverseForRow(t, r); } catch (e) {}
+  try { pointsUndo(t, r); } catch (e) {}
+  try { couponUndo(t, r); } catch (e) {}
+}
+/* ---------- v98: accounting screens ---------- */
+function acctLineHtml() {
+  const opts = co().accounts.map((a) => `<option value="${a.id}">${esc(a.code)} · ${esc(L(a))}</option>`).join('');
+  return `<div class="li"><select data-al-acct aria-label="${T('الحساب', 'Account')}">${opts}</select><input type="number" step="any" min="0" data-al-d placeholder="${T('مدين', 'Debit')}" style="width:100px"><input type="number" step="any" min="0" data-al-c placeholder="${T('دائن', 'Credit')}" style="width:100px"></div>`;
+}
+function acctManualModal() {
+  C.ensureChart(co());
+  modal(T('قيد يومية يدوي', 'Manual journal entry'), field(T('المرجع', 'Reference'), 'ref', 'maxlength="30"', 'JE-' + today()) + field(T('البيان', 'Description'), 'desc', 'maxlength="120"') + field(T('التاريخ', 'Date'), 'date', 'type="date"', today()) + `<div class="wide" data-acctlines>${acctLineHtml()}${acctLineHtml()}</div><div class="wide">${btn(T('إضافة سطر', 'Add line'), 'acctLineAdd', '', 'sm')}</div><p class="hint wide">${T('يجب أن يتساوى مجموع المدين مع الدائن، وسطرين على الأقل.', 'Total debit must equal total credit, with at least two lines.')}</p>`, (form) => {
+    const d = data(form);
+    const accts = form.querySelectorAll('[data-al-acct]'), ds = form.querySelectorAll('[data-al-d]'), cs = form.querySelectorAll('[data-al-c]');
+    const lines = [...accts].map((sel, i) => ({ a: sel.value, d: parseFloat(ds[i].value) || 0, c: parseFloat(cs[i].value) || 0 }));
+    const e = C.postJournal(co(), { at: (d.date || today()) + 'T12:00:00', ref: d.ref || undefined, desc: d.desc, lines, by: meName() });
+    if (!e) return fail(form, T('القيد غير متوازن أو ناقص الأسطر', 'Entry is unbalanced or incomplete'));
+    save(); closeModal(); render(); toast(T('حُفظ القيد', 'Entry posted'));
+  });
+}
+function acctAddModal() {
+  C.ensureChart(co());
+  modal(T('حساب جديد', 'New account'), field(T('الكود', 'Code'), 'code', 'required maxlength="12"') + field(T('الاسم', 'Name'), 'name', 'required maxlength="60"') + select(T('النوع', 'Type'), 'type', [['asset', T('أصل', 'Asset')], ['liability', T('خصم/التزام', 'Liability')], ['equity', T('حقوق ملكية', 'Equity')], ['revenue', T('إيراد', 'Revenue')], ['expense', T('مصروف', 'Expense')]], 'expense'), (form) => {
+    const d = data(form);
+    if (co().accounts.some((a) => a.code === d.code.trim())) return fail(form, T('الكود مستخدم من قبل', 'Code already in use'));
+    pushUndo(T('حساب جديد', 'New account'));
+    co().accounts.push({ id: uid(), code: d.code.trim(), ar: d.name.trim(), en: d.name.trim(), type: d.type });
+    save(); closeModal(); render();
+  });
+}
+function acctBackfill() {
+  const c = co(); C.ensureChart(c);
+  let n = 0;
+  allTools().forEach((t) => t.rows.forEach((r) => { if (C.isDone(r) && !r.rejected && journalPostForRow(t, r)) n++; }));
+  save(); render(); toast(T('رُحّلت قيود جديدة', 'New entries posted') + ': ' + n);
+}
+function assetModal() {
+  C.ensureChart(co());
+  modal(T('أصل ثابت جديد', 'New fixed asset'), field(T('الاسم', 'Name'), 'name', 'required maxlength="60"') + field(T('التكلفة', 'Cost'), 'cost', 'type="number" step="any" min="0.01" required') + field(T('تاريخ الشراء', 'Purchase date'), 'date', 'type="date" required', today()) + field(T('العمر الإنتاجي بالسنوات', 'Useful life (years)'), 'life', 'type="number" step="any" min="0.25" required value="5"') + check(T('سجّل قسط الشراء الآن في دفتر اليومية (مدين أصول / دائن خزينة)', 'Post the purchase now (Dr fixed assets / Cr cash)'), 'buyNow', true), (form) => {
+    const d = data(form); const cost = parseFloat(d.cost), life = parseFloat(d.life);
+    if (!(cost > 0) || !(life > 0)) return fail(form, T('أدخل تكلفة وعمراً صحيحين', 'Enter a valid cost and life'));
+    const c = co();
+    pushUndo(T('أصل ثابت', 'Fixed asset'));
+    const asset = { id: uid(), name: d.name.trim(), cost: C.r2(cost), date: d.date || today(), life };
+    c.assets = c.assets || []; c.assets.push(asset);
+    if (d.buyNow) C.postJournal(c, { at: asset.date + 'T12:00:00', desc: asset.name, lines: [{ code: '1410', d: asset.cost }, { code: '1110', c: asset.cost }], src: { assetId: asset.id, purchase: true }, by: meName() });
+    save(); closeModal(); render(); toast(T('حُفظ الأصل', 'Asset saved'));
+  });
+}
+function deprRun() {
+  const c = co(); C.ensureChart(c);
+  const month = today().slice(0, 7); let n = 0;
+  (c.assets || []).forEach((a) => {
+    if ((c.journal || []).some((e) => e.src && e.src.assetId === a.id && e.src.month === month)) return;
+    const sy = +(a.date || month).slice(0, 4), sm = +((a.date || month).slice(5, 7) || 1);
+    const ty = +month.slice(0, 4), tm = +month.slice(5, 7);
+    const elapsed = (ty - sy) * 12 + (tm - sm) + 1;
+    if (elapsed < 1 || elapsed > Math.round(a.life * 12)) return;
+    const amt = C.r2(a.cost / (a.life * 12));
+    if (!(amt > 0)) return;
+    if (C.postJournal(c, { at: month + '-01T12:00:00', ref: 'DEP-' + month, desc: a.name, lines: [{ code: '5300', d: amt }, { code: '1420', c: amt }], src: { assetId: a.id, month }, by: meName() })) n++;
+  });
+  save(); render(); toast(n ? T('رُحّل إهلاك', 'Depreciation posted') + ': ' + n : T('لا إهلاك مستحق هذا الشهر', 'No depreciation due this month'));
+}
+function acctView() {
+  const c = co(); C.ensureChart(c);
+  const tb = C.trialBalance(c), bs = C.balanceSheet(c), bals = C.acctBalances(c);
+  const acctName = (id) => { const a = c.accounts.find((x) => x.id === id); return a ? a.code + ' ' + L(a) : ''; };
+  const j = [...(c.journal || [])].slice(-25).reverse();
+  const sec = (title, body) => `<section class="panel stat wide"><h3>${title}</h3>${body}</section>`;
+  const listOf = (rows) => rows.length ? rows.map((x) => `<div class="li"><span>${esc(x.code)} · ${esc(x.label)}</span><b>${fmt(x.amt)}</b></div>`).join('') : `<p class="muted">${T('لا شيء.', 'Nothing.')}</p>`;
+  const tbHtml = tb.rows.length ? `<div class="tablewrap"><table><thead><tr><th>${T('الحساب', 'Account')}</th><th>${T('مدين', 'Debit')}</th><th>${T('دائن', 'Credit')}</th></tr></thead><tbody>${tb.rows.map((m) => `<tr><td>${esc(m.account.code)} · ${esc(L(m.account))}</td><td class="num">${m.bal > 0 ? fmt(m.bal) : ''}</td><td class="num">${m.bal < 0 ? fmt(-m.bal) : ''}</td></tr>`).join('')}</tbody><tfoot><tr><td>${T('الإجمالي', 'Totals')}</td><td class="num">${fmt(tb.totDr)}</td><td class="num">${fmt(tb.totCr)}</td></tr></tfoot></table></div>${tb.balanced ? '' : `<p class="muted">${T('اختلال بين الطرفين — راجع القيود.', 'Out of balance — review the entries.')}</p>`}` : `<p class="muted">${T('لا قيود بعد. رحّل السجلات المعتمدة أو أضف قيداً يدوياً.', 'No entries yet. Post approved records or add a manual entry.')}</p>`;
+  const bsHtml = `<div class="cards">` + sec(T('الأصول', 'Assets'), listOf(bs.assets) + `<div class="li"><span><b>${T('مجموع الأصول', 'Total assets')}</b></span><b>${fmt(bs.totalA)}</b></div>`)
+    + sec(T('الخصوم وحقوق الملكية', 'Liabilities & equity'), listOf(bs.liabilities) + listOf(bs.equity) + (bs.profit ? `<div class="li"><span>${T('صافي ربح الفترة', 'Current period profit')}</span><b>${fmt(bs.profit)}</b></div>` : '') + `<div class="li"><span><b>${T('المجموع', 'Total')}</b></span><b>${fmt(bs.totalLE)}</b></div>`) + `</div><p class="muted">${bs.balanced ? T('الميزانية متوازنة.', 'Balance sheet balances.') : T('الميزانية غير متوازنة بعد — أكمل الترحيل.', 'Balance sheet does not balance yet — finish posting.')}</p>`;
+  const jHtml = j.length ? j.map((e) => `<article class="panel"><small class="muted">${esc(e.ref)} · ${esc(e.at ? String(e.at).slice(0, 10) : '')} · ${esc(e.desc || '')}</small><p>${(e.lines || []).map((l) => `${esc(acctName(l.a))} — ${l.d ? T('مدين', 'Dr') + ' ' + fmt(l.d) : T('دائن', 'Cr') + ' ' + fmt(l.c)}`).join(' · ')}</p>${e.reversalOf ? `<span class="badge wait">${T('قيد عكسي', 'Reversal')}</span>` : ''}${e.reversed ? `<span class="badge bad">${T('مُعكوس', 'Reversed')}</span>` : ''}</article>`).join('') : `<p class="muted">${T('لا قيود بعد.', 'No entries yet.')}</p>`;
+  const chartHtml = `<div class="tablewrap"><table><thead><tr><th>${T('الكود', 'Code')}</th><th>${T('الحساب', 'Account')}</th><th>${T('النوع', 'Type')}</th><th>${T('الرصيد', 'Balance')}</th></tr></thead><tbody>${bals.map((m) => `<tr><td>${esc(m.account.code)}</td><td>${esc(L(m.account))}</td><td>${esc(m.account.type)}</td><td class="num">${m.bal ? fmt(Math.abs(m.bal)) + (m.bal > 0 ? ' ' + T('مدين', 'Dr') : ' ' + T('دائن', 'Cr')) : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  const assetsHtml = (c.assets || []).length ? c.assets.map((a) => `<div class="li"><span>${esc(a.name)}<br><small>${esc(a.date)} · ${fmt(a.life)} ${T('سنوات', 'years')} · ${T('شهرياً', 'monthly')} ${fmt(C.r2(a.cost / (a.life * 12)))}</small></span><b>${fmt(a.cost)}</b></div>`).join('') : `<p class="muted">${T('لا أصول ثابتة مسجلة.', 'No fixed assets recorded.')}</p>`;
+  return shell(pageHead(T('المحاسبة', 'Accounting'), T('قيود مزدوجة متوازنة: كل عملية معتمدة تُرحَّل تلقائياً، والإبطال ينشئ قيداً عكسياً لا يحذف الأصل.', 'Balanced double entries: every approved record posts automatically, and voiding creates a reversing entry.'),
+    btn(I('plus', 16) + T('قيد يدوي', 'Manual entry'), 'acctManual', '', 'primary') + btn(T('ترحيل المعتمد سابقاً', 'Post previously approved'), 'acctBackfill') + btn(T('حساب جديد', 'New account'), 'acctAdd'))
+    + `<div class="statgrid">${sec(T('ميزان المراجعة', 'Trial balance'), tbHtml)}${sec(T('قائمة المركز المالي', 'Balance sheet'), bsHtml)}</div>`
+    + `<h2 class="section">${T('دفتر اليومية', 'Journal')}</h2><div class="cards">${jHtml}</div>`
+    + sec(T('دليل الحسابات', 'Chart of accounts'), chartHtml)
+    + sec(T('الأصول الثابتة والإهلاك', 'Fixed assets & depreciation'), assetsHtml + `<div class="actions">${btn(I('plus', 15) + T('أصل ثابت جديد', 'New fixed asset'), 'assetAdd', '', 'sm')}${btn(T('ترحيل إهلاك هذا الشهر', 'Post this month’s depreciation'), 'deprRun', '', 'sm')}</div>`));
+}
+
 /* ---------- v94 Phase 5: outbound webhook events (fire-and-forget, never blocks work) ---------- */
 async function bpWhSig(secret, body) {
   const enc = new TextEncoder();
@@ -1087,12 +1529,16 @@ function newComments() {
   allTools().forEach((t) => { if (level(t) < 1) return; t.rows.forEach((r) => (r.comments || []).forEach((c) => { if (c.by !== meId && new Date(c.at).getTime() > seen) out.push({ t, r, c }); })); });
   return out.sort((a, b) => new Date(b.c.at) - new Date(a.c.at));
 }
-function notifCount() { try { return pending().length + newComments().length; } catch (e) { return 0; } }
+function notifCount() { try { return pending().length + newComments().length + expirySoon().length + followOverdue().length; } catch (e) { return 0; } }
 function notifModal() {
-  const p = pending(), nc = newComments();
+  const p = pending(), nc = newComments(), ex = expirySoon(), fo = followOverdue();
   modal(T('التنبيهات', 'Notifications'), `<div class="wide stack">
     <h4>${T('بانتظار إجراء', 'Awaiting action')} (${p.length})</h4>
     ${p.length ? p.slice(0, 10).map(({ t, r }) => `<div class="li"><span><small>${esc(deptOf(t.id)?.name || '')} / ${esc(t.name)}</small><br><b>${esc(rowLabel(t, r))}</b></span>${btn(T('فتح', 'Open'), 'gopen', t.id, 'sm primary', `data-row="${r.id}"`)}</div>`).join('') : `<p class="muted">${T('لا شيء معلق.', 'Nothing pending.')}</p>`}
+    <h4>${T('دفعات قاربت على الانتهاء (30 يوماً)', 'Batches expiring within 30 days')} (${ex.length})</h4>
+    ${ex.length ? ex.slice(0, 10).map(({ t, r, b, dd }) => `<div class="li"><span><small>${esc(t.name)}</small><br><b>${esc(rowLabel(t, r))}</b> · ${esc(b.code)}<br><small>${T('ينتهي خلال', 'expires in')} ${dd} ${T('يوم', 'days')} — ${esc(b.exp)}</small></span>${btn(T('فتح', 'Open'), 'gopen', t.id, 'sm primary', `data-row="${r.id}"`)}</div>`).join('') : `<p class="muted">${T('لا دفعات قاربة الانتهاء.', 'No expiring batches.')}</p>`}
+    <h4>${T('متابعات صفقات متأخرة', 'Overdue deal follow-ups')} (${fo.length})</h4>
+    ${fo.length ? fo.slice(0, 10).map(({ t, r, du }) => `<div class="li"><span><small>${esc(t.name)}</small><br><b>${esc(rowLabel(t, r))}</b><br><small>${T('كان مقرراً', 'was due')} ${esc(du)}</small></span>${btn(T('فتح', 'Open'), 'gopen', t.id, 'sm primary', `data-row="${r.id}"`)}</div>`).join('') : `<p class="muted">${T('لا متابعات متأخرة.', 'No overdue follow-ups.')}</p>`}
     <h4>${T('تعليقات جديدة', 'New comments')} (${nc.length})</h4>
     ${nc.length ? nc.slice(0, 15).map(({ t, r, c }) => `<div class="li"><span><small>${esc(t.name)} · ${esc(c.name)} · ${when(c.at)}</small><br>${esc(c.text.slice(0, 120))}</span>${btn(T('فتح', 'Open'), 'gopen', t.id, 'sm', `data-row="${r.id}"`)}</div>`).join('') : `<p class="muted">${T('لا تعليقات جديدة.', 'No new comments.')}</p>`}
   </div>`, null);
@@ -1135,9 +1581,24 @@ function detailModal(t, r) {
     ...(r.rejected ? [{ at: r.rejected.at, html: `<li><span class="dot bad"></span><div><b>${T('رفضه', 'Rejected by')} ${esc(r.rejected.name)}</b><small>${esc(r.rejected.reason)} · ${when(r.rejected.at)}</small></div></li>` }] : []),
   ].sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0)).map((x) => x.html).join('');
   const files = (r.files || []).map((f, i) => `<li><span>${I('download', 14)} ${/^data:(image\/(png|jpe?g|gif|webp)|text\/plain|application\/(pdf|octet-stream))[;,]/i.test(f.data || '') ? `<a href="${esc(f.data)}" download="${esc(f.name)}">${esc(f.name)}</a>` : `<span>${esc(f.name)}</span>`} <small>(${Math.max(1, Math.round((f.size || 0) / 1024))}KB)</small></span>${byMe(f.by) ? `<button type="button" class="ib sm" data-a="delFile" data-tool="${t.id}" data-id="${r.id}" data-idx="${i}" aria-label="${T('حذف المرفق', 'Delete attachment')}">${I('x', 14)}</button>` : ''}</li>`).join('');
+  const docExtra = (() => {
+    let h = '';
+    if (r.docNo) h += `<div class="wide"><h4>${T('المستند', 'Document')}</h4><p>${T('رقم المستند', 'Document no.')}: <b>${esc(r.docNo)}</b>${t.docStage ? ' · ' + esc(docStageLabel(t.docStage)) : ''}${r._convertedTo ? '<br>' + T('حُوّل إلى', 'Converted to') + ': ' + esc(tool(r._convertedTo)?.name || '') + (r._convertedDocNo ? ' (' + esc(r._convertedDocNo) + ')' : '') : ''}</p></div>`;
+    if (t.stockQty) {
+      const canM = isOwner() || level(t) >= 2;
+      const bl = (r.batches || []).map((b) => { const dd = b.exp ? C.daysBetween(today(), b.exp) : null; return `<li><span>${I('box', 14)} ${esc(b.code)} · ${T('المتبقي', 'remaining')} ${fmt(b.qty)}${b.exp ? ' · ' + T('الانتهاء', 'expiry') + ' ' + esc(b.exp) : ''}${dd != null && dd >= 0 && dd <= 30 ? ` <span class="badge bad">${T('قارب الانتهاء', 'expiring soon')}</span>` : ''}</span>${canM ? `<button type="button" class="ib sm" data-a="batchDel" data-tool="${t.id}" data-id="${r.id}" data-batch="${b.id}" aria-label="${T('حذف الدفعة', 'Delete batch')}">${I('x', 13)}</button>` : ''}</li>`; }).join('');
+      const sl = (r.serials || []);
+      h += `<div class="wide"><h4>${T('الدفعات والأرقام التسلسلية', 'Batches & serial numbers')}</h4>`
+        + (bl ? `<ul class="files">${bl}</ul>` : `<p class="muted">${T('لا دفعات مسجلة.', 'No batches recorded.')}</p>`)
+        + (sl.length ? `<p class="muted">${T('أرقام تسلسلية', 'Serials')}: ${sl.filter((x) => x.st !== 'out').length} ${T('متاح', 'available')} · ${sl.filter((x) => x.st === 'out').length} ${T('خارج', 'out')}</p>` : `<p class="muted">${T('لا أرقام تسلسلية.', 'No serial numbers.')}</p>`)
+        + (canM ? `<div class="grid"><label><span>${T('رمز الدفعة', 'Batch code')}</span><input data-batch-code maxlength="40"></label><label><span>${T('الكمية', 'Quantity')}</span><input type="number" step="any" min="0" data-batch-qty></label><label><span>${T('تاريخ الانتهاء', 'Expiry date')}</span><input type="date" data-batch-exp></label></div><div class="actions">${btn(T('إضافة دفعة', 'Add batch'), 'batchAdd', r.id, 'sm', `data-tool="${t.id}"`)}</div><label class="wide"><span>${T('أرقام تسلسلية جديدة (كل رقم في سطر)', 'New serial numbers (one per line)')}</span><textarea rows="3" data-serial-text dir="ltr"></textarea></label><div class="actions">${btn(T('إضافة الأرقام', 'Add serials'), 'serialAdd', r.id, 'sm', `data-tool="${t.id}"`)}</div>` : '')
+        + '</div>';
+    }
+    return h;
+  })();
   modal(esc(rowLabel(t, r)), `<dl class="wide">${t.fields.map((f) => `<div><dt>${esc(L(f))}</dt><dd>${show(t, r, f)}</dd></div>`).join('')}</dl>
     <div class="wide">${stateBadge(t, r)}<ul class="feed">${feed}</ul></div>
-    ${files ? `<div class="wide"><h4>${T('المرفقات', 'Attachments')}</h4><ul class="files">${files}</ul></div>` : ''}
+    ${docExtra}${files ? `<div class="wide"><h4>${T('المرفقات', 'Attachments')}</h4><ul class="files">${files}</ul></div>` : ''}
     ${isOwner() || level(t) >= 2 ? `<div class="wide"><label class="btn sm">${I('plus', 14)} ${T('إرفاق ملف (512KB كحد أقصى)', 'Attach file (512KB max)')}<input type="file" data-attach data-tool="${t.id}" data-id="${r.id}" hidden></label></div>` : ''}
     ${level(t) >= 1 ? `<div class="wide commentbox"><label>${T('تعليق جديد', 'New comment')}<textarea data-comment-text rows="2" maxlength="1000"></textarea></label><div class="actions"><button type="button" class="btn primary sm" data-a="addComment" data-tool="${t.id}" data-id="${r.id}">${T('إضافة تعليق', 'Add comment')}</button></div></div>` : ''}
     <div class="wide"><button type="button" class="btn" data-print-rec>${I('printer', 16)} ${T('طباعة', 'Print')}</button></div>`, null);
@@ -1159,9 +1620,10 @@ function rowModal(t, row, step) {
   }).join('');
   const before = row && step ? t.fields.filter((f) => !editable.includes(f)) : [];
   const context = before.length ? `<dl class="wide">${before.map((f) => `<div><dt>${esc(L(f))}</dt><dd>${show(t, row, f)}</dd></div>`).join('')}</dl>` : '';
+  const recurHtml = (!step || !row) && t.view !== 'queue' ? `<div class="wide"><label><span>${T('تكرار السجل تلقائياً', 'Repeat this record automatically')}</span><select name="recurPer">${[['none', T('بدون تكرار', 'No repeat')], ['day', T('يومي', 'Daily')], ['week', T('أسبوعي', 'Weekly')], ['month', T('شهري', 'Monthly')], ['year', T('سنوي', 'Yearly')]].map(([v, l]) => `<option value="${v}"${(row?.recur?.per || 'none') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label><span>${T('كل', 'Every')}</span><input type="number" min="1" name="recurEvery" value="${row?.recur?.every || 1}"></label><label><span>${T('حتى تاريخ (اختياري)', 'Until (optional)')}</span><input type="date" name="recurUntil" value="${esc(row?.recur?.until || '')}"></label></div>` : '';
   const title = step ? esc(step.name) : row ? T('تعديل سجل', 'Edit record') : T('سجل جديد', 'New record');
   const note = step ? `<p class="hint wide">${T('بالضغط على «توقيع» يُسجل اسمك على هذه الخطوة ولا يمكن التراجع.', 'Pressing Sign records your name on this step and cannot be undone.')}</p>` : '';
-  modal(title, context + inputs + note + (step && row ? `<div class="wide">${btn(T('رفض العملية', 'Reject'), 'reject', row.id, 'danger', `data-tool="${t.id}"`)}</div>` : ''), (form) => {
+  modal(title, context + inputs + recurHtml + note + (step && row ? `<div class="wide">${btn(T('رفض العملية', 'Reject'), 'reject', row.id, 'danger', `data-tool="${t.id}"`)}</div>` : ''), (form) => {
     const d = data(form);
     DB = C.load(); // another tab may have signed meanwhile
     const fresh = tool(t.id);
@@ -1173,12 +1635,16 @@ function rowModal(t, row, step) {
     const record = current || { id: uid(), values: {}, by: userId(), at: new Date().toISOString(), done: !step };
     const appliedBefore = !!record._stockApplied;
     editable.forEach((f) => (record.values[f.k] = d[f.k] || ''));
+    if (!current) assignDocNo(fresh, record);
     C.takeSnapshot(co(), fresh, record);
+    if ((!step || !current) && fresh.view !== 'queue') { const per = d.recurPer; if (per && per !== 'none') { const every = Math.max(1, parseInt(d.recurEvery) || 1); const df0 = fresh.fields.find((x) => x.type === 'date' && record.values[x.k]); record.recur = { per, every, next: C.addPeriodISO(String(df0 ? record.values[df0.k] : today()).slice(0, 10), per, every) || today(), active: true }; if (d.recurUntil) record.recur.until = d.recurUntil; } else delete record.recur; }
     if (step) C.sign(fresh, record, freshStep, userId(), me()?.name || co().owner || 'Owner');
     if (!current) fresh.rows.push(record);
     if (!current) histPush(record, 'create'); else if (!step) histPush(record, 'edit');
     if (record.done && !appliedBefore) { const sd = stockApply(fresh, record, 1); if (sd != null) record._stockDelta = sd; record._stockApplied = true; }
-    if (save()) { bpEvent(current ? (step ? 'record.signed' : 'record.edited') : 'record.created', fresh, record); closeModal(); render(); if (step) toast(record.done ? T('اعتُمدت العملية نهائياً', 'The operation is approved') : T('تم توقيعك وأُرسلت للخطوة التالية', 'Signed and sent to the next step')); }
+    if (record.done && !appliedBefore) bpAfterApprove(fresh, record);
+    else if (record.done && appliedBefore && current) journalCorrect(fresh, record);
+    if (save()) { bpEvent(current ? (step ? 'record.signed' : 'record.edited') : 'record.created', fresh, record); try { sessionStorage.removeItem('xamiy-bp-recur-' + co().id + '-' + today()); } catch (e) {} closeModal(); render(); if (step) toast(record.done ? T('اعتُمدت العملية نهائياً', 'The operation is approved') : T('تم توقيعك وأُرسلت للخطوة التالية', 'Signed and sent to the next step')); }
   }, step ? T('توقيع', 'Sign') : T('حفظ', 'Save'), row ? null : 'rownew:' + t.id);
 }
 function rejectModal(t, id) {
@@ -1381,9 +1847,9 @@ function staffView() {
   return shell('<input type="file" id="bpEmpCsvInput" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onchange="bpImportEmployees(this)">' + pageHead(T('الموظفون', 'Employees'), T('موظف بمفتاح وصلاحيات، أو موظف فقط بلا رمز وبلا صلاحيات — القرار للمدير.', 'An employee with a key and permissions, or employee only with no code and no permissions — the manager decides.'), btn(I('plus', 17) + T('موظف جديد', 'New employee'), 'newEmp', '', 'primary') + btn(T('استيراد CSV', 'Import CSV'), 'importEmpCsv'))
     + `<div class="cards">${co().employees.map((e) => `<article class="panel person"><div class="cocard"><span class="avatar">${esc([...e.name][0] || '?')}</span><div><b>${esc(e.name)}</b><small>${esc(e.title || '—')}${e.email ? ' • ' + esc(e.email) : ''}</small></div>${e.salary ? ` · ${T('الراتب', 'Salary')}: ${fmt(e.salary)}` : ''}${e.noKey ? `<span class="badge bad">${T('بدون رمز أمان', 'No security code')}</span>` : e.active ? '' : `<span class="badge bad">${T('موقوف', 'Disabled')}</span>`}</div>
       ${e.noKey ? `<p class="muted">${T('موظف فقط: بلا مفتاح دخول وبلا أي صلاحيات.', 'Employee only: no access key and no permissions.')}</p>`
-        + `<div class="actions">${btn(I('edit', 15) + T('تعديل', 'Edit'), 'empEdit', e.id, 'sm')}${btn(I('key', 15) + T('إصدار مفتاح له لاحقاً', 'Issue a key later'), 'rekey', e.id, 'sm primary')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`
+        + `<div class="actions">${btn(I('edit', 15) + T('تعديل', 'Edit'), 'empEdit', e.id, 'sm')}${btn(I('printer', 15) + T('كشف راتب', 'Payslip'), 'payslip', e.id, 'sm')}${btn(T('سلفة', 'Advance'), 'adv', e.id, 'sm')}${btn(I('key', 15) + T('إصدار مفتاح له لاحقاً', 'Issue a key later'), 'rekey', e.id, 'sm primary')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`
         : `<code class="key sm">X•••-••••-••••-••••</code><p class="muted">${allTools().filter((t) => e.perms[t.id] || C.isSigner(t, e.id)).length} ${T('أداة متاحة', 'tools available')}</p>${e.keyHashFast ? '' : `<p class="muted">${T('الدخول السحابي غير مفعّل لهذا المفتاح بعد — اضغط «إظهار المفتاح» مرة لتفعيله.', 'Cloud sign-in is not activated for this key yet — reveal the key once to activate it.')}</p>`}
-      <div class="actions">${btn(I('edit', 15) + T('تعديل', 'Edit'), 'empEdit', e.id, 'sm')}${btn(I('lock', 15) + T('الصلاحيات', 'Permissions'), 'perms', e.id, 'sm primary')}${btn(I('key', 15) + T('إظهار المفتاح', 'Reveal key'), 'reveal', e.id, 'sm')}${btn(T('مفتاح جديد', 'New key'), 'rekey', e.id, 'sm')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`}</article>`).join('')}</div>`);
+      <div class="actions">${btn(I('edit', 15) + T('تعديل', 'Edit'), 'empEdit', e.id, 'sm')}${btn(I('printer', 15) + T('كشف راتب', 'Payslip'), 'payslip', e.id, 'sm')}${btn(T('سلفة', 'Advance'), 'adv', e.id, 'sm')}${btn(I('lock', 15) + T('الصلاحيات', 'Permissions'), 'perms', e.id, 'sm primary')}${btn(I('key', 15) + T('إظهار المفتاح', 'Reveal key'), 'reveal', e.id, 'sm')}${btn(T('مفتاح جديد', 'New key'), 'rekey', e.id, 'sm')}${btn(e.active ? T('إيقاف', 'Disable') : T('تفعيل', 'Enable'), 'toggleEmp', e.id, 'sm')}${ibtn('trash', T('حذف', 'Delete'), 'delEmp', e.id, 'danger')}</div>`}</article>`).join('')}</div>`);
 }
 const showKey = (e, key) => modal(T('مفتاح مرور', 'Access key') + ' — ' + esc(e.name), `<div class="wide center"><code class="key">${esc(key)}</code><div class="actions center">${btn(T('نسخ', 'Copy'), 'copy', key, 'primary')}</div></div>`, null);
 function permsModal(e) {
@@ -1462,16 +1928,17 @@ let lastPage = '';
 function render() {
   if (session && (!co() || (!isOwner() && !me()?.active))) setSession(null);
   try { if (session && co()) { const rk = 'xamiy-bp-taskrem-' + today(); if (!sessionStorage.getItem(rk) && lateTasks().length) { sessionStorage.setItem(rk, '1'); const ln = lateTasks().length; setTimeout(() => toast(T('تنبيه: لديك ' + ln + ' مهمة متأخرة', 'Reminder: you have ' + ln + ' overdue tasks')), 700); } } } catch (e) {}
-  const inside = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'staff', 'profile', 'settings', 'tasks', 'gsearch', 'welcome'];
+  try { if (session && co() && bpRecurRun()) setTimeout(() => toast(T('تم إنشاء سجلات متكررة مستحقة', 'Due recurring records were generated')), 900); } catch (e) {}
+  const inside = ['stats', 'office', 'contact', 'presentations', 'dash', 'dept', 'tool', 'inbox', 'builder', 'templates', 'flows', 'acct', 'staff', 'profile', 'settings', 'tasks', 'gsearch', 'welcome'];
   if (inside.includes(view.name) && !session) view = { name: 'home' };
   if (session && !inside.includes(view.name)) view = { name: 'dash' };
-  if (session && ['builder', 'templates', 'flows', 'staff', 'profile', 'stats', 'office', 'presentations'].includes(view.name) && !isOwner()) view = { name: 'dash' };
+  if (session && ['builder', 'templates', 'flows', 'acct', 'staff', 'profile', 'stats', 'office', 'presentations'].includes(view.name) && !isOwner()) view = { name: 'dash' };
   bpSaveView();
   applyUI();
   if (view.name !== 'office') office.leavePage();
   // In full screen the video frame must stay in the page, so only its overlay is rebuilt.
   else if (office.isFull()) { office.sync(); contact.check(); return; }
-  const screens = { home, login, stats: () => shell(stats.view()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, gsearch: gsearchView, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, tasks: () => shell(tasksView()), settings };
+  const screens = { home, login, stats: () => shell(stats.view()), acct: () => shell(acctView()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, gsearch: gsearchView, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, tasks: () => shell(tasksView()), settings };
   const __sy = window.scrollY || 0, __sideEl = document.querySelector('.side');
   const __ssy = __sideEl ? __sideEl.scrollTop : 0;
   app.innerHTML = screens[view.name]();
@@ -1661,7 +2128,7 @@ const memberActions = {
   reject: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rejectModal(x.t, id); },
   voidRow: (id, el) => { const x = rowAction(el); if (x && isOwner() && !x.r.voided) voidModal(x.t, id); },
   detail: (id, el) => { const x = rowAction(el); if (x) detailModal(x.t, x.r); },
-  delRow: (id, el) => { const x = rowAction(el); if (x && (isOwner() || level(x.t) >= 3)) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); if (x.r._stockApplied) stockApply(x.t, x.r, -1); bpEvent('record.deleted', x.t, x.r); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
+  delRow: (id, el) => { const x = rowAction(el); if (x && (isOwner() || level(x.t) >= 3)) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); if (x.r._stockApplied) stockApply(x.t, x.r, -1); bpAfterReverse(x.t, x.r); bpEvent('record.deleted', x.t, x.r); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
   addComment: (id, el) => { const x = rowAction(el); if (!x || level(x.t) < 1) return; const ta = dlg.querySelector('[data-comment-text]'); const text = ((ta && ta.value) || '').trim(); if (!text) return; (x.r.comments ||= []).push({ id: uid(), by: userId(), name: isOwner() ? (co()?.owner || 'Owner') : (me()?.name || ''), text: text.slice(0, 1000), at: new Date().toISOString() }); save(); bpEvent('record.commented', x.t, x.r); detailModal(x.t, x.r); },
   delComment: (id, el) => { const x = rowAction(el); if (!x) return; const c = (x.r.comments || []).find((c2) => c2.id === el.dataset.cid); if (!c || !(isOwner() || c.by === userId())) return; pushUndo(T('حذف تعليق', 'Delete comment')); x.r.comments = x.r.comments.filter((c2) => c2.id !== el.dataset.cid); save(); detailModal(x.t, x.r); },
   delFile: (id, el) => { const x = rowAction(el); if (!x || !x.r.files) return; const f = x.r.files[+el.dataset.idx]; if (!f || !(isOwner() || f.by === userId())) return; pushUndo(T('حذف مرفق', 'Delete attachment')); x.r.files.splice(+el.dataset.idx, 1); save(); detailModal(x.t, x.r); },
@@ -1671,7 +2138,7 @@ const memberActions = {
   apiGen: async () => { if (!isOwner()) return; const tok = 'xamiy_' + [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join(''); co().apiTokenHash = await C.sha256Hex(tok); co().apiTokenLast4 = tok.slice(-4); save(); modal(T('رمز الـ API', 'API token'), `<div class="wide stack"><p>${T('انسخه الآن — لن يظهر كاملاً مرة أخرى. استخدمه في ترويسة Authorization: Bearer أو كمعامل token.', 'Copy it now — it will not be shown in full again. Use it as Authorization: Bearer or as the token parameter.')}</p><code class="key" dir="ltr">${esc(tok)}</code><div class="actions">${btn(T('نسخ', 'Copy'), 'copy', tok, 'primary')}</div><p dir="ltr"><small>GET https://xpjrqwyqmgphjrgbtaro.supabase.co/functions/v1/bp-api?token=TOKEN</small></p></div>`, null); render(); },
   apiRevoke: () => { if (!isOwner()) return; confirmBox(T('إلغاء رمز الـ API الحالي؟', 'Revoke the current API token?'), () => { delete co().apiTokenHash; delete co().apiTokenLast4; save(); render(); }); },
   dupRow: (id, el) => { const x = rowAction(el); if (!x || !canCreate(x.t) || x.t.view === 'queue') return; pushUndo(T('نسخ سجل', 'Duplicate record')); const copy = JSON.parse(JSON.stringify(x.r)); copy.id = uid(); copy.at = new Date().toISOString(); copy.by = userId(); copy.signs = []; copy.done = !C.flowOf(x.t).length; delete copy.rejected; delete copy.voided; delete copy.hist; delete copy._stockApplied; copy.comments = []; copy.files = []; histPush(copy, 'create'); x.t.rows.splice(x.t.rows.indexOf(x.r) + 1, 0, copy); save(); render(); toast(T('نُسخ السجل', 'Record duplicated')); },
-  bulkDel: () => { const t = tool(view.tool); if (!t || !(isOwner() || level(t) >= 3)) return; const ids = t.rows.filter((r) => view.bsel && view.bsel[r.id]).map((r) => r.id); if (!ids.length) return; confirmBox(T('حذف', 'Delete') + ' ' + ids.length + ' ' + T('سجلاً مختاراً؟', 'selected records?'), () => { pushUndo(T('حذف جماعي', 'Bulk delete')); t.rows.filter((r) => ids.includes(r.id)).forEach((r) => { if (r._stockApplied) stockApply(t, r, -1); }); bpEvent('records.bulkDeleted', t, null, { count: ids.length }); t.rows = t.rows.filter((r) => !ids.includes(r.id)); view.bsel = {}; save(); render(); }); },
+  bulkDel: () => { const t = tool(view.tool); if (!t || !(isOwner() || level(t) >= 3)) return; const ids = t.rows.filter((r) => view.bsel && view.bsel[r.id]).map((r) => r.id); if (!ids.length) return; confirmBox(T('حذف', 'Delete') + ' ' + ids.length + ' ' + T('سجلاً مختاراً؟', 'selected records?'), () => { pushUndo(T('حذف جماعي', 'Bulk delete')); t.rows.filter((r) => ids.includes(r.id)).forEach((r) => { if (r._stockApplied) stockApply(t, r, -1); bpAfterReverse(t, r); }); bpEvent('records.bulkDeleted', t, null, { count: ids.length }); t.rows = t.rows.filter((r) => !ids.includes(r.id)); view.bsel = {}; save(); render(); }); },
   bulkCsv: () => { const t = tool(view.tool); if (!t) return; const sel = t.rows.filter((r) => view.bsel && view.bsel[r.id]); if (!sel.length) return; const lines = [[...t.fields.map(L), T('معتمد', 'Approved')], ...sel.map((r) => [...t.fields.map((f) => plain(t, r, f)), C.isDone(r) ? T('نعم', 'Yes') : T('لا', 'No')])]; download(t.name + '.csv', '\ufeff' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8'); },
   bulkPrint: () => { const t = tool(view.tool); if (!t) return; const sel = t.rows.filter((r) => view.bsel && view.bsel[r.id]); if (sel.length) bpPrintRecords(t, sel); },
   bulkClear: () => { view.bsel = {}; render(); },
@@ -1707,7 +2174,16 @@ const memberActions = {
     else toast(T('لا أحد بالانتظار', 'Nobody is waiting'));
     if (save()) render();
   },
-  full: () => { const el = document.getElementById('queue'); if (el?.requestFullscreen) el.requestFullscreen().catch(() => {}); }
+  full: () => { const el = document.getElementById('queue'); if (el?.requestFullscreen) el.requestFullscreen().catch(() => {}); },
+  convertDoc: (id, el) => { const x = rowAction(el); if (x && x.t.chainNext && !x.r.voided) convertDoc(x.t, x.r, x.t.chainNext); },
+  importOpen: () => { const t = tool(view.tool); if (t && canCreate(t)) importModal(t); },
+  impPreview: () => { const ta = dlg.querySelector('[data-imptext]'); if (ta) impParse(ta.value); },
+  stocktakeOpen: () => { const t = tool(view.tool); if (t && t.stockQty && (isOwner() || level(t) >= 2)) stocktakeModal(t); },
+  couponsOpen: () => { const t = tool(view.tool); if (isOwner() || (t && level(t) >= 3)) couponsModal(); else toast(T('متاح للمالك أو كامل الصلاحية', 'Available to the owner or full permission'), true); },
+  couponToggle: (id) => { const cp = (co().coupons || []).find((x) => x.id === id); if (!cp || !isOwner()) return; cp.active = cp.active === false ? true : false; save(); couponsModal(); },
+  batchAdd: (id, el) => { const x = rowAction(el); if (!x || !(isOwner() || level(x.t) >= 2)) return; const code = (dlg.querySelector('[data-batch-code]')?.value || '').trim(), qty = parseFloat(dlg.querySelector('[data-batch-qty]')?.value), exp = dlg.querySelector('[data-batch-exp]')?.value || ''; if (!code || !(qty > 0)) return toast(T('أدخل رمز الدفعة وكمية صحيحة', 'Enter a batch code and a valid quantity'), true); pushUndo(T('إضافة دفعة', 'Add batch')); (x.r.batches ||= []).push({ id: uid(), code: code.slice(0, 40), qty, exp }); save(); detailModal(x.t, x.r); },
+  batchDel: (id, el) => { const x = rowAction(el); if (!x || !(isOwner() || level(x.t) >= 2)) return; pushUndo(T('حذف دفعة', 'Delete batch')); x.r.batches = (x.r.batches || []).filter((b) => b.id !== el.dataset.batch); save(); detailModal(x.t, x.r); },
+  serialAdd: (id, el) => { const x = rowAction(el); if (!x || !(isOwner() || level(x.t) >= 2)) return; const ta = dlg.querySelector('[data-serial-text]'); const codes = [...new Set(String(ta?.value || '').split(/[\n,;،]+/).map((x) => x.trim()).filter(Boolean))]; if (!codes.length) return; pushUndo(T('إضافة أرقام تسلسلية', 'Add serial numbers')); x.r.serials ||= []; let added = 0; codes.forEach((cd) => { if (!x.r.serials.some((snn) => snn.code === cd)) { x.r.serials.push({ id: uid(), code: cd.slice(0, 60), st: 'in' }); added++; } }); save(); detailModal(x.t, x.r); toast(T('أُضيفت أرقام', 'Serials added') + ': ' + added); }
 };
 const ownerActions = {
   taskAdd: () => taskModal(null),
@@ -1768,7 +2244,15 @@ const ownerActions = {
     allTools().forEach((t) => C.flowOf(t).forEach((s) => { if (s.who.length > 1) s.who = s.who.filter((x) => x !== id); }));
     delete co().prefs?.[id]; save(); render();
   }),
-  backup: () => askCode(T('تنزيل نسخة احتياطية', 'Download backup'), () => download('xamiy-business-pro-' + today() + '.json', JSON.stringify({ app: 'xamiy-business-pro', company: co() }), 'application/json'))
+  backup: () => askCode(T('تنزيل نسخة احتياطية', 'Download backup'), () => download('xamiy-business-pro-' + today() + '.json', JSON.stringify({ app: 'xamiy-business-pro', company: co() }), 'application/json')),
+  payslip: (id) => payslipModal(emp(id)),
+  adv: (id) => empAdvModal(emp(id)),
+  acctManual: () => acctManualModal(),
+  acctLineAdd: () => { const box = dlg.querySelector('[data-acctlines]'); if (box) box.insertAdjacentHTML('beforeend', acctLineHtml()); },
+  acctBackfill: () => acctBackfill(),
+  acctAdd: () => acctAddModal(),
+  assetAdd: () => assetModal(),
+  deprRun: () => deprRun()
 };
 
 const renameDept = (id) => nameModal(T('اسم القسم', 'Section name'), dept(id).name, (name) => { dept(id).name = name; save(); render(); });
@@ -1817,6 +2301,7 @@ document.addEventListener('input', (e) => {
   if (e.target.matches('[data-all]') && e.target.value !== '') e.target.closest('fieldset').querySelectorAll('select:not([data-all])').forEach((s) => (s.value = e.target.value));
 });
 document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-impfile]')) { const f = e.target.files && e.target.files[0]; if (f) { if (f.size > 2 * 1024 * 1024) toast(T('الملف أكبر من 2MB', 'File exceeds 2MB'), true); else { const rd = new FileReader(); rd.onload = () => impParse(String(rd.result || '')); rd.readAsText(f); } } return; }
   if (e.target.matches('[data-attach]')) { bpAttach(e.target); return; }
   if (e.target.matches('[data-bulkrow]')) { const t = tool(view.tool); if (!t) return; view.bsel ||= {}; if (e.target.checked) view.bsel[e.target.dataset.bulkrow] = 1; else delete view.bsel[e.target.dataset.bulkrow]; render(); return; }
   if (e.target.matches('[data-bulkall]')) { const t = tool(view.tool); if (!t) return; view.bsel ||= {}; const on = e.target.checked; document.querySelectorAll('#records [data-bulkrow]').forEach((cb) => { if (on) view.bsel[cb.dataset.bulkrow] = 1; else delete view.bsel[cb.dataset.bulkrow]; }); render(); return; }

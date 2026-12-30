@@ -59,6 +59,32 @@ function real() {
     payroll: (() => { const list = company.employees.filter((x) => x.active && C.num(x.salary) > 0); return { total: list.reduce((a2, x) => a2 + C.num(x.salary), 0), byTitle: group(list, (x) => x.title || T('بدون مسمى', 'No title'), (x) => C.num(x.salary)), top: list.map((x) => ({ label: x.name, v: C.num(x.salary) })).sort((a2, b2) => b2.v - a2.v).slice(0, 8) }; })(),
     hasStock: allTools().some((t) => t.stockQty),
     stockAlerts: allTools().filter((t) => t.stockQty).flatMap((t) => { const qf = t.fields.find((f) => f.k === t.stockQty); if (!qf) return []; return t.rows.filter((r) => !r.voided && !r.rejected && C.num(C.value(company, t, r, qf)) <= C.num(t.lowAt)).map((r) => ({ label: plain(t, r, t.fields[0]) || t.name, tool: t.name, qty: plain(t, r, qf) })); }),
+    expiryAlerts: (() => { const pad = (n) => String(n).padStart(2, '0'); const td = new Date().getFullYear() + '-' + pad(new Date().getMonth() + 1) + '-' + pad(new Date().getDate()); const out = []; allTools().filter((t) => t.stockQty).forEach((t) => (t.rows || []).forEach((r) => (r.batches || []).forEach((b) => { const dd = C.daysBetween ? C.daysBetween(td, b.exp) : null; if (dd != null && dd >= 0 && dd <= 30 && C.num(b.qty) > 0) out.push({ label: (plain(t, r, t.fields[0]) || t.name) + ' · ' + (b.code || ''), tool: t.name, qty: b.exp + ' (' + dd + ')' }); }))); return out.sort((a, b) => a.qty < b.qty ? -1 : 1); })(),
+    crm: (() => {
+      const deals = allTools().filter((t) => t.fields.some((f) => /احتمالية|probability/i.test((f.ar || '') + ' ' + (f.en || ''))));
+      if (!deals.length) return null;
+      const terminal = /فاز|خسر|won|lost/i;
+      const nowD = new Date(), nowM = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0');
+      let openN = 0, weighted = 0, closeMonth = 0;
+      const stages = [];
+      deals.forEach((t) => {
+        const sf = t.fields.find((f) => f.type === 'status');
+        const vf = C.moneyField(company, t);
+        const pf = t.fields.find((f) => /احتمالية|probability/i.test((f.ar || '') + ' ' + (f.en || '')));
+        const df = t.fields.find((f) => f.type === 'date' && /إغلاق|close/i.test((f.ar || '') + ' ' + (f.en || '')));
+        const m = new Map();
+        t.rows.filter((r) => C.isDone(r) && !r.voided && !r.rejected).forEach((r) => {
+          const st = sf ? String(r.values[sf.k] || '') : '';
+          const val = vf ? C.num(C.value(company, t, r, vf)) : 0;
+          const pr = pf ? Math.min(100, Math.max(0, C.num(C.value(company, t, r, pf)))) : 100;
+          const exp = Math.round(val * pr) / 100;
+          m.set(st, (m.get(st) || 0) + exp);
+          if (!terminal.test(st)) { openN++; weighted += exp; if (df && String(r.values[df.k] || '').slice(0, 7) === nowM) closeMonth += exp; }
+        });
+        m.forEach((v, k) => stages.push({ label: k || t.name, v }));
+      });
+      return stages.length ? { stages: stages.sort((a, b) => b.v - a.v), openN, weighted: Math.round(weighted * 100) / 100, closeMonth: Math.round(closeMonth * 100) / 100 } : null;
+    })(),
     records: rows.length, employees: company.employees.filter((e) => e.active).length, departmentsCount: company.depts.length, tools: allTools().length
   };
 }
@@ -81,6 +107,8 @@ function sample() {
     messages: list([T('مؤكدة', 'Confirmed'), T('مقروءة', 'Seen'), T('لم تُقرأ', 'Unread')], [14, 9, 3]),
     payroll: { total: 52000, byTitle: list([T('مبيعات', 'Sales'), T('محاسبة', 'Accounting'), T('مخزن', 'Warehouse')], [26000, 16000, 10000]), top: list([T('موظف ١', 'Employee 1'), T('موظف ٢', 'Employee 2'), T('موظف ٣', 'Employee 3')], [12000, 9500, 8000]) },
     hasStock: true,
+    expiryAlerts: [{ label: T('خضار', 'Vegetables') + ' · B-12', tool: T('الأصناف', 'Items'), qty: '2027-01-05 (12)' }],
+    crm: { stages: [{ label: T('تفاوض', 'Negotiation'), v: 18400 }, { label: T('عرض مقدم', 'Proposal sent'), v: 9200 }, { label: T('جديد', 'New'), v: 4300 }], openN: 7, weighted: 31900, closeMonth: 6400 },
     stockAlerts: [{ label: T('صنف ب', 'Item B'), tool: T('المنتجات', 'Products'), qty: '3' }, { label: T('صنف د', 'Item D'), tool: T('المنتجات', 'Products'), qty: '0' }]
   };
 }
@@ -222,8 +250,25 @@ function vatReport() {
   const inTax = rows.filter((r) => r.c[1] === T('مدخلات', 'Input')).reduce((s2, r) => s2 + r.c[3], 0);
   return { title: T('تقرير ضريبة القيمة المضافة', 'VAT report'), heads: [T('الأداة', 'Tool'), T('الاتجاه', 'Direction'), T('المبلغ الإجمالي', 'Gross amount'), T('الضريبة المدمجة', 'Embedded VAT'), T('الصافي', 'Net')], rows, tots: { c: [T('صافي الضريبة المستحقة (المخرجات − المدخلات)', 'Net VAT due (output − input)'), '', '', outTax - inTax, ''], num: [3] }, note: T('الضريبة مدمجة في المبالغ المسجلة: الضريبة = المبلغ × النسبة ÷ (100 + النسبة). المخرجات: ' + fmt(outTax) + ' · المدخلات: ' + fmt(inTax), 'VAT is embedded in recorded amounts: tax = amount × rate ÷ (100 + rate). Output: ' + fmt(outTax) + ' · Input: ' + fmt(inTax)) };
 }
+function tbReport() {
+  const tb = C.trialBalance(co());
+  const rows = tb.rows.map((m) => ({ c: [m.account.code + ' · ' + (T('ar', 'en') === 'ar' ? m.account.ar : m.account.en), m.bal > 0 ? m.bal : '', m.bal < 0 ? -m.bal : ''], num: [1, 2] }));
+  return { title: T('ميزان المراجعة', 'Trial balance'), heads: [T('الحساب', 'Account'), T('مدين', 'Debit'), T('دائن', 'Credit')], rows, tots: { c: [T('الإجمالي', 'Totals'), tb.totDr, tb.totCr], num: [1, 2] }, note: tb.balanced ? T('متوازن: مجموع المدين يساوي مجموع الدائن.', 'Balanced: total debit equals total credit.') : T('غير متوازن — راجع دفتر اليومية.', 'Out of balance — review the journal.') + ' ' + T('يُحسب من دفتر اليومية كاملاً لا من فترة العرض.', 'Computed from the full journal, not the display period.') };
+}
+function bsReport() {
+  const bs = C.balanceSheet(co());
+  const rows = [];
+  rows.push({ c: [T('الأصول', 'Assets'), '', ''], num: [] });
+  bs.assets.forEach((x) => rows.push({ c: [x.code + ' · ' + (T('ar', 'en') === 'ar' ? x.label : x.en), x.amt, ''], num: [1] }));
+  rows.push({ c: [T('مجموع الأصول', 'Total assets'), bs.totalA, ''], num: [1] });
+  rows.push({ c: [T('الخصوم وحقوق الملكية', 'Liabilities & equity'), '', ''], num: [] });
+  bs.liabilities.forEach((x) => rows.push({ c: [x.code + ' · ' + (T('ar', 'en') === 'ar' ? x.label : x.en), '', x.amt], num: [2] }));
+  bs.equity.forEach((x) => rows.push({ c: [x.code + ' · ' + (T('ar', 'en') === 'ar' ? x.label : x.en), '', x.amt], num: [2] }));
+  rows.push({ c: [T('مجموع الخصوم وحقوق الملكية', 'Total liabilities & equity'), '', bs.totalLE], num: [2] });
+  return { title: T('قائمة المركز المالي', 'Balance sheet'), heads: [T('البند', 'Item'), T('أصول', 'Assets'), T('خصوم وحقوق ملكية', 'Liabilities & equity')], rows, note: (bs.balanced ? T('متوازنة.', 'Balanced.') : T('غير متوازنة بعد — أكمل الترحيل من صفحة المحاسبة.', 'Not balanced yet — finish posting from the Accounting page.')) + ' ' + T('صافي ربح الفترة المحتجز ضمن حقوق الملكية: ', 'Current period profit inside equity: ') + fmt(bs.profit) + '. ' + T('يُحسب من دفتر اليومية كاملاً.', 'Computed from the full journal.') };
+}
 function currentReport() {
-  return state.rpt === 'acct' ? acctReport() : state.rpt === 'aging' ? agingReport() : state.rpt === 'vat' ? vatReport() : plReport();
+  return state.rpt === 'acct' ? acctReport() : state.rpt === 'aging' ? agingReport() : state.rpt === 'vat' ? vatReport() : state.rpt === 'tb' ? tbReport() : state.rpt === 'bs' ? bsReport() : plReport();
 }
 function tbl(r) {
   if (!r.rows.length) return none();
@@ -256,7 +301,7 @@ function stmts() {
   if (state.demo) return '';
   const r = currentReport();
   const { a, b } = stmtRange();
-  const rpts = [['pl', T('الأرباح والخسائر', 'Profit & loss')], ['acct', T('كشف حساب', 'Account statement')], ['aging', T('أعمار المستحقات', 'Aging')], ['vat', T('ضريبة القيمة المضافة', 'VAT')]];
+  const rpts = [['pl', T('الأرباح والخسائر', 'Profit & loss')], ['acct', T('كشف حساب', 'Account statement')], ['aging', T('أعمار المستحقات', 'Aging')], ['vat', T('ضريبة القيمة المضافة', 'VAT')], ['tb', T('ميزان المراجعة', 'Trial balance')], ['bs', T('المركز المالي', 'Balance sheet')]];
   let ctrl = `<label>${T('التقرير', 'Report')}<select data-stmt="rpt">${rpts.map(([v, l]) => `<option value="${v}"${state.rpt === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   if (state.rpt === 'pl' || state.rpt === 'vat') ctrl += `<label>${T('من', 'From')}<input type="date" data-stmt="from" value="${state.from || isoOf(a)}"></label><label>${T('إلى', 'To')}<input type="date" data-stmt="to" value="${state.to || isoOf(b)}"></label>`;
   if (state.rpt === 'acct') ctrl += `<label>${T('النوع', 'Type')}<select data-stmt="acctKind"><option value="client"${r.kind === 'client' ? ' selected' : ''}>${T('عميل', 'Client')}</option><option value="supplier"${r.kind === 'supplier' ? ' selected' : ''}>${T('مورد', 'Supplier')}</option></select></label><label>${T('الطرف', 'Party')}<select data-stmt="acctParty">${(r.parties || []).map((p) => `<option value="${esc(p)}"${state.acctParty === p ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label>`;
@@ -316,7 +361,9 @@ function view() {
     ${panel(T('الموظفون حسب المسمى', 'Employees by job title'), donut(top(d.titles)))}
     ${d.payroll?.total ? panel(T('الرواتب حسب المسمى', 'Payroll by job title'), donut(top(d.payroll.byTitle))) : ''}
     ${d.payroll?.total ? panel(T('أعلى الرواتب', 'Top salaries'), one(d.payroll.top)) : ''}
+    ${d.crm ? panel(T('خط المبيعات (CRM)', 'Sales pipeline (CRM)'), donut(top(d.crm.stages)) + `<div><div class="li"><span>${T('صفقات مفتوحة', 'Open deals')}</span><b>${fmt(d.crm.openN)}</b></div><div class="li"><span>${T('القيمة المتوقعة المرجحة', 'Weighted expected value')}</span><b>${fmt(d.crm.weighted)}</b></div><div class="li"><span>${T('متوقع إغلاقه هذا الشهر', 'Expected to close this month')}</span><b>${fmt(d.crm.closeMonth)}</b></div></div>`) : ''}
     ${d.hasStock ? panel(T('تنبيهات المخزون', 'Low-stock alerts'), d.stockAlerts.length ? `<div>${d.stockAlerts.slice(0, 12).map((a) => `<div class="li"><span>${esc(a.label)}<br><small>${esc(a.tool)}</small></span><b>${esc(a.qty)}</b></div>`).join('')}</div>` : `<p class="muted">${T('لا أصناف دون حد التنبيه.', 'No items below the alert threshold.')}</p>`) : ''}
+    ${d.expiryAlerts?.length ? panel(T('دفعات قاربت على الانتهاء', 'Batches expiring soon'), `<div>${d.expiryAlerts.slice(0, 12).map((a) => `<div class="li"><span>${esc(a.label)}<br><small>${esc(a.tool)}</small></span><b>${esc(a.qty)}</b></div>`).join('')}</div>`) : ''}
     ${panel(T('رسائل XContact', 'XContact messages'), donut(d.messages))}
   </div>${stmts()}`;
 }

@@ -324,5 +324,157 @@ function queueState(t) {
 // Tickets restart at 1 every day.
 const nextTicket = (t, day) => t.rows.filter((r) => String(r.at).slice(0, 10) === day).reduce((m, r) => Math.max(m, num(r.values[t.fields[0].k])), 0) + 1;
 
-window.BPCore = { moneyField, financeKind, rowDate, ledger, rateToBase, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, sha256Hex, fastKeyHash, globalKeyHash, keyClashes, memberSnapshot, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket };
+/* ---------- v96: CSV parsing (quoted cells, delimiter sniffing) ---------- */
+function parseCsv(text) {
+  let s = String(text || '').replace(/^﻿/, '');
+  if (!s.trim()) return [];
+  const firstLine = s.slice(0, s.indexOf('\n') < 0 ? s.length : s.indexOf('\n'));
+  const count = (ch) => firstLine.split(ch).length - 1;
+  const delim = ['\t', ';', ','].sort((a, b) => count(b) - count(a))[0];
+  const rows = [];
+  let row = [], cell = '', inQ = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQ) {
+      if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
+      else cell += ch;
+    } else if (ch === '"' && cell === '') inQ = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && s[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => String(c).trim() !== '')).slice(0, 5000);
+}
+/* ---------- v96: period date math for recurring records ---------- */
+const pad2c = (n) => String(n).padStart(2, '0');
+const isoDay = (d) => d.getFullYear() + '-' + pad2c(d.getMonth() + 1) + '-' + pad2c(d.getDate());
+function parseISODate(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '').slice(0, 10));
+  if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? d : null;
+}
+function addPeriodISO(iso, per, step = 1) {
+  const d = parseISODate(iso);
+  if (!d) return null;
+  const n = Math.max(1, Math.floor(num(step)) || 1);
+  if (per === 'day') d.setDate(d.getDate() + n);
+  else if (per === 'week') d.setDate(d.getDate() + 7 * n);
+  else if (per === 'year') { const day = d.getDate(), y = d.getFullYear() + n; d.setFullYear(y, d.getMonth(), Math.min(day, new Date(y, d.getMonth() + 1, 0).getDate())); }
+  else { // month (default): clamp the day to the target month's length
+    const day = d.getDate(), target = new Date(d.getFullYear(), d.getMonth() + n, 1);
+    d.setFullYear(target.getFullYear(), target.getMonth(), Math.min(day, new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate()));
+  }
+  return isoDay(d);
+}
+const daysBetween = (aISO, bISO) => { const a = parseISODate(aISO), b = parseISODate(bISO); return a && b ? Math.round((b - a) / 864e5) : null; };
+
+/* ---------- v97: stock batches (FEFO allocation, exact restore) ---------- */
+function allocateBatches(batches, qty) {
+  const list = (batches || []).map((b, i) => ({ ...b, _i: i })).filter((b) => num(b.qty) > 0)
+    .sort((x, y) => { const ex = x.exp || '9999-12-31', ey = y.exp || '9999-12-31'; return ex < ey ? -1 : ex > ey ? 1 : x._i - y._i; });
+  let rest = num(qty), alloc = [];
+  list.forEach((b) => {
+    if (rest <= 0) return;
+    const take = Math.round(Math.min(rest, num(b.qty)) * 1000) / 1000;
+    if (take > 0) { alloc.push({ batchId: b.id, code: b.code || '', qty: take, exp: b.exp || '' }); rest = Math.round((rest - take) * 1000) / 1000; }
+  });
+  return { alloc, short: Math.max(0, Math.round(rest * 1000) / 1000) };
+}
+function applyBatchAlloc(batches, alloc, sign) {
+  (alloc || []).forEach((a) => {
+    const b = (batches || []).find((x) => x.id === a.batchId);
+    if (b) b.qty = Math.max(0, Math.round((num(b.qty) + sign * num(a.qty)) * 1000) / 1000);
+  });
+}
+/* ---------- v97: payroll (pure payslip math, never negative net) ---------- */
+const r2 = (x) => Math.round(num(x) * 100) / 100;
+function computePayslip(o) {
+  const base = r2(o.salary), monthHours = num(o.monthHours) > 0 ? num(o.monthHours) : 208, otMul = num(o.otMul) > 0 ? num(o.otMul) : 1.5;
+  const otRate = r2(base / monthHours * otMul), otAmt = r2(num(o.otHours) * otRate), bonus = r2(o.bonus);
+  const gross = r2(base + otAmt + bonus);
+  // Deductions are taken only up to what is payable; any remainder carries forward, never a negative net.
+  const deductionTaken = r2(Math.min(Math.max(0, num(o.deduction)), gross));
+  const advTake = r2(Math.min(Math.max(0, num(o.advanceDue)), Math.max(0, gross - deductionTaken)));
+  return { base, otRate, otAmt, bonus, deduction: deductionTaken, deductionDue: r2(o.deduction), dedCarry: r2(Math.max(0, num(o.deduction) - deductionTaken)), advanceDue: r2(o.advanceDue), advTake, advCarry: r2(Math.max(0, num(o.advanceDue) - advTake)), gross, net: r2(gross - deductionTaken - advTake) };
+}
+/* ---------- v98: double-entry accounting (journal, trial balance, balance sheet) ---------- */
+const ACCT_SEED = [
+  { code: '1110', ar: 'الخزينة (نقدية)', en: 'Cash on hand', type: 'asset' },
+  { code: '1120', ar: 'حساب بنكي', en: 'Bank account', type: 'asset' },
+  { code: '1310', ar: 'المدينون (عملاء)', en: 'Receivables (clients)', type: 'asset' },
+  { code: '1410', ar: 'الأصول الثابتة', en: 'Fixed assets', type: 'asset' },
+  { code: '1420', ar: 'مجمع الإهلاك', en: 'Accumulated depreciation', type: 'asset' },
+  { code: '1510', ar: 'المخزون', en: 'Inventory', type: 'asset' },
+  { code: '2110', ar: 'ضريبة مستحقة', en: 'VAT payable', type: 'liability' },
+  { code: '2210', ar: 'الدائنون (موردون)', en: 'Payables (suppliers)', type: 'liability' },
+  { code: '3110', ar: 'رأس المال', en: 'Capital', type: 'equity' },
+  { code: '4100', ar: 'الإيرادات', en: 'Revenue', type: 'revenue' },
+  { code: '5100', ar: 'مصروفات تشغيلية', en: 'Operating expenses', type: 'expense' },
+  { code: '5200', ar: 'الرواتب والأجور', en: 'Salaries and wages', type: 'expense' },
+  { code: '5300', ar: 'مصروف الإهلاك', en: 'Depreciation expense', type: 'expense' }
+];
+function ensureChart(co) {
+  co.accounts = Array.isArray(co.accounts) ? co.accounts : [];
+  ACCT_SEED.forEach((s) => { if (!co.accounts.some((a) => a.code === s.code)) co.accounts.push({ id: uid(), ...s }); });
+  return co.accounts;
+}
+const acctByCode = (co, code) => ensureChart(co).find((a) => a.code === code) || null;
+/* lines: [{code|a|accountId, d|debit, c|credit}] — must balance to the cent, at least two lines. */
+function postJournal(co, o) {
+  const chart = ensureChart(co);
+  co.journal = Array.isArray(co.journal) ? co.journal : [];
+  const lines = (o.lines || []).map((l) => {
+    const acc = l.code ? chart.find((a) => a.code === l.code) : chart.find((a) => a.id === (l.a || l.accountId));
+    return acc ? { a: acc.id, d: r2(l.d != null ? l.d : l.debit), c: r2(l.c != null ? l.c : l.credit) } : null;
+  }).filter((l) => l && (l.d > 0 || l.c > 0));
+  if (lines.length < 2) return null;
+  const dr = r2(lines.reduce((s, l) => s + l.d, 0)), cr = r2(lines.reduce((s, l) => s + l.c, 0));
+  if (!(dr > 0) || Math.abs(dr - cr) > 0.005) return null;
+  const entry = { id: uid(), at: o.at || new Date().toISOString(), ref: o.ref || ('JE-' + String(co.journal.length + 1).padStart(4, '0')), desc: o.desc || '', lines, src: o.src || null, by: o.by || '', reversalOf: o.reversalOf || null };
+  co.journal.push(entry);
+  return entry;
+}
+function reverseJournal(co, entryId, by) {
+  co.journal = Array.isArray(co.journal) ? co.journal : [];
+  const orig = co.journal.find((e) => e.id === entryId);
+  if (!orig || orig.reversalOf) return null;
+  const done = co.journal.find((e) => e.reversalOf === entryId);
+  if (done) return done;
+  const rev = postJournal(co, { at: new Date().toISOString(), ref: 'REV-' + orig.ref, desc: orig.desc || '', by: by || '', lines: orig.lines.map((l) => ({ a: l.a, d: l.c, c: l.d })), src: orig.src ? { ...orig.src, reversal: true } : null, reversalOf: orig.id });
+  if (rev) orig.reversed = true;
+  return rev;
+}
+const journalForSrc = (co, toolId, rowId) => (co.journal || []).filter((e) => e.src && e.src.toolId === toolId && e.src.rowId === rowId && !e.reversalOf);
+function acctBalances(co) {
+  const chart = ensureChart(co), map = new Map(chart.map((a) => [a.id, { account: a, dr: 0, cr: 0 }]));
+  (co.journal || []).forEach((e) => (e.lines || []).forEach((l) => { const m = map.get(l.a); if (m) { m.dr = r2(m.dr + num(l.d)); m.cr = r2(m.cr + num(l.c)); } }));
+  return [...map.values()].map((m) => ({ ...m, bal: r2(m.dr - m.cr) }));
+}
+function trialBalance(co) {
+  const rows = acctBalances(co).filter((m) => m.dr || m.cr);
+  const totDr = r2(rows.reduce((s, m) => s + Math.max(0, m.bal), 0)), totCr = r2(rows.reduce((s, m) => s + Math.max(0, -m.bal), 0));
+  return { rows, totDr, totCr, balanced: Math.abs(totDr - totCr) <= 0.005 };
+}
+function balanceSheet(co) {
+  const bals = acctBalances(co);
+  const pick = (types, sign) => bals.filter((m) => types.includes(m.account.type)).map((m) => ({ label: m.account.ar, en: m.account.en, code: m.account.code, amt: r2(sign * m.bal) })).filter((x) => x.amt !== 0);
+  const assets = pick(['asset'], 1);
+  const liabilities = pick(['liability'], -1);
+  const equity = pick(['equity'], -1);
+  const rev = bals.filter((m) => m.account.type === 'revenue').reduce((s, m) => s - m.bal, 0);
+  const exp = bals.filter((m) => m.account.type === 'expense').reduce((s, m) => s + m.bal, 0);
+  const profit = r2(rev - exp);
+  if (profit !== 0) equity.push({ label: 'أرباح الفترة المحتجزة', en: 'Retained earnings (current period)', code: '3200', amt: profit });
+  const totalA = r2(assets.reduce((s, x) => s + x.amt, 0));
+  const totalLE = r2(liabilities.reduce((s, x) => s + x.amt, 0) + equity.reduce((s, x) => s + x.amt, 0));
+  return { assets, liabilities, equity, totalA, totalLE, balanced: Math.abs(totalA - totalLE) <= 0.005, profit };
+}
+/* ---------- v98: loyalty points ---------- */
+const pointsFor = (amount, per = 10) => { const p = num(per); return p > 0 ? Math.floor(Math.max(0, num(amount)) / p) : 0; };
+
+window.BPCore = { moneyField, financeKind, rowDate, ledger, rateToBase, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, sha256Hex, fastKeyHash, globalKeyHash, keyClashes, memberSnapshot, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket, parseCsv, pad2c, isoDay, parseISODate, addPeriodISO, daysBetween, allocateBatches, applyBatchAlloc, computePayslip, r2, ACCT_SEED, ensureChart, acctByCode, postJournal, reverseJournal, journalForSrc, acctBalances, trialBalance, balanceSheet, pointsFor };
 })();
