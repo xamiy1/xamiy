@@ -840,3 +840,14 @@ dialog::backdrop{backdrop-filter:none}
 
 /* Visual QA fix: desktop editor grid — stage column forced wider than its track (minmax(auto,1fr) trap) */
 .pres-stagecol,.pres-insp{min-width:0}
+
+/* v78: sidebar group collapse — thin elegant chevrons */
+.sep.shead{display:flex;align-items:center;gap:.4rem;width:100%;text-align:start;background:none;border:0;cursor:pointer;font:inherit;font-size:.72rem;font-weight:700;color:var(--mu);padding:.9rem .7rem .25rem;opacity:.8}
+.shead .chev,.schev .chev{width:14px;height:14px;flex:none;transition:transform .25s ease}
+[data-a="sgroup"][aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.schev{display:inline-flex;margin-inline-start:.15rem;cursor:pointer;color:var(--mu)}
+.schev .chev{opacity:.85}
+.sitems{animation:sinfade .25s ease}
+.sitems.closed{display:none}
+@keyframes sinfade{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.shell.mini .schev{display:none}

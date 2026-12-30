@@ -594,6 +594,9 @@ function navItems() {
   return { main, manage };
 }
 const SIDE_KEY = 'xamiy-side-collapsed';
+const SIDE_GKEY = 'xamiy-bp-sideg';
+let sideClosed = {};
+try { sideClosed = JSON.parse(localStorage.getItem(SIDE_GKEY) || '{}') || {}; } catch (e) { sideClosed = {}; }
 let mini = false;
 try { mini = localStorage.getItem(SIDE_KEY) === '1'; } catch (e) {}
 function toggleSide() {
@@ -606,16 +609,17 @@ function toggleSide() {
 }
 function shell(body) {
   const c = co(), { main, manage } = navItems();
-  const item = ([v, icon, text, count]) => `<button class="nav ${view.name === v ? 'on' : ''}" data-a="go" data-id="${v}" title="${esc(text)}">${I(icon)}<span>${text}</span>${count ? `<b class="count">${count}</b>` : ''}</button>`;
+  const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const item = ([v, icon, text, count], firstMain) => `<button class="nav ${view.name === v ? 'on' : ''}" data-a="go" data-id="${v}" title="${esc(text)}">${I(icon)}<span>${text}</span>${count ? `<b class="count">${count}</b>` : ''}${firstMain ? `<span class="schev" data-a="sgroup" data-id="main" role="button" tabindex="-1" aria-expanded="${!sideClosed.main}" aria-label="${T('إظهار/إخفاء الأقسام', 'Show/hide sections')}">${CHEV}</span>` : ''}</button>`;
+  const cosBtn = isOwner() ? `<button class="nav" data-a="coswitch">${I('building')}<span>${T('تبديل الشركة / إضافة نشاط', 'Switch company / add business')}</span></button>` : '';
   const user = isOwner() ? c.owner : me().name;
   return `<div class="shell ${drawer ? 'open' : ''} ${mini ? 'mini' : ''}">
     <aside class="side" aria-label="${T('القائمة', 'Menu')}">
       <div class="sidehead">${brand}${ibtn('x', T('إغلاق القائمة', 'Close menu'), 'drawer', '', 'only-mobile')}</div>
       <div class="cocard" title="${esc(c.name)}"><span class="avatar">${esc([...c.name][0] || 'X')}</span><div><b>${esc(c.name)}</b><small>${esc(L(CAT.industries.find((i) => i.id === c.industry) || { ar: c.industry }))}</small></div></div>
-      <nav>${main.map(item).join('')}
-        ${manage.length ? `<div class="sep">${T('إدارة النظام', 'Manage')}</div>${manage.map(item).join('')}` : ''}
-        ${isOwner() ? `<button class="nav" data-a="coswitch">${I('building')}<span>${T('تبديل الشركة / إضافة نشاط', 'Switch company / add business')}</span></button>` : ''}<div class="sep">${T('الأقسام', 'Departments')}</div>
-        ${myDepts().map((d) => `<button class="nav ${view.dept === d.id ? 'on' : ''}" data-a="dept" data-id="${d.id}" title="${esc(d.name)}">${I('folder')}<span>${esc(d.name)}</span></button>`).join('') || `<p class="muted small">${T('لا توجد أقسام بعد', 'No departments yet')}</p>`}
+      <nav>${main.length ? item(main[0], main.length > 1) + `<div class="sitems${sideClosed.main ? ' closed' : ''}" data-g="main">${main.slice(1).map((p) => item(p)).join('')}</div>` : ''}
+        ${manage.length ? `<button type="button" class="sep shead" data-a="sgroup" data-id="manage" aria-expanded="${!sideClosed.manage}"><span>${T('إدارة النظام', 'Manage')}</span>${CHEV}</button><div class="sitems${sideClosed.manage ? ' closed' : ''}" data-g="manage">${manage.map((p) => item(p)).join('')}${cosBtn}</div>` : cosBtn}
+        <button type="button" class="sep shead" data-a="sgroup" data-id="depts" aria-expanded="${!sideClosed.depts}"><span>${T('الأقسام', 'Departments')}</span>${CHEV}</button><div class="sitems${sideClosed.depts ? ' closed' : ''}" data-g="depts">${myDepts().map((d) => `<button class="nav ${view.dept === d.id ? 'on' : ''}" data-a="dept" data-id="${d.id}" title="${esc(d.name)}">${I('folder')}<span>${esc(d.name)}</span></button>`).join('') || `<p class="muted small">${T('لا توجد أقسام بعد', 'No departments yet')}</p>`}</div>
       </nav>
       <div class="sidefoot">${item(['settings', 'gear', T('المظهر والإعدادات', 'Appearance')])}<button class="nav" data-a="logout" title="${T('تسجيل الخروج', 'Log out')}">${I('out')}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div>
     </aside>
@@ -1240,6 +1244,7 @@ const memberActions = {
   coquick: () => { if (!isOwner()) return; closeModal(); setSession(null); go('quick'); },
   coreg: () => { if (!isOwner()) return; closeModal(); setSession(null); go('register'); },
   sideToggle: () => toggleSide(),
+  sgroup: (gid) => { sideClosed[gid] = !sideClosed[gid]; try { localStorage.setItem(SIDE_GKEY, JSON.stringify(sideClosed)); } catch (e) {} document.querySelectorAll('[data-g="' + gid + '"]').forEach((n) => n.classList.toggle('closed', !!sideClosed[gid])); document.querySelectorAll('[data-a="sgroup"][data-id="' + gid + '"]').forEach((n) => n.setAttribute('aria-expanded', String(!sideClosed[gid]))); },
   drawer: () => { drawer = !drawer; app.querySelector('.shell')?.classList.toggle('open', drawer); document.body.style.overflow = drawer && innerWidth <= 900 ? 'hidden' : ''; },
   logout: () => { if (!isOwner()) office.leave(session.employee); bpSetMemberKey(''); setSession(null); try { sessionStorage.removeItem(BP_VIEW_KEY); } catch (e) {} closeModal(); contact.clear(); stats.reset(); go('home'); },
   dept: (id) => go('dept', { dept: id }),
