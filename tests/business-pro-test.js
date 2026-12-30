@@ -337,7 +337,11 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   const h = d.documentElement;
   assert(h.dataset.theme === 'light' && h.dataset.bg === 'mesh' && h.style.getPropertyValue('--a') === '#22c55e' && h.style.getPropertyValue('--f').includes('Tajawal'));
   click('drawer'); assert($('.shell.open'));
-  click('lang'); assert.strictEqual(h.dir, 'ltr'); noEmoji();
+  // v74: language globe removed from the BP top bar; language follows the stored preference (delegated handler retained)
+  assert(!d.querySelector('[data-a="lang"]'), 'no lang button in BP top bar (v74)');
+  w.localStorage.setItem('xamiy-bp-lang', 'en');
+  const lb = d.createElement('button'); lb.dataset.a = 'lang'; d.body.appendChild(lb); lb.click(); lb.remove();
+  assert.strictEqual(h.dir, 'ltr'); noEmoji();
   ok('custom statistics, appearance, drawer and English');
 
   // statistics: many charts, sample preview never stored
