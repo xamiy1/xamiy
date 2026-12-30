@@ -41,21 +41,36 @@ Deno.serve(async (req) => {
   // ---- scheduled mode: send latest stored snapshot to every active subscriber
   if (payload.cron && (isService || cronOk)) {
     if (!RESEND_KEY) return jsonRes({ configured: false });
-    const rRes = await fetch(SUPABASE_URL + "/rest/v1/email_reports?active=eq.true&select=user_id,recipient", { headers: H });
+    // Chunked + concurrent so weekly runs scale: PAGE subscribers per
+    // invocation (8 in parallel), then continue via waitUntil self-invocation
+    // with a user_id cursor. pg_cron starts each run at the first page.
+    const PAGE = 200;
+    const after = String(payload.after || "");
+    let q = SUPABASE_URL + "/rest/v1/email_reports?active=eq.true&select=user_id,recipient&order=user_id.asc&limit=" + PAGE;
+    if (after) q += "&user_id=gt." + encodeURIComponent(after);
+    const rRes = await fetch(q, { headers: H });
     if (!rRes.ok) return jsonRes({ error: "db read failed" }, 500);
-    const subs = await rRes.json();
+    const subs: any[] = await rRes.json();
     let sent = 0;
-    for (const s of subs || []) {
-      if (!s.recipient) continue;
-      const snapRes = await fetch(SUPABASE_URL + "/rest/v1/report_snapshots?user_id=eq." + encodeURIComponent(s.user_id) + "&order=week.desc&limit=1&select=summary", { headers: H });
-      if (!snapRes.ok) continue;
-      const snaps = await snapRes.json();
+    const work = async (s: any) => {
+      if (!s.recipient) return;
+      const snapRes = await fetch(SUPABASE_URL + "/rest/v1/report_snapshots?user_id=eq." + encodeURIComponent(s.user_id) + "&order=week.desc&limit=1&select=summary", { headers: H }).catch(() => null);
+      if (!snapRes || !snapRes.ok) return;
+      const snaps = await snapRes.json().catch(() => null);
       const summary = snaps?.[0]?.summary;
-      if (!summary) continue;
+      if (!summary) return;
       const r = await sendMail(s.recipient, "XAMİY Report", summaryHtml(summary));
       if (r.ok) sent++;
+    };
+    let wi = 0;
+    await Promise.all(Array.from({ length: Math.min(8, Math.max(1, subs.length)) }, async () => { while (wi < subs.length) { const cur = subs[wi++]; await work(cur); } }));
+    const done = subs.length < PAGE;
+    if (!done) {
+      const lastId = String(subs[subs.length - 1].user_id || "");
+      const cont = fetch(SUPABASE_URL + "/functions/v1/email-report", { method: "POST", headers: { ...H, apikey: SERVICE_KEY, "x-cron-secret": CRON_SECRET, "Content-Type": "application/json" }, body: JSON.stringify({ cron: true, after: lastId }) }).catch(() => {});
+      try { (globalThis as any).EdgeRuntime?.waitUntil(cont); } catch (e) { await cont; }
     }
-    return jsonRes({ sent, total: (subs || []).length });
+    return jsonRes({ sent, processed: subs.length, continuing: !done });
   }
   let userId: string | null = null, userEmail = "";
   if (!isService) {

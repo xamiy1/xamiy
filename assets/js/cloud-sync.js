@@ -7,6 +7,7 @@
   var BP_KEY = 'xamiy-business-pro-v1';
   var client = null, clientKey = '', uid = null, email = null;
   var bpSnapshot = '', lastPush = 0, pushing = false, suppress = false;
+  var noticesChan = null;
 
   function cfg() { return (typeof window !== 'undefined' && window.XAM_SUPA) || {}; }
   function enabled() {
@@ -647,6 +648,25 @@
     } catch (e) { pushToast('pushFail', true); }
   };
   try { if ('serviceWorker' in navigator && 'PushManager' in window) { let __pt = 0; const __piv = setInterval(() => { const __el = document.getElementById('pushStatus'); if (__el) { clearInterval(__piv); navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((s) => { if (s) pushSetStatus('pushStatusOn'); else pushSetStatus('pushStatusOff'); }).catch(() => {}); } else if (++__pt > 60) clearInterval(__piv); }, 1000); } } catch (e) {}
+  function startNoticesRt() {
+    if (!uid || noticesChan) return;
+    var cl = getClient(); if (!cl) return;
+    try {
+      noticesChan = cl.channel('xamiy-inbox-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'inbox_messages', filter: 'user_id=eq.' + uid }, function (payload) {
+        var m = payload && payload.new; if (!m || !m.id) return;
+        try { if (typeof notifyXamiy === 'function') notifyXamiy('system', m.title || 'XAMİY', m.body || ''); } catch (e) {}
+        try { if (typeof toast === 'function') toast((m.title || 'XAMİY') + ' — ' + (m.body || '')); } catch (e) {}
+        try { if (window.XCloudExtra && window.XCloudExtra.markNoticesRead) window.XCloudExtra.markNoticesRead([m.id]); } catch (e) {}
+      }).subscribe(function (st) { if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { try { cl.removeChannel(noticesChan); } catch (e) {} noticesChan = null; } });
+    } catch (e) { noticesChan = null; }
+  }
+
+  function stopNoticesRt() {
+    if (!noticesChan) return;
+    try { var cl = getClient(); if (cl) cl.removeChannel(noticesChan); } catch (e) {}
+    noticesChan = null;
+  }
+
   async function pushNow() {
     var cl = getClient(); if (!cl) return false;
     try {
@@ -700,7 +720,7 @@
       cl.auth.onAuthStateChange(function (ev, sess) {
         try {
           var usr = sess && sess.user;
-          if (usr) { uid = usr.id; email = usr.email; }
+          if (usr) { uid = usr.id; email = usr.email; try { startNoticesRt(); } catch (e) {} } else { try { stopNoticesRt(); } catch (e) {} }
           if (ev === 'PASSWORD_RECOVERY') {
             if (typeof window !== 'undefined' && window.xOnRecovery) window.xOnRecovery();
             return;
@@ -718,6 +738,7 @@
       var usr = ses && ses.data && ses.data.session && ses.data.session.user;
       if (usr && typeof S !== 'undefined' && S.sess === usr.email) {
         uid = usr.id; email = usr.email;
+        try { startNoticesRt(); } catch (e) {}
         window.__xBootPullPending = 1;
         try {
           if (!window.__xDirty) await pullAll(uid, usr.email, '');
