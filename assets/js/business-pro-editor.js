@@ -128,6 +128,13 @@ const CURRS = ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR', 'KWD', 'EGP', 'TRY', 'J
         ${select(T('العملة', 'Currency'), 'cur', [['', T('عملة الشركة', 'Company currency')], ...CURRS.map((c) => [c, c])], t.cur || '', 'data-insp="cur"')}
         <label><span>${T('سعر الصرف إلى عملة الشركة', 'Rate to company currency')}</span><input type="number" step="any" min="0" data-insp="rate" value="${esc(t.rate ?? '')}" placeholder="1"></label>
         <label><span>${T('نسبة الضريبة %', 'VAT rate %')}</span><input type="number" step="any" min="0" max="100" data-insp="vat" value="${esc(t.vat ?? '')}" placeholder="0"></label>
+        <h4>${T('المخزون', 'Stock')}</h4>
+        ${select(T('حركة مخزون — الصنف المرتبط', 'Stock movement — linked item'), 'stkItem', [['', '—'], ...t.fields.filter((f) => f.type === 'link').map((f) => [f.k, L(f)])], t.stockMove?.item || '', 'data-insp="stkItem"')}
+        ${select(T('حقل الكمية في هذه الأداة', 'Quantity field in this tool'), 'stkQty', [['', '—'], ...t.fields.filter((f) => ['number', 'money'].includes(f.type)).map((f) => [f.k, L(f)])], t.stockMove?.qty || '', 'data-insp="stkQty"')}
+        ${select(T('اتجاه الحركة', 'Movement direction'), 'stkDir', [['in', T('إدخال إلى المخزون', 'Into stock')], ['out', T('إخراج من المخزون', 'Out of stock')]], t.stockMove?.dir || 'in', 'data-insp="stkDir"')}
+        ${select(T('حقل كمية المخزون (عندما تكون هذه الأداة أصنافاً)', 'Stock quantity field (when this tool holds items)'), 'stockQty', [['', '—'], ...t.fields.filter((f) => ['number', 'money'].includes(f.type)).map((f) => [f.k, L(f)])], t.stockQty || '', 'data-insp="stockQty"')}
+        <label><span>${T('حد تنبيه انخفاض المخزون', 'Low-stock alert threshold')}</span><input type="number" step="any" min="0" data-insp="lowAt" value="${esc(t.lowAt ?? '')}" placeholder="0"></label>
+        <p class="muted">${T('عند اعتماد سجل حركة مرتبط يُعدَّل مخزون الصنف مرة واحدة، ويُعكَس عند الإبطال أو الحذف. تعديل كمية سجل معتمد لاحقاً لا يعيد الضبط.', 'When a linked movement record is approved, item stock adjusts once, and reverses on void or delete. Editing an approved record later does not re-adjust.')}</p>
         <div><span class="lbl">${T('لون البطاقة', 'Card color')}</span><div class="actions">${COLORS.map((c, i) => `<button type="button" class="swatch sm ${t.color === c ? 'on' : ''}" style="background:${c}" data-a="edColor" data-id="${c}" aria-label="${T('لون', 'Color')} ${i + 1}"></button>`).join('')}</div></div>
       </div>
       <h4>${T('الحقول', 'Fields')}</h4>
@@ -270,6 +277,9 @@ const CURRS = ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR', 'KWD', 'EGP', 'TRY', 'J
       if (el.dataset.insp === 'cur') { if (v) t.cur = v; else delete t.cur; save(); return render(); }
       if (el.dataset.insp === 'rate') { const r = parseFloat(v); if (r > 0) t.rate = r; else delete t.rate; save(); return render(); }
       if (el.dataset.insp === 'vat') { const r = parseFloat(v); if (r > 0 && r <= 100) t.vat = r; else delete t.vat; save(); return render(); }
+      if (el.dataset.insp === 'stkItem' || el.dataset.insp === 'stkQty' || el.dataset.insp === 'stkDir') { t.stockMove = t.stockMove || {}; if (el.dataset.insp === 'stkItem') { if (v) t.stockMove.item = v; else delete t.stockMove.item; } else if (el.dataset.insp === 'stkQty') { if (v) t.stockMove.qty = v; else delete t.stockMove.qty; } else t.stockMove.dir = v || 'in'; if (!t.stockMove.item || !t.stockMove.qty) delete t.stockMove; save(); return render(); }
+      if (el.dataset.insp === 'stockQty') { if (v) t.stockQty = v; else delete t.stockQty; save(); return render(); }
+      if (el.dataset.insp === 'lowAt') { const r = parseFloat(v); if (r > 0) t.lowAt = r; else delete t.lowAt; save(); return render(); }
       if (el.dataset.insp === 'req') { const f = t.fields.find((x) => x.k === el.dataset.k); if (f) { if (el.checked) f.req = 1; else delete f.req; } save(); return render(); }
       if (!v) return render();
       if (el.dataset.insp === 'name') t.name = v;

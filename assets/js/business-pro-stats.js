@@ -56,6 +56,9 @@ function real() {
     titles: group(company.employees.filter((e) => e.active), (e) => e.title || T('بدون مسمى', 'No title'), () => 1),
     signers: group(signs, (s) => s.name, () => 1),
     messages: ui.messageSummary(),
+    payroll: (() => { const list = company.employees.filter((x) => x.active && C.num(x.salary) > 0); return { total: list.reduce((a2, x) => a2 + C.num(x.salary), 0), byTitle: group(list, (x) => x.title || T('بدون مسمى', 'No title'), (x) => C.num(x.salary)), top: list.map((x) => ({ label: x.name, v: C.num(x.salary) })).sort((a2, b2) => b2.v - a2.v).slice(0, 8) }; })(),
+    hasStock: allTools().some((t) => t.stockQty),
+    stockAlerts: allTools().filter((t) => t.stockQty).flatMap((t) => { const qf = t.fields.find((f) => f.k === t.stockQty); if (!qf) return []; return t.rows.filter((r) => !r.voided && !r.rejected && C.num(C.value(company, t, r, qf)) <= C.num(t.lowAt)).map((r) => ({ label: plain(t, r, t.fields[0]) || t.name, tool: t.name, qty: plain(t, r, qf) })); }),
     records: rows.length, employees: company.employees.filter((e) => e.active).length, departmentsCount: company.depts.length, tools: allTools().length
   };
 }
@@ -75,7 +78,10 @@ function sample() {
     departments: list([T('المبيعات', 'Sales'), T('المالية', 'Finance'), T('التشغيل', 'Operations'), T('الإدارة', 'Management')], [252, 118, 104, 44]),
     titles: list([T('مبيعات', 'Sales'), T('محاسبة', 'Accounting'), T('مخزن', 'Warehouse'), T('إدارة', 'Management')], [4, 2, 2, 1]),
     signers: list([T('مدير المبيعات', 'Sales manager'), T('المحاسب', 'Accountant')], [342, 318]),
-    messages: list([T('مؤكدة', 'Confirmed'), T('مقروءة', 'Seen'), T('لم تُقرأ', 'Unread')], [14, 9, 3])
+    messages: list([T('مؤكدة', 'Confirmed'), T('مقروءة', 'Seen'), T('لم تُقرأ', 'Unread')], [14, 9, 3]),
+    payroll: { total: 52000, byTitle: list([T('مبيعات', 'Sales'), T('محاسبة', 'Accounting'), T('مخزن', 'Warehouse')], [26000, 16000, 10000]), top: list([T('موظف ١', 'Employee 1'), T('موظف ٢', 'Employee 2'), T('موظف ٣', 'Employee 3')], [12000, 9500, 8000]) },
+    hasStock: true,
+    stockAlerts: [{ label: T('صنف ب', 'Item B'), tool: T('المنتجات', 'Products'), qty: '3' }, { label: T('صنف د', 'Item D'), tool: T('المنتجات', 'Products'), qty: '0' }]
   };
 }
 
@@ -288,6 +294,7 @@ function view() {
     ${kpi(T('السجلات', 'Records'), fmt(d.records))}
     ${kpi(T('بانتظار التوقيع', 'Waiting signatures'), fmt(d.status[1].v))}
     ${kpi(T('الموظفون النشطون', 'Active employees'), fmt(d.employees))}
+    ${d.payroll?.total ? kpi(T('رواتب شهرية', 'Monthly payroll'), fmt(d.payroll.total)) : ''}
     ${kpi(T('الأقسام', 'Departments'), fmt(d.departmentsCount))}
     ${kpi(T('الأدوات', 'Tools'), fmt(d.tools))}
     ${kpi(T('عمليات مالية', 'Money operations'), fmt(d.operations))}
@@ -306,6 +313,9 @@ function view() {
     ${panel(T('عدد السجلات حسب الشهر', 'Records per month'), one(d.months.map((m) => ({ label: m.label, v: m.count }))))}
     ${panel(T('التواقيع حسب الموظف', 'Signatures by employee'), one(d.signers.slice(0, 8)))}
     ${panel(T('الموظفون حسب المسمى', 'Employees by job title'), donut(top(d.titles)))}
+    ${d.payroll?.total ? panel(T('الرواتب حسب المسمى', 'Payroll by job title'), donut(top(d.payroll.byTitle))) : ''}
+    ${d.payroll?.total ? panel(T('أعلى الرواتب', 'Top salaries'), one(d.payroll.top)) : ''}
+    ${d.hasStock ? panel(T('تنبيهات المخزون', 'Low-stock alerts'), d.stockAlerts.length ? `<div>${d.stockAlerts.slice(0, 12).map((a) => `<div class="li"><span>${esc(a.label)}<br><small>${esc(a.tool)}</small></span><b>${esc(a.qty)}</b></div>`).join('')}</div>` : `<p class="muted">${T('لا أصناف دون حد التنبيه.', 'No items below the alert threshold.')}</p>`) : ''}
     ${panel(T('رسائل XContact', 'XContact messages'), donut(d.messages))}
   </div>${stmts()}`;
 }
