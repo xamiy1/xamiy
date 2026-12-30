@@ -116,7 +116,7 @@ function calc(expr, values) {
 /* ---------- linked values ---------- */
 const allTools = (company) => company.depts.flatMap((d) => d.tools);
 const toolById = (company, id) => allTools(company).find((t) => t.id === id);
-const isDone = (row) => row.done !== false;
+const isDone = (row) => row.done !== false && !row.voided;
 const doneRows = (t) => t.rows.filter(isDone);
 const COMPUTED = ['formula', 'rollup', 'lookup'];
 
@@ -184,7 +184,7 @@ function sign(t, row, step, who, name) {
 }
 // After the owner edits the steps, records whose remaining steps were removed become final.
 function settle(t) {
-  t.rows.forEach((r) => { if (!isDone(r) && !r.rejected && !nextStep(t, r)) r.done = true; });
+  t.rows.forEach((r) => { if (!isDone(r) && !r.rejected && !r.voided && !nextStep(t, r)) r.done = true; });
 }
 
 /* ---------- finance ---------- */

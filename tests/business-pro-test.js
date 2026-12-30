@@ -330,7 +330,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   await until(() => d.querySelectorAll('.widget').length === before + 1 && $('.widget.s4 .chart rect'), 'chart');
   const added = comp().prefs.owner.widgets.at(-1).id;
   click('wUp', added); assert.strictEqual(comp().prefs.owner.widgets.at(-2).id, added);
-  click('wDel', added); assert.strictEqual(d.querySelectorAll('.widget').length, before);
+  click('wDel', added); submit({}); await until(() => !d.querySelector('#bp-dlg').open, 'widget delete confirmed'); assert.strictEqual(d.querySelectorAll('.widget').length, before);
   noEmoji();
   click('go', 'settings');
   click('ui', 'light'); click('ui', '#22c55e'); click('ui', 'Tajawal'); click('ui', 'mesh');
@@ -338,7 +338,7 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   assert(h.dataset.theme === 'light' && h.dataset.bg === 'mesh' && h.style.getPropertyValue('--a') === '#22c55e' && h.style.getPropertyValue('--f').includes('Tajawal'));
   click('drawer'); assert($('.shell.open'));
   // v74: language globe removed from the BP top bar; language follows the stored preference (delegated handler retained)
-  assert(!d.querySelector('[data-a="lang"]'), 'no lang button in BP top bar (v74)');
+  assert(!d.querySelector('.bar [data-a="lang"]'), 'no lang button in BP top bar (v74)');
   w.localStorage.setItem('xamiy-bp-lang', 'en');
   const lb = d.createElement('button'); lb.dataset.a = 'lang'; d.body.appendChild(lb); lb.click(); lb.remove();
   assert.strictEqual(h.dir, 'ltr'); noEmoji();
