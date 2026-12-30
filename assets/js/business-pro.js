@@ -184,7 +184,15 @@ function doRedo() {
 const lateTasks = () => (((co() || {}).tasks) || []).filter((t) => !t.done && t.due && t.due < today());
 /* ---------- unified XAMİY account (main site) ---------- */
 function mainAccount() { try { const d = JSON.parse(localStorage.getItem('xamiy')); if (d && d.sess && d.users && d.users[d.sess]) return { email: d.sess, user: d.users[d.sess] }; } catch (e) {} return null; }
-function entitledMain(u) { if (!u) return false; if (Array.isArray(u.secs)) return u.secs.includes('businesspro'); return !!(u.setup || u.plan); }
+function bpRankOf(u) { try { if (!u || !u.proUntil || new Date(u.proUntil) <= new Date()) return 0; const p = u.plan || ''; if (p === 'normal') return 1; if (p === 'medium') return 2; return 3; } catch (e) { return 0; } }
+function bpTrialOk(u) { try { if (!u) return false; const r = bpRankOf(u); if (r >= 2) return true; if (r !== 1) return false; const st = u.bpTrialStart ? new Date(u.bpTrialStart) : (u.planSince ? new Date(u.planSince) : null); if (!st || isNaN(st)) return false; return Date.now() < st.getTime() + 3 * 864e5 + 12 * 36e5; } catch (e) { return false; } }
+function entitledMain(u) {
+  if (!u) return false;
+  if (bpTrialOk(u)) return true; // same rule as the main app's entitled(): Medium+ full, Normal 3-day trial + 12h grace
+  // Legacy records from before the plan system (secs was the entitlement, no trial footprint on the record).
+  if (!u.proUntil && !u.planSince && !u.bpTrialStart && Array.isArray(u.secs)) return u.secs.includes('businesspro') || u.secs.includes('business') || u.secs.includes('advanced');
+  return false;
+}
 function ownedCompanies(email) { const em = String(email || '').toLowerCase(); return DB.companies.filter((c) => (c.ownerEmail || '').toLowerCase() === em || (c.email || '').toLowerCase() === em); }
 const me = () => co()?.employees.find((e) => e.id === session?.employee);
 const isOwner = () => session?.role === 'owner';
@@ -599,7 +607,7 @@ function bpQuickBlock() {
   if (session) return '';
   const ma = mainAccount();
   if (!ma) return `<section class="panel gate"><h3>${T('حساب XAMİY أولاً', 'XAMİY account first')}</h3><p>${T('أنشئ حسابك في الموقع الرئيسي مجاناً ثم فعّل قسم Business Pro، وبعدها تدخل هنا مباشرة — ويمكنك امتلاك أكثر من شركة ومتجر تحت الحساب نفسه.', 'Create your free account on the main site, enable the Business Pro section, then come straight here — you can own several companies and stores under one account.')}</p><div class="actions center"><a class="btn primary" href="/?auth=signup&go=bp&sec=businesspro">${T('إنشاء حساب XAMİY مجاناً', 'Create a free XAMİY account')}</a></div></section>`;
-  if (!entitledMain(ma.user)) return `<section class="panel gate"><p>${T('حسابك الحالي لا يشمل قسم Business Pro بعد. فعّله من «تخصيص الأقسام» في حسابك ثم عد إلى هنا.', 'Your account does not include the Business Pro section yet. Enable it under “Customize sections” in your account, then come back here.')}</p><div class="actions center"><a class="btn primary" href="/">${T('فتح حسابي في XAMİY', 'Open my XAMİY account')}</a></div></section>`;
+  if (!entitledMain(ma.user)) return `<section class="panel gate"><p>${T('قسم Business Pro يتطلب خطة مناسبة: متوسطة أو بريميوم للدخول الكامل، أو تجربة 3 أيام مع الخطة العادية. فعّل خطتك من حسابك ثم عد إلى هنا.', 'The Business Pro section requires a suitable plan: Medium or Premium for full access, or a 3-day trial with the Normal plan. Activate your plan from your account, then come back here.')}</p><div class="actions center"><a class="btn primary" href="/">${T('فتح حسابي في XAMİY', 'Open my XAMİY account')}</a></div></section>`;
   const owned = ownedCompanies(ma.email);
   if (!owned.length) return `<section class="doors"><button class="door" data-a="go" data-id="quick">${I('building', 28)}<span><b>${T('أنشئ شركتك أو متجرك الأول', 'Create your first company or store')}</b><small>${T('بحساب XAMİY نفسه', 'With your XAMİY account')}</small></span>${I('arrow', 18)}</button></section>`;
   return `<section class="doors">${owned.map((c) => `<button class="door" data-a="bpQuick" data-id="${c.id}">${I(c.kind === 'store' ? 'store' : 'building', 28)}<span><b>${esc(c.name)}</b><small>${T('دخول بحساب XAMİY — ', 'Enter with your XAMİY account — ')}${c.kind === 'store' ? T('متجر', 'Store') : T('شركة', 'Company')}</small></span>${I('arrow', 18)}</button>`).join('')}<button class="door" data-a="go" data-id="quick">${I('plus', 28)}<span><b>${T('شركة أو متجر جديد', 'New company or store')}</b><small>${T('أضف نشاطاً آخر إلى حسابك', 'Add another business to your account')}</small></span>${I('arrow', 18)}</button></section>`;
@@ -661,7 +669,7 @@ function register() {
   const ma = mainAccount();
   const gatePanel = (title, text, href, cta) => publicHeader(btn(T('رجوع', 'Back'), 'go', 'home', 'ghost')) + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('user', 30)}</span><h2>${title}</h2><p>${text}</p><div class="actions center"><a class="btn primary" href="${href}">${cta}</a><a class="btn ghost" href="/">${T('الموقع الرئيسي', 'Main site')}</a></div></section></main>`;
   if (!ma) return gatePanel(T('أنشئ حساب XAMİY أولاً', 'Create a XAMİY account first'), T('يجب إنشاء حساب في الموقع الرئيسي وتفعيل قسم Business Pro قبل إنشاء شركة أو متجر، ليبقى كل شيء تحت حساب واحد ويمكنك امتلاك أكثر من نشاط.', 'Create an account on the main site and enable the Business Pro section before creating a company or store, so everything stays under one account and you can own several businesses.'), '/?auth=signup&go=bp&sec=businesspro', T('إنشاء حسابي المجاني', 'Create my free account'));
-  if (!entitledMain(ma.user)) return gatePanel(T('فعّل Business Pro في حسابك', 'Enable Business Pro in your account'), T('حسابك الحالي لا يشمل قسم Business Pro بعد. فعّله من «تخصيص الأقسام» في حسابك ثم عد هنا لإنشاء شركتك أو متجرك.', 'Your account does not include the Business Pro section yet. Enable it under “Customize sections” in your account, then come back to create your company or store.'), '/', T('فتح حسابي وتفعيل Business Pro', 'Open my account and enable Business Pro'));
+  if (!entitledMain(ma.user)) return gatePanel(T('فعّل Business Pro في حسابك', 'Enable Business Pro in your account'), T('قسم Business Pro يتطلب خطة مناسبة: متوسطة أو بريميوم للدخول الكامل، أو تجربة 3 أيام مع الخطة العادية. فعّله من خطط حسابك ثم عد هنا لإنشاء شركتك أو متجرك.', 'The Business Pro section requires a suitable plan: Medium or Premium for full access, or a 3-day trial with the Normal plan. Activate it from your account plans, then come back to create your company or store.'), '/', T('فتح حسابي وتفعيل Business Pro', 'Open my account and enable Business Pro'));
   const step = view.step || 1;
   const steps = [T('الشركة', 'Company'), T('التواصل', 'Contact'), T('المالك والأمان', 'Owner & security')];
   const groups = [companyFields(draft), contactFields(draft),
@@ -1357,7 +1365,7 @@ const forms = {
   },
   async quick(form) {
     const d = data(form), ma = mainAccount();
-    if (!ma || !entitledMain(ma.user)) return fail(form, T('فعّل Business Pro في حسابك أولاً', 'Enable Business Pro in your account first'));
+    if (!ma || !entitledMain(ma.user)) return fail(form, T('خطتك الحالية لا تتيح قسم Business Pro بعد', 'Your current plan does not include Business Pro yet'));
     if (!C.validCode(d.pass)) return fail(form, T('كلمة مرور الحساب لا تستوفي متطلبات رمز الأمان (٩ أحرف مع كبير وصغير ورمز)', 'Your account password does not meet the security-code policy (9+ chars with upper, lower and symbol)'));
     let ph;
     try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(d.pass)); ph = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return fail(form, T('تعذر التحقق، حاول مجدداً', 'Verification failed, try again')); }
