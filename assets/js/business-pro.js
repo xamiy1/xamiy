@@ -68,6 +68,10 @@ const PATHS = { back: 'M19 12H5M12 19l-7-7 7-7', sync: 'M3 12a9 9 0 0 1 9-9 9.75
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   code: 'M9 7l-5 5 5 5M15 7l5 5-5 5',
   minus: 'M5 12h14',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z',
+  crown: 'M3 18h18l-1.6-9.2L14 13l-2-6.2L10 13l-5.4-4.2z',
+  share2: 'M18 5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98',
   fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   unlink: 'M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2M4 4l16 16',
@@ -796,6 +800,7 @@ function shell(body) {
   const item = ([v, icon, text, count, ccls], firstMain) => `<button class="nav ${view.name === v ? 'on' : ''}" data-a="go" data-id="${v}" title="${esc(text)}">${I(icon)}<span>${text}</span>${count ? `<b class="count ${ccls || ''}">${count}</b>` : ''}${firstMain ? `<span class="schev" data-a="sgroup" data-id="main" role="button" tabindex="-1" aria-expanded="${!sideClosed.main}" aria-label="${T('إظهار/إخفاء الأقسام', 'Show/hide sections')}">${CHEV}</span>` : ''}</button>`;
   const cosBtn = isOwner() ? `<button class="nav" data-a="coswitch">${I('building')}<span>${T('تبديل الشركة / إضافة نشاط', 'Switch company / add business')}</span></button>` : '';
   /* v100: header back button removed (user request — freed top-bar space; sidebar/drawer navigate) */
+  const _light = (session && co() ? prefs().ui : uiDefaults()).theme === 'light';
   return `<div class="shell ${drawer ? 'open' : ''} ${mini ? 'mini' : ''}">
     <aside class="side" aria-label="${T('القائمة', 'Menu')}">
       <div class="sidehead">${brand}${ibtn('x', T('إغلاق القائمة', 'Close menu'), 'drawer', '', 'only-mobile')}</div>
@@ -809,7 +814,7 @@ function shell(body) {
     <div class="scrim" data-a="drawer"></div>
     <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       <span class="grow"></span>
-      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><button type="button" class="ib bellwrap" data-a="notifs" aria-label="${T('التنبيهات', 'Notifications')}">${I('inbox', 20)}${notifCount() ? `<b class="belln">${notifCount()}</b>` : ''}</button></header>
+      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><span class="topmenu-wrap"><button type="button" class="ib" id="topMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-label="${T('قائمة إضافية', 'More menu')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div class="topmenu" id="topMenu" role="menu" hidden><button type="button" class="topmenu-item" role="menuitem" data-a="lang">${I('globe', 18)}<span>${T('اللغة', 'Language')}</span><span class="tm-cur">${LANG === 'ar' ? 'EN' : 'عربي'}</span></button><button type="button" class="topmenu-item" role="menuitem" data-a="ui" data-key="theme" data-id="${_light ? 'dark' : 'light'}">${I(_light ? 'moon' : 'sun', 18)}<span>${_light ? T('الوضع الليلي', 'Dark mode') : T('الوضع النهاري', 'Light mode')}</span></button><button type="button" class="topmenu-item" role="menuitem" data-a="notifs">${I('inbox', 18)}<span>${T('الإشعارات', 'Notifications')}</span>${notifCount() ? `<span class="tm-badge">${notifCount()}</span>` : ''}</button><button type="button" class="topmenu-item" role="menuitem" onclick="location.href='/#ref'">${I('share2', 18)}<span>${T('الإحالات', 'Referrals')}</span></button><button type="button" class="topmenu-item" role="menuitem" onclick="try{localStorage.setItem('xamiy-intent-sec','personal')}catch(e){}location.href='/?sec=personal'">${I('swap', 18)}<span>${T('التبديل بين الشخصي والمتقدم', 'Switch personal / advanced')}</span></button><button type="button" class="topmenu-item" role="menuitem" onclick="location.href='/#vip'">${I('crown', 18)}<span>${T('حالة الاشتراك', 'Subscription status')}</span></button><div class="topmenu-sep" aria-hidden="true"></div><button type="button" class="topmenu-item" role="menuitem" data-a="go" data-id="profile">${I('user', 18)}<span>${T('الحساب', 'Account')}</span></button><button type="button" class="topmenu-item danger" role="menuitem" data-a="logout">${I('logout', 18)}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div></span></header>
       <main>${body}</main></div></div>`;
 }
 
@@ -2410,5 +2415,14 @@ else {
   bpPullMemberCompanies();
   queueBpSync();
 }
+/* v101: ⋮ overflow menu (replaces bell + shell chips in the top bar) */
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('topMenu'); if (!menu) return;
+  const btn = e.target.closest?.('#topMenuBtn');
+  if (btn) { const willHide = !menu.hidden; menu.hidden = willHide; btn.setAttribute('aria-expanded', String(!willHide)); return; }
+  if (e.target.closest?.('.topmenu-item')) { menu.hidden = true; document.getElementById('topMenuBtn')?.setAttribute('aria-expanded', 'false'); return; }
+  if (!menu.hidden && !e.target.closest?.('.topmenu-wrap')) { menu.hidden = true; document.getElementById('topMenuBtn')?.setAttribute('aria-expanded', 'false'); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const m = document.getElementById('topMenu'); if (m && !m.hidden) { m.hidden = true; const b = document.getElementById('topMenuBtn'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); } } } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();

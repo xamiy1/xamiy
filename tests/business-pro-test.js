@@ -337,8 +337,10 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   const h = d.documentElement;
   assert(h.dataset.theme === 'light' && h.dataset.bg === 'mesh' && h.style.getPropertyValue('--a') === '#22c55e' && h.style.getPropertyValue('--f').includes('Tajawal'));
   click('drawer'); assert($('.shell.open'));
-  // v74: language globe removed from the BP top bar; language follows the stored preference (delegated handler retained)
-  assert(!d.querySelector('.bar [data-a="lang"]'), 'no lang button in BP top bar (v74)');
+  // v74/v101: no language button directly in the BP top bar — it lives in the ⋮ overflow menu (delegated handler retained)
+  assert(!d.querySelector('.bar > [data-a="lang"]'), 'no direct lang button in BP top bar (v74)');
+  assert(d.querySelector('.bar .topmenu [data-a="lang"]'), 'v101: language inside the BP overflow menu');
+  assert(d.querySelector('.bar #topMenuBtn') && !d.querySelector('.bar .bellwrap'), 'v101: BP top bar uses the overflow menu (bell folded in)');
   w.localStorage.setItem('xamiy-bp-lang', 'en');
   const lb = d.createElement('button'); lb.dataset.a = 'lang'; d.body.appendChild(lb); lb.click(); lb.remove();
   assert.strictEqual(h.dir, 'ltr'); noEmoji();
