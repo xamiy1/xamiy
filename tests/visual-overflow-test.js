@@ -251,6 +251,29 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     await page.click('#topMenuBtn');
     await sleep(250);
 
+    /* v107: entitled (Premium) user whose secs lack businesspro swaps straight to BP — no VIP list */
+    await ev(() => {
+      try {
+        localStorage.removeItem('xamiy-intent-sec'); localStorage.removeItem('xamiy-open-bp');
+        const d = JSON.parse(localStorage.getItem('xamiy') || '{}');
+        const u = d.users && d.sess && d.users[d.sess]; if (!u) return;
+        u.plan = 'premium'; u.proUntil = new Date(Date.now() + 30 * 864e5).toISOString(); u.planSince = new Date().toISOString();
+        u.secs = ['personal']; u.setup = 1;
+        localStorage.setItem('xamiy', JSON.stringify(d));
+      } catch (e) {}
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await sleep(2200);
+    await ev(() => { const b = document.getElementById('topMenuBtn'); if (b) b.click(); });
+    await sleep(400);
+    await ev(() => { const s = document.querySelector('#topMenu [onclick*="__secSwap"]'); if (s) s.click(); });
+    await sleep(2000);
+    const landed = await ev(() => location.pathname);
+    if (landed.includes('/business-pro/')) ok('Premium swap without secs membership opens BP directly (v107)');
+    else fail('Premium swap without secs membership opens BP directly (v107)', landed);
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+    await sleep(2000);
+
     /* ---------- 3) app screens: no offenders ---------- */
     await assertNoOverflow(page, 'app dash phone (#app)', '#app');
     await ev(() => { try { window.nav('tx'); } catch (e) {} });
@@ -364,6 +387,17 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     else fail('BP drawer flush after language switch', JSON.stringify(drawerEn));
     await shot('bp-drawer-en');
     await ev(() => { const c = document.querySelector('#bp .sidehead [data-a="drawer"]') || document.querySelector('#bp .scrim'); if (c) c.click(); });
+    await sleep(450);
+    /* v107: Subscription status opens an in-BP dialog — the URL must stay in /business-pro/ */
+    await ev(() => { const b = document.getElementById('topMenuBtn'); if (b) b.click(); });
+    await sleep(350);
+    await ev(() => { const s = document.querySelector('#topMenu [data-a="bpsub"]'); if (s) s.click(); });
+    await sleep(650);
+    const subInfo = await ev(() => { const d = document.querySelector('#bp-dlg'); return { open: !!(d && (d.open || d.hasAttribute('open'))), path: location.pathname }; });
+    if (subInfo && subInfo.open && subInfo.path.includes('/business-pro/')) ok('BP subscription dialog opens inside the advanced section (v107)');
+    else fail('BP subscription dialog opens inside the advanced section (v107)', JSON.stringify(subInfo));
+    await shot('bp-sub-dialog');
+    await ev(() => { const c = document.querySelector('#bp-dlg [data-a="close"]'); if (c) c.click(); });
     await sleep(450);
     await clickA('go', 'office');
     await sleep(3800);
