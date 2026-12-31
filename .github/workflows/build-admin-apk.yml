@@ -1,8 +1,9 @@
 name: Build Admin APK
 
-# Builds the standalone XAMİY Admin Android app (admin-app/) and uploads the
-# debug APK as a workflow artifact. Debug-signed = installable on any Android
-# phone for the site owner; sign a release build there later if publishing.
+# Builds the standalone XAMİY Admin Android app (admin-app/) — fully native
+# (no WebView, no Node/Capacitor step) — and uploads the debug APK as a
+# workflow artifact. Debug-signed = installable on any Android phone for
+# the site owner; sign a release build there later if publishing.
 on:
   workflow_dispatch:
   push:
@@ -17,12 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: admin-app/package-lock.json
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,12 +26,6 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
-
-      - name: Install app dependencies and sync web assets
-        working-directory: admin-app
-        run: |
-          npm ci --ignore-scripts || npm install --ignore-scripts
-          npx cap sync android
 
       - name: Build debug APK
         working-directory: admin-app/android
@@ -47,7 +36,7 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -ne 0 ]; then
-            grep -E "error:|\be: |FAILED|What went wrong|Could not|Execution failed" /tmp/gradle-build.log | head -30 | while IFS= read -r line; do echo "::error title=Build::${line}"; done
+            grep -E "error:|\\be: |FAILED|What went wrong|Could not|Execution failed" /tmp/gradle-build.log | head -30 | while IFS= read -r line; do echo "::error title=Build::${line}"; done
             exit "$code"
           fi
 
