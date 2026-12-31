@@ -427,6 +427,54 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     else fail('desktop stage column inside viewport', JSON.stringify(presRect));
     await shot('bp-editor-desktop');
 
+    /* ---------- 5) static pages (v108): styled in dark mode, lang toggle, founders, support form ---------- */
+    await page.setViewport(vp(360, 800));
+    try { await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]); } catch (e) {}
+    await sleep(300);
+    for (const pgName of ['about', 'security', 'apps', 'support']) {
+      await page.goto(BASE + '/' + pgName + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await sleep(900);
+      const pgInfo = await ev(() => ({ bg: getComputedStyle(document.body).backgroundColor, h1: (document.querySelector('h1') || {}).innerText || '' }));
+      if (pgInfo && pgInfo.bg === 'rgb(4, 6, 5)') ok('/' + pgName + '/ renders with site dark styling (v108)');
+      else fail('/' + pgName + '/ renders with site dark styling (v108)', JSON.stringify(pgInfo));
+      await assertNoOverflow(page, 'static page /' + pgName + '/ phone', 'body');
+    }
+    await ev(() => { try { localStorage.setItem('xamiy-page-lang', 'ar'); } catch (e) {} });
+    await page.goto(BASE + '/about/', { waitUntil: 'domcontentloaded' });
+    await sleep(800);
+    const foundersOk = await ev(() => { const t = document.body.innerText || ''; return t.includes('عبدالله شاكر') && t.includes('كريم الأحمد'); });
+    if (foundersOk) ok('About page names the founders (Abdullah Shaker & Karim Al-Ahmad)');
+    else fail('About page names the founders (Abdullah Shaker & Karim Al-Ahmad)');
+    await shot('page-about-phone');
+    await ev(() => { const b = document.getElementById('langToggle'); if (b) b.click(); });
+    await sleep(500);
+    const enInfo = await ev(() => ({ lang: document.documentElement.lang, dir: document.documentElement.dir, h1: (document.querySelector('h1') || {}).innerText || '' }));
+    if (enInfo && enInfo.lang === 'en' && enInfo.dir === 'ltr' && /About/.test(enInfo.h1)) ok('static page language toggle switches to English LTR');
+    else fail('static page language toggle switches to English LTR', JSON.stringify(enInfo));
+    await shot('page-about-en');
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+      if (req.url().includes('/support_tickets')) req.respond({ status: 201, contentType: 'application/json', body: '{}' }).catch(() => {});
+      else req.continue().catch(() => {});
+    });
+    await page.goto(BASE + '/support/', { waitUntil: 'domcontentloaded' });
+    await sleep(900);
+    await ev(() => { try { localStorage.setItem('xamiy-page-lang', 'ar'); document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; } catch (e) {} });
+    await sleep(200);
+    const filledOk = await ev(() => {
+      const f = document.getElementById('supForm'); if (!f) return 'no form';
+      f.elements['name'].value = 'QA Visual'; f.elements['email'].value = 'qa@xamiy.test'; f.elements['message'].value = 'رسالة اختبار بصري للنموذج';
+      f.requestSubmit(); return 'submitted';
+    });
+    await sleep(1000);
+    const sentInfo = await ev(() => { const m = document.getElementById('supMsg'); return m ? m.className : ''; });
+    if (filledOk === 'submitted' && sentInfo.includes('ok')) ok('support form submits and confirms (intercepted)');
+    else fail('support form submits and confirms (intercepted)', filledOk + ' / ' + sentInfo);
+    await ev(() => { const f = document.getElementById('supForm'); if (f) f.scrollIntoView({ block: 'center', inline: 'nearest' }); });
+    await sleep(500);
+    await shot('page-support-phone');
+    await page.setRequestInterception(false);
+
     await browser.close();
     browser = null;
   } catch (e) {

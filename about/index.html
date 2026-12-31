@@ -1,68 +1,75 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-title-ar="من نحن — XAMİY" data-title-en="About us — XAMİY">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script>if(window.top!==window.self){try{window.top.location.href=window.self.location.href}catch(e){}}</script>
+<script>if(window.top!==window.self){try{window.top.location.href=window.self.location.href}catch(e){}}try{var __l=localStorage.getItem('xamiy-page-lang');if(__l!=='en'&&__l!=='ar'){var __p=JSON.parse(localStorage.getItem('xamiy')||'{}').p;__l=__p&&__p.lang=='en'?'en':'ar'}document.documentElement.lang=__l;document.documentElement.dir=__l=='en'?'ltr':'rtl'}catch(e){}</script>
 <title>من نحن — XAMİY</title>
-<meta name="description" content="تعرف على XAMİY: منصة مالية عربية وإنجليزية بقسمين فقط — شخصي لإدارة أموالك، ومتقدم نظام شركات عالمي متعدد الشركات والمتاجر.">
+<meta name="description" content="تعرف على XAMİY ومؤسسيه عبدالله شاكر وكريم: منصة مالية عربية وإنجليزية بقسمين فقط — شخصي لإدارة أموالك، ومتقدم نظام شركات عالمي متعدد الشركات والمتاجر.">
 <meta name="robots" content="index,follow">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<style>
-:root{--a:#1d9e57;--a2:#3ecf7a;--bg:#040605;--c:#0b100c;--b:#223128;--tx:#edf5ee;--mu:#93a796}
-@media(prefers-color-scheme:light){:root{--bg:#fbf3e3;--c:#fffdf6;--b:#e7dabd;--tx:#17301f;--mu:#71806e}
-*{box-sizing:border-box;margin:0}
-body{background:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,var(--a) 20%,transparent),transparent),var(--bg);color:var(--tx);font-family:'Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 5%;background:color-mix(in srgb,var(--bg) 74%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
-.logo{font-weight:900;font-size:1.35rem;letter-spacing:.04em;text-decoration:none;background:linear-gradient(90deg,var(--tx),var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}
-.top nav{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
-.top nav a{color:var(--tx);text-decoration:none;font-weight:700;font-size:.9rem;padding:.45rem 1rem;border:1px solid var(--b);border-radius:12px;background:color-mix(in srgb,var(--c) 72%,transparent)}
-.top nav a:hover{border-color:var(--a);color:var(--a)}
-main{max-width:880px;margin:0 auto;padding:2.5rem 5% 4rem}
-h1{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-bottom:.4rem}
-.upd{color:var(--mu);margin-bottom:2rem}
-.sec{background:color-mix(in srgb,var(--c) 90%,transparent);border:1px solid var(--b);border-radius:20px;padding:1.6rem;margin-bottom:1.1rem}
-.sec h2{font-size:1.25rem;margin-bottom:.6rem;color:var(--a)}
-.sec p,.sec li{color:var(--mu)}
-.sec ul{padding-inline-start:1.3rem}
-.sec b{color:var(--tx)}
-.sec a{color:var(--a);font-weight:700}
-.btn{display:inline-block;background:var(--a);color:#fff;text-decoration:none;font-weight:800;border-radius:12px;padding:.7rem 1.5rem;margin-top:.6rem}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}
-.foot{text-align:center;color:var(--mu);font-size:.9rem;padding:2rem 5% 3rem;border-top:1px solid var(--b)}
-.foot a{color:var(--a);text-decoration:none;font-weight:700}
-[dir=ltr]{text-align:left}
-html{scroll-behavior:smooth}
-:focus-visible{outline:3px solid var(--a);outline-offset:2px}
-@media (min-width:1600px){*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site-pages.css">
 </head>
 <body>
 <header class="top">
 <a class="logo" href="/">XAMİY</a>
 <nav>
-<a href="/">الرئيسية</a>
-<a href="/faq/">الأسئلة الشائعة</a>
-<a href="/privacy/">سياسة الخصوصية</a>
-<a href="/?auth=signup">ابدأ الآن</a>
+<a href="/"><span class="t-ar">الرئيسية</span><span class="t-en">Home</span></a>
+<a href="/faq/"><span class="t-ar">الأسئلة الشائعة</span><span class="t-en">FAQ</span></a>
+<a href="/privacy/"><span class="t-ar">سياسة الخصوصية</span><span class="t-en">Privacy</span></a>
 </nav>
+<div class="head-act">
+<button id="langToggle" class="lang-btn" type="button" aria-label="Switch language">English</button>
+<a class="btn" href="/?auth=signup" style="margin-top:0"><span class="t-ar">ابدأ الآن</span><span class="t-en">Start now</span></a>
+</div>
 </header>
 <main>
-<h1>من نحن</h1>
-<p class="upd">XAMİY — أموالك أعمالك بوضوح</p>
-<section class="sec"><h2>قصتنا</h2><p>وُلد XAMİY من ملاحظة بسيطة: الأفراد وأصحاب الأعمال يحتاجون أدوات مالية واضحة وهادئة، لا برامج مزدحمة تُربكهم. لذلك بنينا منصة تجمع قسمين فقط، متقنين:</p>
-<ul><li><b>القسم الشخصي:</b> معاملات وميزانيات ذكية وأهداف ادخار وحسابات وتقارير لإدارة حياتك المالية.</li>
+<h1><span class="t-ar">من نحن</span><span class="t-en">About us</span></h1>
+<p class="upd"><span class="t-ar">XAMİY — أموالك وأعمالك بوضوح</span><span class="t-en">XAMİY — your money and business, clearly</span></p>
+
+<section class="sec t-ar"><h2>قصتنا</h2>
+<p>وُلد XAMİY من ملاحظة بسيطة: الأفراد وأصحاب الأعمال يحتاجون أدوات مالية واضحة وهادئة، لا برامج مزدحمة تُربكهم. لذلك بنينا منصة تجمع قسمين فقط، متقنين — حتى يعرف كل مستخدم أين يقف ماليًا، في حياته الشخصية وفي شركته على حدٍّ سواء.</p>
+<p>أسّس XAMİY <b>عبدالله شاكر</b> و<b>كريم الأحمد</b>، يجمعهما إيمان واحد: أن تكون الأدوات المالية بسيطة بما يكفي لتُستخدم كل يوم، وقوية بما يكفي لتُدار بها شركة كاملة.</p></section>
+<section class="sec t-en"><h2>Our story</h2>
+<p>XAMİY was born from a simple observation: individuals and business owners need calm, clear financial tools — not crowded programs that overwhelm them. So we built a platform with exactly two polished sections, so everyone always knows where they stand financially, in personal life and in business alike.</p>
+<p>XAMİY was founded by <b>Abdullah Shaker</b> and <b>Karim Al-Ahmad</b>, united by one belief: financial tools should be simple enough for everyday use, and strong enough to run an entire company.</p></section>
+
+<section class="sec t-ar"><h2>المؤسسان</h2><div class="founders">
+<div class="founder"><div class="avatar">ع</div><div><h3>عبدالله شاكر</h3><div class="role">مؤسس مشارك</div><p>يؤمن بأن كل شخص يستحق أدوات مالية واضحة وبسيطة، وأن الهدوء في التصميم جزء من الثقة.</p></div></div>
+<div class="founder"><div class="avatar">ك</div><div><h3>كريم الأحمد</h3><div class="role">مؤسس مشارك</div><p>يركّز على بناء تجربة استخدام سريعة وهادئة، وتقنيات تحفظ بيانات المستخدم بأمان تام.</p></div></div>
+</div></section>
+<section class="sec t-en"><h2>The founders</h2><div class="founders">
+<div class="founder"><div class="avatar">A</div><div><h3>Abdullah Shaker</h3><div class="role">Co-founder</div><p>He believes everyone deserves clear, simple financial tools — and that calm design is part of trust.</p></div></div>
+<div class="founder"><div class="avatar">K</div><div><h3>Karim Al-Ahmad</h3><div class="role">Co-founder</div><p>He focuses on fast, calm user experiences and technology that keeps user data completely safe.</p></div></div>
+</div></section>
+
+<section class="sec t-ar"><h2>القسمين</h2><ul>
+<li><b>القسم الشخصي:</b> معاملات وميزانيات ذكية وأهداف ادخار وحسابات وتقارير لإدارة حياتك المالية.</li>
 <li><b>القسم المتقدم:</b> نظام شركات عالمي — شركات ومتاجر متعددة بقوالب جاهزة وصلاحيات وتواقيع ومسارات اعتماد، مرتبط بقسمك الشخصي بنقل الأرباح والمصاريف متى أردت.</li></ul></section>
-<section class="sec"><h2>مبادئنا</h2><ul>
-<li><b>خصوصية حقيقية:</b> بياناتك في أمان تام داخل حسابك وبأعلى معايير الأمان والتشفير المتاحة حالياً، ولا يطّلع عليها أحد غيرك.</li>
+<section class="sec t-en"><h2>Two sections</h2><ul>
+<li><b>Personal:</b> transactions, smart budgets, savings goals, accounts and reports for your money life.</li>
+<li><b>Advanced:</b> a global company system — multiple companies and stores with ready templates, permissions, signatures and approval flows, linked to your personal section to transfer profits and expenses whenever you want.</li></ul></section>
+
+<section class="sec t-ar"><h2>مبادئنا</h2><ul>
+<li><b>خصوصية حقيقية:</b> بياناتك في أمان تام داخل حسابك وبأعلى معايير الأمان والتشفير المتاحة حاليًا، ولا يطّلع عليها أحد غيرك.</li>
 <li><b>بساطة بلا ازدحام:</b> كل أداة في مكانها، وكل قسم له إعداداته الخاصة وتخصيصه الكامل.</li>
-<li><b>عربي أولاً وبإتقان:</b> واجهة عربية كاملة باتجاه RTL، مع إنجليزية كاملة LTR.</li></ul></section>
-<section class="sec" dir="ltr"><h2>About XAMİY</h2><p>XAMİY is a calm, bilingual finance platform with exactly two sections: <b>Personal</b> for your money life, and <b>Advanced</b> — a global company system for multiple companies and stores with permissions, signatures and approval flows, linked to your personal section for profit and expense transfers. Your data stays on your device.</p><a class="btn" href="/?auth=signup">Start now</a></section>
+<li><b>عربي أولًا وبإتقان:</b> واجهة عربية كاملة باتجاه RTL، مع إنجليزية كاملة LTR.</li>
+<li><b>بياناتك أولًا على جهازك:</b> تعمل دون إنترنت، وتُزامَن إلى سحابتك الخاصة متى اخترت أنت ذلك.</li></ul>
+<a class="btn" href="/?auth=signup">ابدأ الآن مجانًا</a></section>
+<section class="sec t-en"><h2>Our principles</h2><ul>
+<li><b>Real privacy:</b> your data is completely safe inside your account with the highest current security and encryption standards, and nobody but you can access it.</li>
+<li><b>Simplicity without clutter:</b> every tool in its place, and every section has its own settings and full customization.</li>
+<li><b>Arabic first, done properly:</b> a complete Arabic RTL interface, with a complete English LTR one.</li>
+<li><b>Your data lives on your device first:</b> it works offline, and syncs to your own cloud only when you choose.</li></ul>
+<a class="btn" href="/?auth=signup">Start free now</a></section>
 </main>
-<footer class="foot">جميع الحقوق محفوظة لموقع XAMİY © 2026 · <a href="/privacy/">سياسة الخصوصية</a> · <a href="/security/">معايير الأمان</a></footer>
+<footer class="foot">
+<span class="t-ar">جميع الحقوق محفوظة لموقع XAMİY © 2026 · <a href="/privacy/">سياسة الخصوصية</a> · <a href="/security/">معايير الأمان</a> · <a href="/apps/">التطبيقات</a> · <a href="/support/">الدعم</a></span><span class="t-en">All rights reserved © 2026 XAMİY · <a href="/privacy/">Privacy Policy</a> · <a href="/security/">Security</a> · <a href="/apps/">Apps</a> · <a href="/support/">Support</a></span>
+</footer>
 <script>
-(function(){var l=(localStorage.getItem('xamiy')||'');try{var p=JSON.parse(l).p;if(p&&p.lang=='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}})();
+(function(){var KEY='xamiy-page-lang';function set(l){var h=document.documentElement;h.lang=l;h.dir=l=='en'?'ltr':'rtl';try{localStorage.setItem(KEY,l)}catch(e){}var b=document.getElementById('langToggle');if(b)b.textContent=l=='en'?'العربية':'English';var a=h.getAttribute('data-title-ar'),e2=h.getAttribute('data-title-en');if(l=='en'&&e2)document.title=e2;else if(l=='ar'&&a)document.title=a}set(document.documentElement.lang=='en'?'en':'ar');var b=document.getElementById('langToggle');if(b)b.addEventListener('click',function(){set(document.documentElement.lang=='en'?'ar':'en')})})();
 </script>
 </body>
 </html>

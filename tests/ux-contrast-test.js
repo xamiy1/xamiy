@@ -134,7 +134,12 @@ assert(bpJs.includes('tm-theme-item') && bpJs.includes('bpTmThemeSync'), 'v102: 
 assert(mainHtml.includes('tm-switch') && mainHtml.includes('tm-theme-item'), 'v102: main theme switch in the menu');
 assert(appJs.split("e.target.closest('#topMenuBtn')").length === 2, 'v103: main menu toggle listener registered exactly once (top level, not in applyP)');
 assert(uxCss.includes('html[dir=rtl] .topmenu{left:0}') && uxCss.includes('html[dir=ltr] .topmenu{right:0}'), 'v104: overflow menu anchored physically per page direction (RTL off-screen fix)');
-assert(sw.includes('xamiy-v107') && sw.includes('ux-v99.css'), 'service worker v107 caches the ux layer');
+assert(sw.includes('xamiy-v108') && sw.includes('site-pages.css'), 'service worker v108 caches the static-pages stylesheet');
+const __braces=(css)=>{let d=0;for(const ch of css){if(ch=='{')d++;else if(ch=='}'){d--;if(d<0)return false}}return d==0};
+assert(__braces(read('assets/css/site-pages.css')), 'v108: site-pages.css braces balanced (unclosed-@media regression)');
+for(const pg of ['about','security','apps','support']){const h=read(pg+'/index.html');assert(h.includes('/assets/css/site-pages.css')&&h.includes('langToggle')&&!h.includes('<style'),'v108: /'+pg+'/ uses shared stylesheet + language toggle, no broken inline style')}
+assert(read('about/index.html').includes('عبدالله شاكر')&&read('about/index.html').includes('Abdullah Shaker')&&read('about/index.html').includes('كريم الأحمد')&&read('about/index.html').includes('Karim Al-Ahmad'), 'v108: About names the founders Abdullah Shaker & Karim Al-Ahmad');
+assert(read('support/index.html').includes('supForm')&&read('support/index.html').includes('support_tickets'), 'v108: support form posts to support_tickets');
 assert(appJs.includes("if(entitled(U())){openSection('businesspro');return}openVip()") && appJs.includes('await XCloudExtra.fetchPro()'), 'v107: section swap follows entitlement (not secs membership) and openBP refreshes the plan from cloud before gating');
 assert(bpJs.includes('data-a="bpsub"') && bpJs.includes('bpsubGo') && !bpJs.includes("location.href='/#vip'"), 'v107: BP subscription opens an in-BP dialog instead of leaving to the personal section');
 assert(!appJs.includes('sec=personal') && !bpJs.includes('sec=personal') && !read('business-pro/index.html').includes('sec=personal'), 'v107: clean URLs — no ?sec=personal anywhere');
