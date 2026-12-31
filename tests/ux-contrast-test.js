@@ -134,7 +134,8 @@ assert(bpJs.includes('tm-theme-item') && bpJs.includes('bpTmThemeSync'), 'v102: 
 assert(mainHtml.includes('tm-switch') && mainHtml.includes('tm-theme-item'), 'v102: main theme switch in the menu');
 assert(appJs.split("e.target.closest('#topMenuBtn')").length === 2, 'v103: main menu toggle listener registered exactly once (top level, not in applyP)');
 assert(uxCss.includes('html[dir=rtl] .topmenu{left:0}') && uxCss.includes('html[dir=ltr] .topmenu{right:0}'), 'v104: overflow menu anchored physically per page direction (RTL off-screen fix)');
-assert(sw.includes('xamiy-v108') && sw.includes('site-pages.css'), 'service worker v108 caches the static-pages stylesheet');
+assert(sw.includes('xamiy-v109') && sw.includes('site-pages.css'), 'service worker v109 caches the static-pages stylesheet');
+assert(read('assets/css/site-pages.css').includes('.sec a.btn{color:#fff}'), 'v109: section CTA buttons stay white (.sec a green-on-green bug)');
 const __braces=(css)=>{let d=0;for(const ch of css){if(ch=='{')d++;else if(ch=='}'){d--;if(d<0)return false}}return d==0};
 assert(__braces(read('assets/css/site-pages.css')), 'v108: site-pages.css braces balanced (unclosed-@media regression)');
 for(const pg of ['about','security','apps','support']){const h=read(pg+'/index.html');assert(h.includes('/assets/css/site-pages.css')&&h.includes('langToggle')&&!h.includes('<style'),'v108: /'+pg+'/ uses shared stylesheet + language toggle, no broken inline style')}
