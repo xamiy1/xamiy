@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#040605">
 <script>if(window.top!==window.self){try{window.top.location.href=window.self.location.href}catch(e){}}try{var __l=localStorage.getItem('xamiy-page-lang');if(__l!=='en'&&__l!=='ar'){var __p=JSON.parse(localStorage.getItem('xamiy')||'{}').p;__l=__p&&__p.lang=='en'?'en':'ar'}document.documentElement.lang=__l;document.documentElement.dir=__l=='en'?'ltr':'rtl'}catch(e){}</script>
 <title>خدمة العملاء — XAMİY</title>
 <meta name="description" content="تواصل مع فريق XAMİY: راسلنا عبر نموذج الدعم أو مباشرة على support@xamiy.com، ونرد خلال أيام العمل الرسمية. أغلب الأسئلة تجد جوابها فورًا في الأسئلة الشائعة.">
@@ -10,7 +11,67 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/site-pages.css">
+<style>
+/* XAMİY support page — v119 full rewrite, fully self-contained.
+   Deliberately plain CSS only: solid colors, block flow, no exotic
+   functions, no blur filters, no sticky positioning, no gradients, no
+   external stylesheet — so it renders identically in every engine. */
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+body{background:#040605;color:#edf5ee;font-family:'Cairo','Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh;overflow-x:hidden}
+html[lang="ar"] .t-en{display:none!important}
+html[lang="en"] .t-ar{display:none!important}
+.top{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:.8rem 5%;background:#040605;border-bottom:1px solid #223128}
+.logo{font-weight:900;font-size:1.35rem;letter-spacing:.04em;text-decoration:none;color:#1d9e57}
+.top nav{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.top nav a{color:#edf5ee;text-decoration:none;font-weight:700;font-size:.9rem;padding:.45rem 1rem;border:1px solid #223128;border-radius:12px;background:#0b100c;min-height:44px;display:inline-flex;align-items:center}
+.top nav a:hover{border-color:#1d9e57}
+.lang-btn{color:#edf5ee;background:transparent;border:1px solid #223128;border-radius:12px;font:inherit;font-weight:800;font-size:.9rem;padding:.45rem 1rem;min-height:44px;cursor:pointer}
+.lang-btn:hover{border-color:#1d9e57}
+.head-act{display:flex;gap:.6rem;align-items:center}
+main{max-width:880px;margin:0 auto;padding:2.5rem 5% 4rem}
+h1{font-size:2.2rem;font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-bottom:.4rem}
+.upd{color:#93a796;margin-bottom:2rem}
+.sec{background:#0b100c;border:1px solid #223128;border-radius:20px;padding:1.6rem;margin-bottom:1.1rem}
+.sec h2{font-size:1.25rem;margin-bottom:.6rem;color:#1d9e57}
+.sec p,.sec li{color:#93a796}
+.sec ul{padding-inline-start:1.3rem}
+.sec b{color:#edf5ee}
+.sec a{color:#1d9e57;font-weight:700}
+.sec a.btn{color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#1d9e57;color:#fff;text-decoration:none;font-weight:800;border-radius:12px;padding:.7rem 1.5rem;margin-top:.6rem;border:0;font:inherit;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn[disabled]{opacity:.55;cursor:default;filter:none}
+.supform label{display:block;font-weight:700;margin-bottom:.9rem}
+.supform label span{display:block;font-size:.88rem;color:#93a796;margin-bottom:.3rem}
+.supform input,.supform select,.supform textarea{width:100%;background:#040605;color:#edf5ee;border:1px solid #223128;border-radius:12px;padding:.65rem .8rem;font:inherit;min-height:44px}
+.supform textarea{min-height:120px;resize:vertical}
+.supform input:focus,.supform select:focus,.supform textarea:focus{outline:2px solid #1d9e57;outline-offset:1px}
+.hp{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;padding:0;margin:0}
+.formmsg{min-height:1.6em;font-weight:700;margin-top:.8rem}
+.formmsg.ok{color:#3ecf7a}
+.formmsg.err{color:#f87171}
+.note{color:#93a796;font-size:.92rem;margin-top:.6rem}
+.foot{text-align:center;color:#93a796;font-size:.92rem;padding:2rem 5% 3rem;border-top:1px solid #223128}
+.foot a{color:#1d9e57;text-decoration:none;font-weight:700}
+:focus-visible{outline:3px solid #1d9e57;outline-offset:2px}
+@media(max-width:640px){.top{padding:.6rem 4%;gap:.5rem}.top nav{order:3;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;gap:.45rem}.top nav a{white-space:nowrap;font-size:.8rem;padding:.4rem .55rem}}
+@media(prefers-color-scheme:light){
+body{background:#fbf3e3;color:#17301f}
+.top{background:#fbf3e3;border-bottom-color:#dccdae}
+.top nav a{background:#fffdf6;border-color:#dccdae;color:#17301f}
+.lang-btn{color:#17301f;border-color:#dccdae}
+.sec{background:#fffdf6;border-color:#dccdae}
+.sec p,.sec li,.upd,.note,.foot{color:#4f6355}
+.sec b{color:#17301f}
+.supform label span{color:#4f6355}
+.supform input,.supform select,.supform textarea{background:#fffdf6;color:#17301f;border-color:#dccdae}
+.formmsg.ok{color:#1d9e57}
+.formmsg.err{color:#b91c1c}
+.foot{border-top-color:#dccdae}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
 </head>
 <body>
 <header class="top">
@@ -72,12 +133,17 @@
 <footer class="foot">
 <span class="t-ar">جميع الحقوق محفوظة لموقع XAMİY © 2026 · <a href="/privacy/">سياسة الخصوصية</a> · <a href="/security/">معايير الأمان</a></span><span class="t-en">All rights reserved © 2026 XAMİY · <a href="/privacy/">Privacy Policy</a> · <a href="/security/">Security</a></span>
 </footer>
-<script src="/assets/js/supabase-config.js"></script>
 <script>
 (function(){var KEY='xamiy-page-lang';function set(l){var h=document.documentElement;h.lang=l;h.dir=l=='en'?'ltr':'rtl';try{localStorage.setItem(KEY,l)}catch(e){}var b=document.getElementById('langToggle');if(b)b.textContent=l=='en'?'العربية':'English';var a=h.getAttribute('data-title-ar'),e2=h.getAttribute('data-title-en');if(l=='en'&&e2)document.title=e2;else if(l=='ar'&&a)document.title=a;document.querySelectorAll('option[data-ar]').forEach(function(o){o.textContent=l=='en'?o.getAttribute('data-en'):o.getAttribute('data-ar')})}set(document.documentElement.lang=='en'?'en':'ar');var b=document.getElementById('langToggle');if(b)b.addEventListener('click',function(){set(document.documentElement.lang=='en'?'ar':'en')})})();
 (function(){
 var f=document.getElementById('supForm');if(!f)return;
 var msg=document.getElementById('supMsg'),btn=document.getElementById('supBtn');
+/* Self-contained config: shared window.XAM_SUPA if present, else the
+   page's own copy of the public project values (anon key is publishable
+   and protected by Row Level Security). */
+var cfg=window.XAM_SUPA||{};
+var SUPA_URL=cfg.url||'https://xpjrqwyqmgphjrgbtaro.supabase.co';
+var SUPA_KEY=cfg.anonKey||'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhwanJxd3lxbWdwaGpyZ2J0YXJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNTU4MjMsImV4cCI6MjExMzczMTgyM30.BSEsqhQ2WQUypc-JWfN5SFZLmAcpvx1jVnlzHoAHxvQ';
 function L(ar,en){return document.documentElement.lang=='en'?en:ar}
 f.addEventListener('submit',function(ev){
 ev.preventDefault();
@@ -87,10 +153,8 @@ var name=String(fd.get('name')||'').trim(),email=String(fd.get('email')||'').tri
 msg.className='formmsg';
 if(!name||!email||!message){msg.textContent=L('يرجى ملء الاسم والبريد الإلكتروني والرسالة.','Please fill in your name, email and message.');msg.classList.add('err');return}
 if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){msg.textContent=L('يرجى إدخال بريد إلكتروني صحيح.','Please enter a valid email address.');msg.classList.add('err');f.elements.email.focus();return}
-var cfg=window.XAM_SUPA||{};
-if(!cfg.url||!cfg.anonKey){msg.textContent=L('تعذّر الإرسال حاليًا، حاول لاحقًا.','Sending is unavailable right now, please try again later.');msg.classList.add('err');return}
 btn.disabled=true;msg.textContent=L('جارٍ الإرسال…','Sending…');
-fetch(cfg.url+'/rest/v1/support_tickets',{method:'POST',headers:{apikey:cfg.anonKey,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({name:name,email:email,subject:String(fd.get('subject')||'other'),message:message,lang:document.documentElement.lang})})
+fetch(SUPA_URL+'/rest/v1/support_tickets',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({name:name,email:email,subject:String(fd.get('subject')||'other'),message:message,lang:document.documentElement.lang})})
 .then(function(r){if(!r.ok)throw new Error('bad');msg.textContent=L('شكرًا! وصلتنا رسالتك وسنردّ عليك عبر بريدك الإلكتروني قريبًا.','Thank you! Your message reached us and we will reply to your email soon.');msg.classList.add('ok');f.reset()})
 .catch(function(){msg.textContent=L('تعذّر الإرسال حاليًا، حاول لاحقًا أو راجع الأسئلة الشائعة.','Could not send right now, please try again later or check the FAQ.');msg.classList.add('err')})
 .finally(function(){btn.disabled=false});
