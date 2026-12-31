@@ -156,7 +156,8 @@ html[dir=rtl] .topmenu{direction:rtl}
 html[dir=ltr] .topmenu{direction:ltr}
 .topmenu-item{display:flex;align-items:center;gap:.7rem;width:100%;min-height:44px;padding:.55rem .7rem;border-radius:11px;text-align:start;font-weight:600;color:var(--tx);background:transparent;border:0;cursor:pointer;font-size:.95rem}
 @media(hover:hover){.topmenu-item:hover{background:color-mix(in srgb,var(--a) 12%,transparent)}}
-.topmenu-item svg{flex:none;color:var(--mu)}
+/* v116: unify menu icon stroke weight with the Personal shell (BP I() defaults to 1.8) */
+.topmenu-item svg{flex:none;color:var(--mu);stroke-width:2}
 .topmenu-item .tm-cur{margin-inline-start:auto;color:var(--mu);font-size:.82rem;font-weight:700}
 .topmenu-item .tm-badge{margin-inline-start:auto;background:var(--a);color:#fff;border-radius:99px;padding:.05rem .5rem;font-size:.75rem;font-weight:800}
 .topmenu-item.danger{color:var(--danger)}

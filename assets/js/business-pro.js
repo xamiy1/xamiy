@@ -35,11 +35,11 @@ const PATHS = { back: 'M19 12H5M12 19l-7-7 7-7', sync: 'M3 12a9 9 0 0 1 9-9 9.75
   inbox: 'M4 4h16l2 10v6H2v-6zM2 14h6l2 3h4l2-3h6',
   tool: 'M14 6a4 4 0 0 0 5 5l-9 9a2.8 2.8 0 0 1-4-4l9-9zM14 6l3-3a5 5 0 0 0-3 3',
   flow: 'M4 3h6v6H4zM14 15h6v6h-6zM7 9v5a4 4 0 0 0 4 4h3',
-  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3.5a4 4 0 0 1 0 7.5M18 14a5 5 0 0 1 4 5v2',
+  users: 'M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M23 17a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
   building: 'M4 21V3h11v18M15 9h5v12M2 21h20M8 7h3M8 11h3M8 15h3',
   store: 'M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9M9 20v-6h6v6',
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4',
-  logout: 'M10 4H4v16h6M15 8l4 4-4 4M19 12H9',
+  logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   menu: 'M4 6h16M4 12h16M4 18h16',
   x: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
@@ -56,7 +56,7 @@ const PATHS = { back: 'M19 12H5M12 19l-7-7 7-7', sync: 'M3 12a9 9 0 0 1 9-9 9.75
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',
   link: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2',
-  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+  globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20zM2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z',
   chart: 'M4 20V4M4 20h16M8 16v-5M12 16V7M16 16v-8',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   arrow: 'M5 12h14M13 6l6 6-6 6',
@@ -72,11 +72,13 @@ const PATHS = { back: 'M19 12H5M12 19l-7-7 7-7', sync: 'M3 12a9 9 0 0 1 9-9 9.75
   moon: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z',
   crown: 'M3 18h18l-1.6-9.2L14 13l-2-6.2L10 13l-5.4-4.2z',
   headset: 'M3 14v-3a9 9 0 0 1 18 0v3M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7zM21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-7z',
+  bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
+  userAcc: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2',
   share2: 'M18 5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98',
   fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   unlink: 'M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2M4 4l16 16',
-  swap: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
+  swap: 'M17 2l4 4-4 4M3 11v1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3',
   cart: 'M3 4h3l2 11h10l3-8H7M9 20h.01M18 20h.01',
   box: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
   next: 'M5 5l9 7-9 7zM19 5v14',
@@ -831,7 +833,7 @@ function shell(body) {
     <div class="scrim" data-a="drawer"></div>
     <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       ${brand}<span class="grow"></span>
-      <span class="topmenu-wrap"><button type="button" class="ib topmenu-btn" id="topMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-label="${T('قائمة إضافية', 'More menu')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div class="topmenu" id="topMenu" role="menu" hidden><button type="button" class="topmenu-item" role="menuitem" data-a="lang">${I('globe', 18)}<span>${T('اللغة', 'Language')}</span><span class="tm-cur">${LANG === 'ar' ? 'EN' : 'عربي'}</span></button><button type="button" class="topmenu-item tm-theme-item" role="menuitem" data-a="ui" data-key="theme" data-id="${_light ? 'dark' : 'light'}"><span class="tm-ico">${I(_light ? 'moon' : 'sun', 18)}</span><span data-tm-lbl>${_light ? T('الوضع الليلي', 'Dark mode') : T('الوضع النهاري', 'Light mode')}</span><span class="tm-switch${_light ? '' : ' on'}"></span></button><button type="button" class="topmenu-item" role="menuitem" data-a="notifs">${I('inbox', 18)}<span>${T('الإشعارات', 'Notifications')}</span>${notifCount() ? `<span class="tm-badge">${notifCount()}</span>` : ''}</button><button type="button" class="topmenu-item" role="menuitem" onclick="location.href='/#ref'">${I('share2', 18)}<span>${T('الإحالات', 'Referrals')}</span></button><button type="button" class="topmenu-item" role="menuitem" onclick="try{localStorage.setItem('xamiy-intent-sec','personal')}catch(e){}location.href='/'">${I('swap', 18)}<span>${T('التبديل بين الشخصي والمتقدم', 'Switch personal / advanced')}</span></button><button type="button" class="topmenu-item" role="menuitem" data-a="bpsub">${I('crown', 18)}<span>${T('حالة الاشتراك', 'Subscription status')}</span></button><a class="topmenu-item" role="menuitem" href="/support/" style="text-decoration:none">${I('headset', 18)}<span>${T('خدمة العملاء', 'Customer service')}</span></a><div class="topmenu-sep" aria-hidden="true"></div><button type="button" class="topmenu-item" role="menuitem" data-a="go" data-id="profile">${I('user', 18)}<span>${T('الحساب', 'Account')}</span></button><button type="button" class="topmenu-item danger" role="menuitem" data-a="logout">${I('logout', 18)}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div></span></header>
+      <span class="topmenu-wrap"><button type="button" class="ib topmenu-btn" id="topMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-label="${T('قائمة إضافية', 'More menu')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div class="topmenu" id="topMenu" role="menu" hidden><button type="button" class="topmenu-item" role="menuitem" data-a="lang">${I('globe', 18)}<span>${T('اللغة', 'Language')}</span><span class="tm-cur">${LANG === 'ar' ? 'العربية' : 'English'}</span></button><button type="button" class="topmenu-item tm-theme-item" role="menuitem" data-a="ui" data-key="theme" data-id="${_light ? 'dark' : 'light'}"><span class="tm-ico">${I(_light ? 'moon' : 'sun', 18)}</span><span data-tm-lbl>${_light ? T('الوضع الليلي', 'Dark mode') : T('الوضع النهاري', 'Light mode')}</span><span class="tm-switch${_light ? '' : ' on'}"></span></button><button type="button" class="topmenu-item" role="menuitem" data-a="notifs">${I('bell', 18)}<span>${T('الإشعارات', 'Notifications')}</span>${notifCount() ? `<span class="tm-badge">${notifCount()}</span>` : ''}</button><button type="button" class="topmenu-item" role="menuitem" onclick="location.href='/#ref'">${I('users', 18)}<span>${T('الإحالات', 'Referrals')}</span></button><button type="button" class="topmenu-item" role="menuitem" onclick="try{localStorage.setItem('xamiy-intent-sec','personal')}catch(e){}location.href='/'">${I('swap', 18)}<span>${T('التبديل بين الشخصي والمتقدم', 'Switch personal / advanced')}</span></button><button type="button" class="topmenu-item" role="menuitem" data-a="bpsub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.6-9.2L14 13l-2-6.2L10 13l-5.4-4.2z"/></svg><span>${T('حالة الاشتراك', 'Subscription status')}</span></button><a class="topmenu-item" role="menuitem" href="/support/" style="text-decoration:none">${I('headset', 18)}<span>${T('خدمة العملاء', 'Customer service')}</span></a><div class="topmenu-sep" aria-hidden="true"></div><button type="button" class="topmenu-item" role="menuitem" data-a="go" data-id="profile">${I('userAcc', 18)}<span>${T('حسابي', 'My account')}</span></button><button type="button" class="topmenu-item danger" role="menuitem" data-a="logout">${I('logout', 18)}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div></span></header>
       <main>${body}</main></div></div>`;
 }
 
