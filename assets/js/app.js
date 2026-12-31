@@ -52,7 +52,7 @@ Object.assign(D.ar,{undoAct:'تراجع',deletedOk:'تم الحذف',restoredOk:
 Object.assign(D.tr,{undoAct:'Geri Al',deletedOk:'Silindi',restoredOk:'Geri yüklendi',fieldBad:'Bu alanı kontrol et'});
 Object.assign(D.ar,{tmMenu:'قائمة إضافية',tmDay:'الوضع النهاري',tmNight:'الوضع الليلي',tmRefs:'الإحالات',tmSwap:'التبديل بين الشخصي والمتقدم',tmSub:'حالة الاشتراك'});
 Object.assign(D.en,{tmMenu:'More menu',tmDay:'Light mode',tmNight:'Dark mode',tmRefs:'Referrals',tmSwap:'Switch personal / advanced',tmSub:'Subscription status'});
-Object.assign(D.tr,{tmMenu:'Diğer menü',tmDay:'Gündüz modu',tmNight:'Gece modu',tmRefs:'Referanslar',tmSwap:'Kişisel/Gelişmiş geçişi',tmSub:'Abonelik durumu'});
+Object.assign(D.tr,{tmMenu:'Diğer menü',tmDay:'Gündüz modu',tmNight:'Gece modu',tmRefs:'Referanslar',tmSwap:'Kişisel/Gelişmiş geçişi',tmSub:'Abonelik durumu'});Object.assign(D.tr=D.tr||{},{support:'Müşteri hizmetleri'});Object.assign(D.fr=D.fr||{},{support:'Service client'});
 Object.assign(D.fr,{tmMenu:'Menu supplémentaire',tmDay:'Mode clair',tmNight:'Mode sombre',tmRefs:'Parrainages',tmSwap:'Basculer personnel / avancé',tmSub:"État de l'abonnement"});
 Object.assign(D.en,{undoAct:'Undo',deletedOk:'Deleted',restoredOk:'Restored',fieldBad:'Check this field'});
 function hideToast(){const e=$('#toast');if(!e)return;e.classList.remove('show');clearTimeout(toast.i);toast.i=setTimeout(()=>{e.hidden=true},340)}
