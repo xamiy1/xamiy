@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private FrameLayout screenHost;
     private LinearLayout contentCol;
+    private LinearLayout topBarView;
     private View menuBtn;
     private ValueAnimator drawerAnim;
     private int drawerToken = 0;
@@ -196,6 +197,7 @@ public class MainActivity extends Activity {
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setBackground(Ui.gradientBg(this, new int[]{0xFF0E1D13, 0xFF0A0F0B}));
+        topBarView = topBar;
         int padH = Ui.dp(this, 10);
         topBar.setPadding(padH, Ui.dp(this, 8), padH, Ui.dp(this, 8));
 
@@ -257,6 +259,29 @@ public class MainActivity extends Activity {
         root.addView(drawer);
 
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    int topInset = insets.getInsets(WindowInsets.Type.statusBars()).top;
+                    if (topBarView != null) {
+                        topBarView.setPadding(Ui.dp(MainActivity.this, 10),
+                                Ui.dp(MainActivity.this, 8) + topInset,
+                                Ui.dp(MainActivity.this, 10), Ui.dp(MainActivity.this, 8));
+                    }
+                    if (drawer != null) {
+                        drawer.setPadding(Ui.dp(MainActivity.this, 18),
+                                Ui.dp(MainActivity.this, 18) + topInset,
+                                Ui.dp(MainActivity.this, 18), Ui.dp(MainActivity.this, 14));
+                    }
+                    boolean imeVisible = insets.isVisible(WindowInsets.Type.ime());
+                    boolean barsVisible = insets.isVisible(WindowInsets.Type.statusBars())
+                            || insets.isVisible(WindowInsets.Type.navigationBars());
+                    if (imeVisible && barsVisible) hideSystemBars();
+                    return insets;
+                }
+            });
+        }
     }
 
     private LinearLayout buildDrawer() {
@@ -576,6 +601,15 @@ public class MainActivity extends Activity {
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
     }
 
+    private void localizeInput(EditText et, String lang) {
+        if (Build.VERSION.SDK_INT >= 24 && et != null) {
+            try {
+                et.setTextLocales(android.os.LocaleList.forLanguageTags(lang));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     private void hideKeyboard() {
         try {
             android.view.inputmethod.InputMethodManager imm =
@@ -664,6 +698,7 @@ public class MainActivity extends Activity {
         final EditText emailEt = Ui.input(this, "support@xamiy.com", false, false);
         emailEt.setText(api.getEmail().isEmpty() ? "support@xamiy.com" : api.getEmail());
         emailEt.setTextDirection(View.TEXT_DIRECTION_LTR);
+        localizeInput(emailEt, "en");
         emailEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         card.addView(emailEt);
 
@@ -672,6 +707,7 @@ public class MainActivity extends Activity {
         card.addView(pwLbl);
         final EditText pwEt = Ui.input(this, "••••••••", false, true);
         pwEt.setTextDirection(View.TEXT_DIRECTION_LTR);
+        localizeInput(pwEt, "en");
         card.addView(pwEt);
 
         final TextView errTv = Ui.text(this, "", 14, Ui.RED, true);
@@ -802,6 +838,7 @@ public class MainActivity extends Activity {
         col.addView(retentionRow);
 
         final EditText searchEt = Ui.input(this, Strings.t("searchPh"), false, false);
+        localizeInput(searchEt, Strings.en ? "en" : "ar");
         searchEt.setLayoutParams(Ui.margins(this, 10, 0));
         searchEt.addTextChangedListener(new TextWatcher() {
             @Override
@@ -1075,6 +1112,7 @@ public class MainActivity extends Activity {
         rLbl.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 5));
         body.addView(rLbl);
         final EditText replyEt = Ui.input(this, Strings.t("replyPh"), true, false);
+        localizeInput(replyEt, Strings.en ? "en" : "ar");
         replyEt.setMinHeight(Ui.dp(this, 86));
         replyEt.setGravity(Gravity.TOP | Gravity.START);
         if (replyDrafts.containsKey(id)) replyEt.setText(replyDrafts.get(id));
@@ -1320,6 +1358,7 @@ public class MainActivity extends Activity {
         LinearLayout searchCard = Ui.card(this);
         searchCard.setLayoutParams(Ui.margins(this, 14, 0));
         userSearchEt = Ui.input(this, Strings.t("userSearchPh"), false, false);
+        localizeInput(userSearchEt, Strings.en ? "en" : "ar");
         userSearchEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         userSearchEt.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override
