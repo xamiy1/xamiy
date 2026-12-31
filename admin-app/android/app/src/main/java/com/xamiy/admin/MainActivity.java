@@ -156,24 +156,15 @@ public class MainActivity extends Activity {
         w.setStatusBarColor(0xFF0E1D13);
         w.setNavigationBarColor(0xFF040605);
         if (Build.VERSION.SDK_INT >= 30) {
-            w.setDecorFitsSystemWindows(false);
-            if (Build.VERSION.SDK_INT >= 28) {
-                android.view.WindowManager.LayoutParams wlp = w.getAttributes();
-                wlp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-                w.setAttributes(wlp);
-            }
             WindowInsetsController c = w.getInsetsController();
             if (c != null) {
-                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.hide(WindowInsets.Type.navigationBars());
                 c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             }
         } else {
             w.getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                             | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
     }
@@ -266,21 +257,10 @@ public class MainActivity extends Activity {
             root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
                 @Override
                 public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                    int topInset = insets.getInsets(WindowInsets.Type.statusBars()).top;
-                    if (topBarView != null) {
-                        topBarView.setPadding(Ui.dp(MainActivity.this, 10),
-                                Ui.dp(MainActivity.this, 8) + topInset,
-                                Ui.dp(MainActivity.this, 10), Ui.dp(MainActivity.this, 8));
+                    if (insets.isVisible(WindowInsets.Type.ime())
+                            && insets.isVisible(WindowInsets.Type.navigationBars())) {
+                        hideSystemBars();
                     }
-                    if (drawer != null) {
-                        drawer.setPadding(Ui.dp(MainActivity.this, 18),
-                                Ui.dp(MainActivity.this, 18) + topInset,
-                                Ui.dp(MainActivity.this, 18), Ui.dp(MainActivity.this, 14));
-                    }
-                    boolean imeVisible = insets.isVisible(WindowInsets.Type.ime());
-                    boolean barsVisible = insets.isVisible(WindowInsets.Type.statusBars())
-                            || insets.isVisible(WindowInsets.Type.navigationBars());
-                    if (imeVisible && barsVisible) hideSystemBars();
                     return insets;
                 }
             });
@@ -722,8 +702,8 @@ public class MainActivity extends Activity {
         final Button signBtn = Ui.button(this, Strings.t("signIn"), true);
         LinearLayout.LayoutParams btnLp = Ui.margins(this, 16, 0);
         card.addView(signBtn, btnLp);
-        emailEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
-        pwEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        emailEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        pwEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
         pwEt.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override
             public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
@@ -1363,7 +1343,7 @@ public class MainActivity extends Activity {
         searchCard.setLayoutParams(Ui.margins(this, 14, 0));
         userSearchEt = Ui.input(this, Strings.t("userSearchPh"), false, false);
         localizeInput(userSearchEt, Strings.en ? "en" : "ar");
-        userSearchEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        userSearchEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
         userSearchEt.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override
             public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {

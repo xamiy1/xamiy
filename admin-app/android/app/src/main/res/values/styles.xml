@@ -4,7 +4,7 @@
     <!-- Fully native UI: platform Material theme (dark), no AppCompat / WebView. -->
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#040605</item>
-        <item name="android:statusBarColor">#040605</item>
+        <item name="android:statusBarColor">#0E1D13</item>
         <item name="android:navigationBarColor">#040605</item>
         <item name="android:colorAccent">#1D9E57</item>
         <item name="android:windowLightStatusBar">false</item>

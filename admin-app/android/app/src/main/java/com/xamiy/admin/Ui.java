@@ -122,6 +122,7 @@ public final class Ui {
         e.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
         e.setSingleLine(!multiline);
         e.setMinHeight(dp(c, 50));
+        if (!multiline) e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
         if (password) e.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         else if (multiline) e.setInputType(android.text.InputType.TYPE_CLASS_TEXT
