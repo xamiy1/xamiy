@@ -153,6 +153,8 @@ public class MainActivity extends Activity {
 
     private void hideSystemBars() {
         Window w = getWindow();
+        w.setStatusBarColor(0xFF0E1D13);
+        w.setNavigationBarColor(0xFF040605);
         if (Build.VERSION.SDK_INT >= 30) {
             w.setDecorFitsSystemWindows(false);
             if (Build.VERSION.SDK_INT >= 28) {
@@ -198,6 +200,7 @@ public class MainActivity extends Activity {
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setBackground(Ui.gradientBg(this, new int[]{0xFF0E1D13, 0xFF0A0F0B}));
         topBarView = topBar;
+        topBar.setElevation(Ui.dp(this, 4));
         int padH = Ui.dp(this, 10);
         topBar.setPadding(padH, Ui.dp(this, 8), padH, Ui.dp(this, 8));
 
@@ -288,6 +291,7 @@ public class MainActivity extends Activity {
         LinearLayout d = new LinearLayout(this);
         d.setOrientation(LinearLayout.VERTICAL);
         d.setBackground(Ui.gradientBg(this, new int[]{0xFF0E1D13, 0xFF070B08}));
+        d.setElevation(Ui.dp(this, 8));
         int p = Ui.dp(this, 18);
         d.setPadding(p, p, p, Ui.dp(this, 14));
         d.setOnTouchListener(new View.OnTouchListener() {
