@@ -53,6 +53,7 @@
       signingIn: 'جارٍ الدخول…',
       loginHint: 'الدخول مقصور على حساب الأدمن المعتمد. لا تُعرض أي رسالة قبل التحقق من الصلاحية.',
       invalidCredentials: 'البريد أو كلمة المرور غير صحيحة.',
+      emailNotConfirmed: 'البريد الإلكتروني غير مفعّل بعد. فعّله من Supabase (Authentication) ثم حاول مجددًا.',
       loginFailed: 'تعذّر تسجيل الدخول حاليًا. تحقق من الاتصال وحاول مجددًا.',
       unauthorized: 'هذا الحساب ليس من إدارة الدعم المعتمدة.',
       sessionExpired: 'انتهت الجلسة. سجّل الدخول مجددًا.',
@@ -137,6 +138,7 @@
       signingIn: 'Signing in…',
       loginHint: 'Access is limited to the approved admin account. No message is shown before permission is verified.',
       invalidCredentials: 'Incorrect email or password.',
+      emailNotConfirmed: 'Email not confirmed yet. Confirm it in Supabase (Authentication), then try again.',
       loginFailed: 'Sign-in is unavailable right now. Check your connection and try again.',
       unauthorized: 'This account is not an approved support admin.',
       sessionExpired: 'Your session has expired. Please sign in again.',
@@ -235,6 +237,7 @@
   function setLang(lang, render) {
     state.lang = lang === 'en' ? 'en' : 'ar';
     storeSet(LANG_KEY, state.lang);
+    nativeCall('setLang', { lang: state.lang });
     document.documentElement.lang = state.lang;
     document.documentElement.dir = state.lang === 'en' ? 'ltr' : 'rtl';
     document.title = t('title');
@@ -286,6 +289,7 @@
     };
     state.session = s;
     storeSet(SESSION_KEY, JSON.stringify(s));
+    nativeSyncSession();
     return s;
   }
   function clearSession() {
@@ -299,6 +303,7 @@
     state.expanded = new Set();
     state.drafts = new Map();
     storeDel(SESSION_KEY);
+    nativeCall('clearSession', {});
   }
   function readJson(res) {
     return res.text().then(function (text) {
@@ -313,6 +318,11 @@
     }
     return h;
   }
+  function jsonHeaders(withAuth) {
+    var h = baseHeaders(withAuth);
+    h['Content-Type'] = 'application/json';
+    return h;
+  }
   function doFetch(path, opts) {
     opts = opts || {};
     var headers = baseHeaders(!!state.session);
@@ -324,12 +334,36 @@
       body: opts.body
     });
   }
+  function adminNative() {
+    try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdminSession) || null; } catch (e) { return null; }
+  }
+  function nativeCall(method, opts) {
+    var n = adminNative();
+    if (!n || typeof n[method] !== 'function') return;
+    try {
+      var p = n[method](opts || {});
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+  function nativeSyncSession() {
+    if (!state.session) return;
+    nativeCall('saveSession', {
+      url: CFG.url || '', anonKey: CFG.anonKey || '',
+      refreshToken: state.session.refresh_token || '',
+      email: state.session.email || '', lang: state.lang
+    });
+  }
+  function nativeStartAlerts() {
+    nativeSyncSession();
+    nativeCall('ensureAlertPermission', {});
+    nativeCall('scheduleAlerts', {});
+  }
   async function refreshSession() {
     if (!state.session || !state.session.refresh_token || !CFG.url || !CFG.anonKey) return false;
     try {
       var res = await fetch(CFG.url + '/auth/v1/token?grant_type=refresh_token', {
         method: 'POST',
-        headers: baseHeaders(false),
+        headers: jsonHeaders(false),
         body: JSON.stringify({ refresh_token: state.session.refresh_token })
       });
       var data = await readJson(res);
@@ -371,6 +405,7 @@
   async function enterAdmin() {
     showAdmin();
     switchTab('support');
+    nativeStartAlerts();
     els.ticketList.innerHTML = '';
     var p = document.createElement('p');
     p.className = 'empty';
@@ -383,7 +418,7 @@
       try {
         await fetch((CFG.url || '') + '/auth/v1/logout', {
           method: 'POST',
-          headers: baseHeaders(true),
+          headers: jsonHeaders(true),
           body: '{}'
         });
       } catch (e) {}
@@ -399,7 +434,7 @@
     ev.preventDefault();
     if (state.busy) return;
     var email = els.loginEmail.value.trim().toLowerCase();
-    var password = els.loginPassword.value;
+    var password = els.loginPassword.value.trim();
     if (!email || !password) { setLoginMsg(t('invalidCredentials'), true); return; }
     state.busy = true;
     els.loginBtn.disabled = true;
@@ -408,13 +443,15 @@
     try {
       var res = await fetch((CFG.url || '') + '/auth/v1/token?grant_type=password', {
         method: 'POST',
-        headers: baseHeaders(false),
+        headers: jsonHeaders(false),
         body: JSON.stringify({ email: email, password: password })
       });
       var data = await readJson(res);
       if (!res.ok || !data.access_token) {
         var msg = String((data && (data.error_description || data.message || data.error)) || '');
-        setLoginMsg(/invalid|credentials|password/i.test(msg) ? t('invalidCredentials') : t('loginFailed'), true);
+        if (/not confirmed|unconfirmed/i.test(msg)) setLoginMsg(t('emailNotConfirmed'), true);
+        else if (/invalid|credentials|password/i.test(msg)) setLoginMsg(t('invalidCredentials'), true);
+        else setLoginMsg(t('loginFailed') + (msg ? ' (' + msg.slice(0, 90) + ')' : ''), true);
         return;
       }
       saveSession(data, email);
@@ -982,6 +1019,7 @@
       showLogin(t('unauthorized'), true);
       return;
     }
+    nativeStartAlerts();
     await loadTickets();
   }
   if (document.readyState === 'loading') {

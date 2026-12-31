@@ -40,6 +40,8 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    // Background alerts (new support tickets / new customers) while the app is closed
+    implementation 'androidx.work:work-runtime:2.9.0'
 }
 
 apply from: 'capacitor.build.gradle'
