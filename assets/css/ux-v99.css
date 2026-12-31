@@ -142,3 +142,17 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 #bp-toast.has-act{pointer-events:auto;display:flex;gap:.6rem;align-items:center;justify-content:center}
 .toast-act-bp{flex:none;background:#ffffff26;color:#fff;border:1px solid #ffffff59;border-radius:var(--radius-chip);padding:.3rem .8rem;font-weight:800;cursor:pointer;min-height:36px;font-family:var(--f)}
 .toast-act-bp:hover{background:#ffffff3d}
+
+/* ---------- v101: ⋮ overflow menu (both shells) ---------- */
+.topmenu-wrap{position:relative;display:inline-flex;align-items:center}
+.topmenu{position:absolute;top:calc(100% + 8px);inset-inline-end:0;min-width:250px;max-width:min(86vw,302px);background:var(--c);border:1px solid var(--b);border-radius:16px;box-shadow:0 18px 48px -12px rgba(0,0,0,.55);padding:.45rem;z-index:1200;display:flex;flex-direction:column;gap:.1rem}
+.topmenu[hidden]{display:none!important}
+.topmenu-item{display:flex;align-items:center;gap:.7rem;width:100%;min-height:44px;padding:.55rem .7rem;border-radius:11px;text-align:start;font-weight:600;color:var(--tx);background:transparent;border:0;cursor:pointer;font-size:.95rem}
+.topmenu-item:hover{background:color-mix(in srgb,var(--a) 12%,transparent)}
+.topmenu-item svg{flex:none;color:var(--mu)}
+.topmenu-item .tm-cur{margin-inline-start:auto;color:var(--mu);font-size:.82rem;font-weight:700}
+.topmenu-item .tm-badge{margin-inline-start:auto;background:var(--a);color:#fff;border-radius:99px;padding:.05rem .5rem;font-size:.75rem;font-weight:800}
+.topmenu-item.danger{color:var(--danger)}
+.topmenu-sep{height:1px;margin:.45rem .6rem;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--mu) 55%,transparent) 18%,color-mix(in srgb,var(--mu) 55%,transparent) 82%,transparent)}
+/* v101: BP shell chips folded into the ⋮ menu */
+#bpVip,#bpRef,#bpSec{display:none!important}

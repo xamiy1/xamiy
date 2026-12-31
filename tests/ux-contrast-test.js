@@ -125,7 +125,10 @@ assert(statsJs.includes('xamiy-bp-stat-filter-v1'), 'bp stats: period filter per
 assert(mainHtml.includes('ux-v99.css'), 'main shell loads ux-v99.css');
 assert(bpHtml.includes('ux-v99.css'), 'bp shell loads ux-v99.css');
 assert(!bpHtml.includes('family=Amiri') && !bpHtml.includes('family=Playfair'), 'bp shell no longer eagerly loads decorative fonts');
-assert(sw.includes('xamiy-v100') && sw.includes('ux-v99.css'), 'service worker v100 caches the ux layer');
+assert(mainHtml.includes('id="topMenuBtn"') && mainHtml.includes('id="topMenu"'), 'v101: main overflow menu in shell');
+assert(!mainHtml.includes('id="bvip"') && !mainHtml.includes('id="bth"') && !mainHtml.includes('id="bacc"') && !mainHtml.includes('id="bsec"') && !mainHtml.includes('id="bset"'), 'v101: old main top-bar buttons replaced by the menu');
+assert(bpJs.includes('id="topMenuBtn"') && !bpJs.includes('bellwrap'), 'v101: BP header uses overflow menu, bell folded in');
+assert(sw.includes('xamiy-v101') && sw.includes('ux-v99.css'), 'service worker v101 caches the ux layer');
 ok('v99 wiring: undo toasts, persisted filters, skeletons, validation, lazy fonts, danger, zero-states');
 
 console.log('\nUX CONTRAST + GUARDS ALL PASSED');
