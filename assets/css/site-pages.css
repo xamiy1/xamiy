@@ -3,18 +3,22 @@
    @media(prefers-color-scheme:light) brace trapped every rule inside the light
    query — in dark mode the pages rendered completely unstyled.
    Dark by default (site identity), light follows the visitor's OS setting.
-   Bilingual: html[lang] switches between .t-ar / .t-en content blocks. */
+   Bilingual: html[lang] switches between .t-ar / .t-en content blocks.
+   v113: solid fallback before every color-mix background — engines
+   without color-mix (old Android WebViews/in-app browsers) dropped the
+   single body background and showed near-white text on a white canvas. */
 :root{--a:#1d9e57;--a2:#3ecf7a;--bg:#040605;--c:#0b100c;--b:#223128;--tx:#edf5ee;--mu:#93a796;--bad:#f87171}
 @media (prefers-color-scheme: light){:root{--bg:#fbf3e3;--c:#fffdf6;--b:#dccdae;--tx:#17301f;--mu:#4f6355;--bad:#b91c1c}}
 *{box-sizing:border-box;margin:0}
 html{scroll-behavior:smooth}
-body{background:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,var(--a) 20%,transparent),transparent),var(--bg);color:var(--tx);font-family:'Cairo','Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh}
+body{background:var(--bg);background:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,var(--a) 20%,transparent),transparent),var(--bg);color:var(--tx);font-family:'Cairo','Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh}
 html[lang="ar"] .t-en{display:none!important}
 html[lang="en"] .t-ar{display:none!important}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 5%;background:color-mix(in srgb,var(--bg) 74%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 5%;background:var(--bg);background:color-mix(in srgb,var(--bg) 74%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
 .logo{font-weight:900;font-size:1.35rem;letter-spacing:.04em;text-decoration:none;background:linear-gradient(90deg,var(--tx),var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}
+@supports not ((background-clip:text) or (-webkit-background-clip:text)){.logo{color:var(--a);background:none}}
 .top nav{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
-.top nav a{color:var(--tx);text-decoration:none;font-weight:700;font-size:.9rem;padding:.45rem 1rem;border:1px solid var(--b);border-radius:12px;background:color-mix(in srgb,var(--c) 72%,transparent);min-height:44px;display:inline-flex;align-items:center}
+.top nav a{color:var(--tx);text-decoration:none;font-weight:700;font-size:.9rem;padding:.45rem 1rem;border:1px solid var(--b);border-radius:12px;background:var(--c);background:color-mix(in srgb,var(--c) 72%,transparent);min-height:44px;display:inline-flex;align-items:center}
 .top nav a:hover{border-color:var(--a)}
 .lang-btn{color:var(--tx);background:transparent;border:1px solid var(--b);border-radius:12px;font:inherit;font-weight:800;font-size:.9rem;padding:.45rem 1rem;min-height:44px;cursor:pointer;flex:none}
 .head-act{display:flex;gap:.6rem;align-items:center;flex:none}
@@ -23,7 +27,7 @@ html[lang="en"] .t-ar{display:none!important}
 main{max-width:880px;margin:0 auto;padding:2.5rem 5% 4rem}
 h1{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-bottom:.4rem}
 .upd{color:var(--mu);margin-bottom:2rem}
-.sec{background:color-mix(in srgb,var(--c) 90%,transparent);border:1px solid var(--b);border-radius:20px;padding:1.6rem;margin-bottom:1.1rem}
+.sec{background:var(--c);background:color-mix(in srgb,var(--c) 90%,transparent);border:1px solid var(--b);border-radius:20px;padding:1.6rem;margin-bottom:1.1rem}
 .sec h2{font-size:1.25rem;margin-bottom:.6rem;color:var(--a)}
 .sec p,.sec li{color:var(--mu)}
 .sec ul{padding-inline-start:1.3rem}
@@ -43,7 +47,7 @@ h1{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-bo
 .founder .role{color:var(--a);font-weight:700;font-size:.88rem}
 .founder p{color:var(--mu);font-size:.95rem}
 .chips{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.4rem}
-.chip{display:inline-flex;align-items:center;gap:.45rem;border:1px solid var(--b);background:color-mix(in srgb,var(--c) 90%,transparent);border-radius:99px;padding:.4rem 1rem;font-weight:700;font-size:.9rem}
+.chip{display:inline-flex;align-items:center;gap:.45rem;border:1px solid var(--b);background:var(--c);background:color-mix(in srgb,var(--c) 90%,transparent);border-radius:99px;padding:.4rem 1rem;font-weight:700;font-size:.9rem}
 .chip svg{color:var(--a)}
 .storesoon{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.8rem}
 .storebtn{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;border:1px dashed var(--b);border-radius:12px;padding:.6rem 1.1rem;font-weight:800;color:var(--mu)}
