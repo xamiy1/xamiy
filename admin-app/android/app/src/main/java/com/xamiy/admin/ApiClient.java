@@ -509,6 +509,33 @@ public class ApiClient {
         }).start();
     }
 
+    /** Mark a redeem code as used by a specific user (gift flow): used_by + used_at, same as redeem_code RPC. */
+    public void markCodeUsed(final String code, final String userId, final Cb<Boolean> cb) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (!ensureFresh()) {
+                        deliverErr(cb, "forbidden");
+                        return;
+                    }
+                    String body = new JSONObject()
+                            .put("used_by", userId)
+                            .put("used_at", isoNow())
+                            .toString();
+                    Resp r = http("PATCH", "/rest/v1/redeem_codes?code=eq." + enc(code), body, "return=representation", true);
+                    if (r.code == 401 && refreshNow()) {
+                        r = http("PATCH", "/rest/v1/redeem_codes?code=eq." + enc(code), body, "return=representation", true);
+                    }
+                    if (r.code >= 200 && r.code < 300) deliverOk(cb, Boolean.TRUE);
+                    else deliverErr(cb, r.code == 401 || r.code == 403 ? "forbidden" : "failed");
+                } catch (Exception e) {
+                    deliverErr(cb, "failed");
+                }
+            }
+        }).start();
+    }
+
     private String enc(String s) {
         try {
             return URLEncoder.encode(s, "UTF-8");

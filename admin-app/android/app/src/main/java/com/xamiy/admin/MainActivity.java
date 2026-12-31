@@ -330,12 +330,20 @@ public class MainActivity extends Activity {
         subBox.setOrientation(LinearLayout.VERTICAL);
         subBox.setPadding(Ui.dp(this, 22), 0, 0, 0);
         subBox.setVisibility(adminExpanded ? View.VISIBLE : View.GONE);
-        subBox.addView(navItem(Icons.BARCODE, Strings.t("subsUsers"), "manage".equals(currentScreen), true,
+        subBox.addView(navItem(Icons.PERSON, Strings.t("members"), "members".equals(currentScreen), true,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         closeDrawer();
-                        showManage();
+                        showMembers();
+                    }
+                }));
+        subBox.addView(navItem(Icons.BARCODE, Strings.t("codesTitle"), "codes".equals(currentScreen), true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        closeDrawer();
+                        showCodes();
                     }
                 }));
         subBox.addView(navItem(Icons.CHART, Strings.t("stats"), "stats".equals(currentScreen), true,
@@ -1226,6 +1234,14 @@ public class MainActivity extends Activity {
 
     private final HashMap<String, String> replyDrafts = new HashMap<>();
     private String userQuery = "";
+    private String userFilter = "";
+    private LinearLayout giftBox;
+    private EditText giftSearchEt;
+    private JSONObject giftingCode;
+    private ScrollView codesScroll;
+    private LinearLayout memberFilterRow;
+    private final ArrayList<Button> memberChips = new ArrayList<>();
+    private final ArrayList<String> memberChipVals = new ArrayList<>();
     private TextView stTotal, stPremium, stFree, stLocked, stA7, stA30;
     private LinearLayout activeBox;
 
@@ -1249,21 +1265,47 @@ public class MainActivity extends Activity {
     }
 
     private long parseIsoMillis(String s) {
-        if (s == null || s.isEmpty()) return -1;
+        if (s == null || s.length() < 19) return -1;
         try {
-            SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
-            f.setTimeZone(TimeZone.getTimeZone("UTC"));
-            Date d = f.parse(s);
-            return d == null ? -1 : d.getTime();
-        } catch (Exception e) {
-            try {
-                SimpleDateFormat f2 = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
-                f2.setTimeZone(TimeZone.getTimeZone("UTC"));
-                Date d = f2.parse(s);
-                return d == null ? -1 : d.getTime();
-            } catch (Exception e2) {
-                return -1;
+            int y = Integer.parseInt(s.substring(0, 4));
+            int mo = Integer.parseInt(s.substring(5, 7));
+            int d = Integer.parseInt(s.substring(8, 10));
+            int hh = Integer.parseInt(s.substring(11, 13));
+            int mm = Integer.parseInt(s.substring(14, 16));
+            int ss = Integer.parseInt(s.substring(17, 19));
+            int idx = 19;
+            int ms = 0;
+            if (idx < s.length() && s.charAt(idx) == '.') {
+                int j = idx + 1;
+                StringBuilder f = new StringBuilder();
+                while (j < s.length() && Character.isDigit(s.charAt(j))) {
+                    f.append(s.charAt(j));
+                    j++;
+                }
+                String fs = f.toString();
+                if (fs.length() > 3) fs = fs.substring(0, 3);
+                while (fs.length() < 3) fs += "0";
+                ms = fs.isEmpty() ? 0 : Integer.parseInt(fs);
+                idx = j;
             }
+            long offsetMs = 0;
+            if (idx < s.length()) {
+                char c = s.charAt(idx);
+                if (c == '+' || c == '-') {
+                    String off = s.substring(idx + 1).replace(":", "");
+                    int oh = Integer.parseInt(off.substring(0, 2));
+                    int om = off.length() >= 4 ? Integer.parseInt(off.substring(2, 4)) : 0;
+                    offsetMs = (oh * 60L + om) * 60000L;
+                    if (c == '-') offsetMs = -offsetMs;
+                }
+            }
+            Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+            cal.setLenient(false);
+            cal.set(y, mo - 1, d, hh, mm, ss);
+            cal.set(Calendar.MILLISECOND, ms);
+            return cal.getTimeInMillis() - offsetMs;
+        } catch (Exception e) {
+            return -1;
         }
     }
 
@@ -1321,26 +1363,25 @@ public class MainActivity extends Activity {
         return Strings.t("freePlan");
     }
 
-    private void showManage() {
-        showScreen("manage", buildManage(), "subsTitle");
+    private void showMembers() {
+        showScreen("members", buildMembers(), "members");
         loadUsers("");
-        loadCodes();
     }
 
-    private View buildManage() {
+    private View buildMembers() {
         ScrollView sv = new ScrollView(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 16);
         col.setPadding(pad, pad, pad, Ui.dp(this, 24));
 
-        col.addView(Ui.text(this, Strings.t("subsTitle"), 22, Ui.TEXT, true));
-        TextView desc = Ui.text(this, Strings.t("subsDesc"), 13, Ui.MUTED, false);
+        col.addView(Ui.text(this, Strings.t("members"), 22, Ui.TEXT, true));
+        TextView desc = Ui.text(this, Strings.t("membersDesc"), 13, Ui.MUTED, false);
         desc.setPadding(0, Ui.dp(this, 3), 0, 0);
         col.addView(desc);
 
-        LinearLayout searchCard = Ui.card(this);
-        searchCard.setLayoutParams(Ui.margins(this, 14, 0));
+        LinearLayout card = Ui.card(this);
+        card.setLayoutParams(Ui.margins(this, 14, 0));
         userSearchEt = Ui.input(this, Strings.t("userSearchPh"), false, false);
         localizeInput(userSearchEt, Strings.en ? "en" : "ar");
         userSearchEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
@@ -1356,10 +1397,11 @@ public class MainActivity extends Activity {
                 return false;
             }
         });
-        searchCard.addView(userSearchEt);
-        LinearLayout searchRow = new LinearLayout(this);
-        searchRow.setOrientation(LinearLayout.HORIZONTAL);
-        searchRow.setLayoutParams(Ui.margins(this, 10, 0));
+        card.addView(userSearchEt);
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setLayoutParams(Ui.margins(this, 10, 0));
         Button searchBtn = Ui.button(this, Strings.t("search"), true);
         searchBtn.setLayoutParams(btnLp());
         searchBtn.setOnClickListener(new View.OnClickListener() {
@@ -1377,14 +1419,112 @@ public class MainActivity extends Activity {
                 loadUsers("");
             }
         });
-        searchRow.addView(searchBtn);
-        searchRow.addView(refreshUsersBtn);
-        searchCard.addView(searchRow);
+        LinearLayout filterPill = new LinearLayout(this);
+        filterPill.setOrientation(LinearLayout.HORIZONTAL);
+        filterPill.setGravity(Gravity.CENTER);
+        filterPill.setBackground(Ui.outlineBg(0x00000000, Ui.GREEN, 13, this));
+        filterPill.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        filterPill.setMinimumHeight(Ui.dp(this, 48));
+        filterPill.setLayoutParams(btnLp());
+        filterPill.addView(Icons.create(this, Icons.FILTER, Ui.GREEN2, 20));
+        TextView filterLbl = Ui.text(this, Strings.t("filter"), 15, Ui.GREEN2, true);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        flp.setMarginStart(Ui.dp(this, 6));
+        filterPill.addView(filterLbl, flp);
+        filterPill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleMemberFilters();
+            }
+        });
+        btnRow.addView(searchBtn);
+        btnRow.addView(refreshUsersBtn);
+        btnRow.addView(filterPill);
+        card.addView(btnRow);
+
+        memberFilterRow = new LinearLayout(this);
+        memberFilterRow.setOrientation(LinearLayout.VERTICAL);
+        memberFilterRow.setVisibility(View.GONE);
+        HorizontalScrollView chipsScroll = new HorizontalScrollView(this);
+        chipsScroll.setLayoutParams(Ui.margins(this, 10, 0));
+        chipsScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chipsRow = new LinearLayout(this);
+        chipsRow.setOrientation(LinearLayout.HORIZONTAL);
+        memberChips.clear();
+        memberChipVals.clear();
+        final String[] vals = {"", "premium", "free", "locked", "active7"};
+        final String[] labels = {Strings.t("all"), Strings.t("fPremium"), Strings.t("freePlan"), Strings.t("lockedBadge"), Strings.t("active7")};
+        for (int i = 0; i < vals.length; i++) {
+            final String val = vals[i];
+            Button chip = Ui.smallButton(this, labels[i], false);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.setMarginEnd(Ui.dp(this, 8));
+            chip.setLayoutParams(clp);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    userFilter = val;
+                    refreshMemberChips();
+                    renderUsers(usersArr);
+                }
+            });
+            memberChips.add(chip);
+            memberChipVals.add(val);
+            chipsRow.addView(chip);
+        }
+        chipsScroll.addView(chipsRow);
+        memberFilterRow.addView(chipsScroll);
+        card.addView(memberFilterRow);
+        refreshMemberChips();
+
         usersBox = new LinearLayout(this);
         usersBox.setOrientation(LinearLayout.VERTICAL);
         usersBox.setPadding(0, Ui.dp(this, 8), 0, 0);
-        searchCard.addView(usersBox);
-        col.addView(searchCard);
+        card.addView(usersBox);
+        col.addView(card);
+
+        sv.addView(col);
+        return sv;
+    }
+
+    private void toggleMemberFilters() {
+        if (memberFilterRow == null) return;
+        if (memberFilterRow.getVisibility() == View.VISIBLE) collapseView(memberFilterRow);
+        else expandView(memberFilterRow);
+    }
+
+    private void refreshMemberChips() {
+        for (int i = 0; i < memberChips.size(); i++) {
+            Button b = memberChips.get(i);
+            boolean sel = memberChipVals.get(i).equals(userFilter);
+            if (sel) {
+                b.setBackground(Ui.bg(this, Ui.GREEN, 99, this));
+                b.setTextColor(Ui.WHITE);
+            } else {
+                b.setBackground(Ui.outlineBg(0x00000000, Ui.GREEN, 99, this));
+                b.setTextColor(Ui.GREEN2);
+            }
+        }
+    }
+
+    private void showCodes() {
+        showScreen("codes", buildCodes(), "codesTitle");
+        loadCodes();
+    }
+
+    private View buildCodes() {
+        codesScroll = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 16);
+        col.setPadding(pad, pad, pad, Ui.dp(this, 24));
+
+        col.addView(Ui.text(this, Strings.t("codesTitle"), 22, Ui.TEXT, true));
+        TextView desc = Ui.text(this, Strings.t("codesDesc"), 13, Ui.MUTED, false);
+        desc.setPadding(0, Ui.dp(this, 3), 0, 0);
+        col.addView(desc);
 
         LinearLayout codesCard = Ui.card(this);
         codesCard.setLayoutParams(Ui.margins(this, 14, 0));
@@ -1457,6 +1597,11 @@ public class MainActivity extends Activity {
         newCodesBox.setPadding(0, Ui.dp(this, 10), 0, 0);
         codesCard.addView(newCodesBox);
 
+        giftBox = new LinearLayout(this);
+        giftBox.setOrientation(LinearLayout.VERTICAL);
+        giftBox.setPadding(0, Ui.dp(this, 10), 0, 0);
+        codesCard.addView(giftBox);
+
         TextView latestLbl = Ui.text(this, Strings.en ? "Latest codes" : "أحدث الأكواد", 15, Ui.TEXT, true);
         latestLbl.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
         codesCard.addView(latestLbl);
@@ -1465,9 +1610,184 @@ public class MainActivity extends Activity {
         codesCard.addView(codesBox);
         col.addView(codesCard);
 
-        sv.addView(col);
-        return sv;
+        codesScroll.addView(col);
+        return codesScroll;
     }
+
+    private void openGiftPanel(final JSONObject codeObj) {
+        if (giftBox == null) return;
+        giftingCode = codeObj;
+        giftBox.removeAllViews();
+        final LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(Ui.outlineBg(0xFF0E1D13, Ui.GREEN, 14, this));
+        int p = Ui.dp(this, 14);
+        panel.setPadding(p, p, p, p);
+        panel.addView(Ui.text(this, Strings.t("giftTo"), 16, Ui.TEXT, true));
+        TextView codeTv = Ui.text(this, codeObj.optString("code", "") + " · " + codeMeta(codeObj), 13, Ui.GREEN2, true);
+        codeTv.setPadding(0, Ui.dp(this, 4), 0, 0);
+        codeTv.setTextDirection(View.TEXT_DIRECTION_LTR);
+        panel.addView(codeTv);
+        giftSearchEt = Ui.input(this, Strings.t("recipientSearchPh"), false, false);
+        localizeInput(giftSearchEt, Strings.en ? "en" : "ar");
+        giftSearchEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        giftSearchEt.setLayoutParams(Ui.margins(this, 10, 0));
+        panel.addView(giftSearchEt);
+        final LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        results.setPadding(0, Ui.dp(this, 6), 0, 0);
+        panel.addView(results);
+        giftSearchEt.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s2, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s2, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s2) {
+                String q = s2.toString().trim();
+                if (q.length() < 2) {
+                    results.removeAllViews();
+                    return;
+                }
+                searchGiftRecipients(q, results);
+            }
+        });
+        Button cancelBtn = Ui.smallButton(this, Strings.t("cancel"), false);
+        cancelBtn.setLayoutParams(Ui.margins(this, 10, 0));
+        cancelBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeGiftPanel();
+            }
+        });
+        panel.addView(cancelBtn);
+        giftBox.addView(panel);
+        expandView(panel);
+        if (codesScroll != null) {
+            final int[] y = {giftBox.getTop()};
+            android.view.ViewParent parent = giftBox.getParent();
+            while (parent instanceof View && parent != codesScroll) {
+                y[0] += ((View) parent).getTop();
+                parent = parent.getParent();
+            }
+            codesScroll.post(new Runnable() {
+                @Override
+                public void run() {
+                    codesScroll.smoothScrollTo(0, Math.max(0, y[0] - Ui.dp(MainActivity.this, 12)));
+                }
+            });
+        }
+    }
+
+    private void closeGiftPanel() {
+        giftingCode = null;
+        giftSearchEt = null;
+        if (giftBox != null) giftBox.removeAllViews();
+    }
+
+    private void searchGiftRecipients(final String q, final LinearLayout results) {
+        results.removeAllViews();
+        results.addView(emptyText(Strings.t("loading")));
+        api.fetchProfiles(q, new ApiClient.Cb<JSONArray>() {
+            @Override
+            public void ok(JSONArray arr) {
+                results.removeAllViews();
+                if (arr.length() == 0) {
+                    results.addView(emptyText(Strings.t("usersEmpty")));
+                    return;
+                }
+                for (int i = 0; i < arr.length(); i++) {
+                    final JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    results.addView(recipientRow(o), Ui.margins(MainActivity.this, 0, 8));
+                }
+            }
+
+            @Override
+            public void err(String code) {
+                results.removeAllViews();
+                results.addView(emptyText("forbidden".equals(code) ? Strings.t("subsForbidden") : Strings.t("usersNoConn")));
+            }
+        });
+    }
+
+    private View recipientRow(final JSONObject o) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(Ui.rippleBg(this, Ui.bg(this, Ui.INSET, 12, this), 12, 0x261D9E57));
+        int p = Ui.dp(this, 10);
+        row.setPadding(p, p, p, p);
+        row.addView(avatarView(o.optString("name", "")), avatarLp());
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(Ui.text(this, o.optString("name", ""), 15, Ui.TEXT, true));
+        TextView em = Ui.text(this, o.optString("email", ""), 13, Ui.MUTED, false);
+        em.setTextDirection(View.TEXT_DIRECTION_LTR);
+        texts.addView(em);
+        LinearLayout.LayoutParams grow = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        row.addView(texts, grow);
+        row.addView(planPill(o));
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                applyGift(o);
+            }
+        });
+        return row;
+    }
+
+    private void applyGift(final JSONObject userObj) {
+        if (giftingCode == null) return;
+        final String code = giftingCode.optString("code", "");
+        final String userId = String.valueOf(userObj.opt("id"));
+        long days = giftingCode.optLong("days", 0);
+        final String until;
+        if (days <= 0 || days >= 36500) {
+            until = "2099-12-31T00:00:00Z";
+        } else {
+            long now = System.currentTimeMillis();
+            long cur = parseIsoMillis(userObj.optString("pro_until", ""));
+            long base = Math.max(now, cur);
+            until = isoFromMillis(base + days * 24L * 3600L * 1000L);
+        }
+        try {
+            JSONObject payload = new JSONObject()
+                    .put("plan", "premium")
+                    .put("pro_until", until)
+                    .put("locked", userObj.optBoolean("locked", false));
+            api.patchProfile(userId, payload, new ApiClient.Cb<JSONArray>() {
+                @Override
+                public void ok(JSONArray arr) {
+                    api.markCodeUsed(code, userId, new ApiClient.Cb<Boolean>() {
+                        @Override
+                        public void ok(Boolean v) {
+                            toast(Strings.t("giftedOk"));
+                            closeGiftPanel();
+                            loadCodes();
+                        }
+
+                        @Override
+                        public void err(String code2) {
+                            toast(Strings.t("saveFailed"));
+                        }
+                    });
+                }
+
+                @Override
+                public void err(String code2) {
+                    toast("forbidden".equals(code2) ? Strings.t("subsForbidden") : Strings.t("saveFailed"));
+                }
+            });
+        } catch (Exception e) {
+            toast(Strings.t("saveFailed"));
+        }
+    }
+
 
     private LinearLayout fieldCol(String label) {
         LinearLayout c = new LinearLayout(this);
@@ -1497,9 +1817,9 @@ public class MainActivity extends Activity {
         long count = parseLong(countEt == null ? "" : countEt.getText().toString(), 1);
         if ("month".equals(plan)) days = 30;
         else if ("year".equals(plan)) days = 365;
-        else days = 0;
+        else days = 36500;
         if (days < 0) days = 0;
-        if (days > 3650) days = 3650;
+        if (days > 36500) days = 36500;
         if (count < 1) count = 1;
         if (count > 50) count = 50;
         JSONArray rows = new JSONArray();
@@ -1507,9 +1827,8 @@ public class MainActivity extends Activity {
             for (int i = 0; i < count; i++) {
                 rows.put(new JSONObject()
                         .put("code", randCode24())
-                        .put("plan", plan)
-                        .put("days", days)
-                        .put("used", false));
+                        .put("tier", "premium")
+                        .put("days", days));
             }
         } catch (Exception e) {
             toast(Strings.t("genFailed"));
@@ -1542,7 +1861,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
-            newCodesBox.addView(codeRow(o, false), Ui.margins(this, 0, 8));
+            newCodesBox.addView(codeRow(o, true), Ui.margins(this, 0, 8));
         }
     }
 
@@ -1569,6 +1888,22 @@ public class MainActivity extends Activity {
     private void renderUsers(JSONArray arr) {
         if (usersBox == null) return;
         usersArr = arr;
+        if (userFilter != null && !userFilter.isEmpty()) {
+            JSONArray filtered = new JSONArray();
+            long cutoff7 = System.currentTimeMillis() - 7L * 24 * 3600 * 1000;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                boolean match;
+                if ("premium".equals(userFilter)) match = isPremiumActive(o);
+                else if ("free".equals(userFilter)) match = !isPremiumActive(o);
+                else if ("locked".equals(userFilter)) match = o.optBoolean("locked", false);
+                else if ("active7".equals(userFilter)) match = parseIsoMillis(o.optString("updated_at", "")) >= cutoff7;
+                else match = true;
+                if (match) filtered.put(o);
+            }
+            arr = filtered;
+        }
         usersBox.removeAllViews();
         if (arr.length() == 0) {
             usersBox.addView(emptyText(Strings.t("usersEmpty")));
@@ -1738,20 +2073,17 @@ public class MainActivity extends Activity {
     }
 
     private String codeMeta(JSONObject o) {
-        String plan = o.optString("plan", "");
         long days = o.optLong("days", 0);
-        if (days <= 0) return Strings.t("permanent");
-        String lbl;
-        if ("year".equals(plan)) lbl = Strings.en ? "Year" : "سنة";
-        else if ("month".equals(plan)) lbl = Strings.en ? "Month" : "شهر";
-        else lbl = plan;
-        if (lbl == null || lbl.isEmpty()) lbl = Strings.en ? "Month" : "شهر";
+        if (days <= 0 || days >= 36500) return Strings.t("permanent");
+        String lbl = days >= 365 ? (Strings.en ? "Year" : "سنة") : (Strings.en ? "Month" : "شهر");
         return lbl + " · " + days + " " + Strings.t("codeDays");
     }
 
     private View codeRow(final JSONObject o, final boolean deletable) {
         final String code = o.optString("code", "");
-        boolean used = o.optBoolean("used", false) || !o.optString("redeemed_by", "").isEmpty();
+        String usedBy = o.optString("used_by", "");
+        String usedAt = o.optString("used_at", "");
+        boolean used = (!usedBy.isEmpty() && !"null".equals(usedBy)) || (!usedAt.isEmpty() && !"null".equals(usedAt));
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
         row.setBackground(Ui.bg(this, Ui.INSET, 14, this));
@@ -1778,6 +2110,17 @@ public class MainActivity extends Activity {
             }
         });
         acts.addView(copyBtn);
+        if (!used) {
+            Button giftBtn = Ui.smallButton(this, Strings.t("gift"), true);
+            giftBtn.setLayoutParams(btnLp());
+            giftBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openGiftPanel(o);
+                }
+            });
+            acts.addView(giftBtn);
+        }
         if (deletable && !used) {
             Button delBtn = Ui.smallButton(this, Strings.t("deleteCode"), false);
             delBtn.setLayoutParams(btnLp());

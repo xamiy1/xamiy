@@ -113,6 +113,16 @@ public final class Strings {
         p("lastActive", "آخر نشاط", "Last active");
         p("noActive", "لا مستخدمين نشطين حاليًا.", "No active users right now.");
         p("menuOpen", "فتح القائمة", "Open menu");
+        p("members", "الأعضاء", "Members");
+        p("membersDesc", "ابحث عن أي مستخدم بالاسم أو البريد لمنحه أو إلغاء اشتراكه أو قفله.", "Find any user by name or email to grant, remove or lock their account.");
+        p("codesDesc", "ولّد أكواد استرداد للعملاء، ثم انسخ الكود أو أهدِه مباشرة لأي مستخدم.", "Generate redeem codes for customers, then copy a code or gift it directly to any user.");
+        p("gift", "إهداء", "Gift");
+        p("giftTo", "إهداء الكود إلى مستخدم", "Gift this code to a user");
+        p("recipientSearchPh", "اسم المستخدم أو بريده الإلكتروني…", "Username or email…");
+        p("giftedOk", "تم إهداء الكود وتفعيل الاشتراك بنجاح", "Code gifted and subscription activated");
+        p("cancel", "إلغاء", "Cancel");
+        p("filter", "تصفية", "Filter");
+        p("fPremium", "بريميوم نشط", "Active Premium");
     }
 
     private Strings() {
