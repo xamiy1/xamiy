@@ -29,6 +29,8 @@ h1{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-bo
 .sec ul{padding-inline-start:1.3rem}
 .sec b{color:var(--tx)}
 .sec a{color:var(--a);font-weight:700}
+.sec a.btn{color:#fff}
+.sec a.btn.ghost{color:var(--a)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:var(--a);color:#fff;text-decoration:none;font-weight:800;border-radius:12px;padding:.7rem 1.5rem;margin-top:.6rem;border:0;font:inherit;cursor:pointer}
 .btn:hover{filter:brightness(1.08)}
 .btn.ghost{background:transparent;color:var(--a);border:1px solid var(--a)}

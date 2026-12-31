@@ -435,6 +435,9 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
       await page.goto(BASE + '/' + pgName + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
       await sleep(900);
       const pgInfo = await ev(() => ({ bg: getComputedStyle(document.body).backgroundColor, h1: (document.querySelector('h1') || {}).innerText || '' }));
+      const btnColor = await ev(() => { const b = document.querySelector('.sec .btn'); return b ? getComputedStyle(b).color : 'none'; });
+      if (btnColor === 'rgb(255, 255, 255)') ok('/' + pgName + '/ section CTA label is visible (white on green)');
+      else fail('/' + pgName + '/ section CTA label is visible (white on green)', btnColor);
       if (pgInfo && pgInfo.bg === 'rgb(4, 6, 5)') ok('/' + pgName + '/ renders with site dark styling (v108)');
       else fail('/' + pgName + '/ renders with site dark styling (v108)', JSON.stringify(pgInfo));
       await assertNoOverflow(page, 'static page /' + pgName + '/ phone', 'body');
