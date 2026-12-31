@@ -423,9 +423,11 @@ const assert = (cond, msg) => {
       value: { getUserMedia: () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' })) },
       configurable: true
     });
+    const pend=[...document.querySelectorAll('.inventory-scan-modal')];
     $('#invBarcodeScan').value = '';
     w.startInventoryBarcodeCamera();
     await waitFor(() => ($('#toast') && !$('#toast').hidden && $('#toast').textContent.includes('رفض إذن الكاميرا')));
+    pend.forEach((m) => { if (m.isConnected) m.remove(); });
     assert(!document.querySelector('.inventory-scan-modal'), 'modal closed after failure');
     assert($('#invBarcodeScan').value === '', 'input untouched after failure');
     // restore working camera for any later steps

@@ -1,0 +1,144 @@
+/* XAMİY UX v99 — unified tokens, touch targets, safe areas, skeletons, danger states.
+   Loaded LAST in both shells (main + Business Pro) so these rules win over the
+   legacy sheets without rewriting them. Shell-specific bits are scoped by the
+   shell roots that only exist in one app: #app (main) / #bp (Business Pro). */
+
+/* ---------- unified design tokens (Phase 2) ---------- */
+:root{
+  --touch:44px;
+  --danger:#e5534b;
+  --danger-bg:color-mix(in srgb,var(--danger) 10%,transparent);
+  --radius-card:18px;
+  --radius-chip:99px;
+  --space-1:.4rem; --space-2:.7rem; --space-3:1rem; --space-4:1.5rem;
+  --font-ui:var(--f);
+}
+#bp{--danger:var(--bad);--tx:var(--t)}          /* BP names its text color --t */
+#app{--t:var(--tx)}                              /* main names it --tx */
+bdi{unicode-bidi:isolate}
+
+/* ---------- touch targets >= 44px (Phase 1) ---------- */
+@media(pointer:coarse){
+  .ib{min-width:var(--touch);min-height:var(--touch)}
+  .btn.icon{min-width:var(--touch);min-height:var(--touch)}
+  #bp .ib{min-width:var(--touch);min-height:var(--touch)}
+  .chipbtn{min-height:var(--touch)}
+  .chip{min-height:var(--touch)}
+  .backbtn{width:var(--touch);height:var(--touch)}
+  .nav{min-height:var(--touch)}
+  .dl button,.df button{min-height:48px}
+  #drw .dsw button{min-height:var(--touch);min-width:var(--touch)}
+  #drw .dh .ib{min-width:var(--touch);min-height:var(--touch)}
+  .studio .btn.hud-btn,.studio .btn.hud-chip{min-height:var(--touch)}
+  .pres-playui .btn{min-height:var(--touch);min-width:var(--touch)}
+  .edbar .btn{min-width:var(--touch);min-height:var(--touch)}
+  .rowact .btn.icon{min-width:var(--touch);min-height:var(--touch)}
+}
+/* Top bar: 44px icons must still fit a 360px phone — drop the VIP text there
+   (the crown icon + aria-label/title remain) and hide the logo under 360px. */
+@media(max-width:520px){
+  .bar{gap:.35rem;padding:0 .45rem}
+  .bar .cs{gap:.25rem}
+  .bar .logo{font-size:1.05rem}
+  .bar .ib{width:44px;height:44px;min-width:44px;min-height:44px;flex:none}
+  .bar .vipbtn{width:auto;padding:0 .55rem}
+}
+@media(max-width:480px){
+  .bar .logo{font-size:1rem}
+  .bar .vipbtn .vip-txt{display:none}
+}
+@media(max-width:360px){
+  .bar .logo{display:none}
+}
+
+/* ---------- floating tour chip/card: never over the bottom bar (Phase 1) ---------- */
+.tour-chip{position:fixed;top:calc(72px + env(safe-area-inset-top,0px));inset-inline-start:1rem;z-index:1200;display:flex;gap:.5rem;max-width:calc(100vw - 2rem)}
+.tour-chip .btn{min-height:var(--touch)}
+.tour-card{position:fixed;z-index:1300;left:50%;transform:translateX(-50%);bottom:calc(1rem + env(safe-area-inset-bottom,0px));width:min(440px,92vw);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.tour-card .btn{min-height:var(--touch)}
+
+/* ---------- compact KPIs + empty hero (Phase 1) ---------- */
+.dash-kpis{gap:.65rem}
+.dash-kpi{padding:.7rem .85rem}
+.dash-kpi-icon{width:34px;height:34px}
+.dash-balance-hero.is-empty .dash-balance-main{grid-template-columns:minmax(0,1fr);min-height:0}
+.dash-balance-hero.is-empty{padding:1.1rem 1.25rem}
+#bp .kpis{gap:.55rem}
+#bp .kpi{padding:.6rem .75rem}
+#bp .kpi strong{font-size:clamp(1.05rem,2.2vw,1.45rem)}
+@media(max-width:760px){
+  #bp .widgets{gap:.6rem}
+  #bp .widget{padding:.8rem}
+  #bp .big{font-size:1.55rem}
+  #bp .donut svg{width:104px;height:104px}
+  #bp .ringbox{width:104px}
+}
+
+/* ---------- danger styling for destructive actions (Phase 1) ---------- */
+.btn.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,transparent);background:var(--danger-bg)}
+.btn.danger:hover{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 18%,transparent);color:var(--danger)}
+.ib.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,transparent);background:var(--danger-bg)}
+.ib.danger:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
+.btn.icon.danger{color:var(--danger)}
+.chip.danger-chip,.chipbtn.danger-chip{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,transparent)}
+
+/* ---------- safe-area aware bottom bars (Phases 1+2) ---------- */
+#bp-toast{bottom:calc(1rem + env(safe-area-inset-bottom,0px))}
+#bp-notes{bottom:calc(1rem + env(safe-area-inset-bottom,0px))}
+#bp dialog{padding-bottom:calc(1.2rem + env(safe-area-inset-bottom,0px))}
+.pres-playui{padding-bottom:calc(.8rem + env(safe-area-inset-bottom,0px))}
+.section-modal{padding-bottom:calc(.7rem + env(safe-area-inset-bottom,0px))}
+@media(max-width:760px){
+  #bp .inspector{padding-bottom:calc(1rem + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:900px){
+  #bp .side{padding-bottom:calc(1rem + env(safe-area-inset-bottom,0px))}
+}
+
+/* ---------- BP tables become cards under 700px (Phase 2) ---------- */
+@media(max-width:700px){
+  #bp .tablewrap{border:0;background:none;overflow:visible}
+  #bp table,#bp tbody,#bp tfoot,#bp tr,#bp td{display:block}
+  #bp thead{display:none}
+  #bp tr{background:var(--c);border:1px solid var(--b);border-radius:14px;margin-bottom:.7rem;padding:.4rem .2rem}
+  #bp td{display:flex;justify-content:space-between;gap:1rem;border:0;padding:.28rem .75rem;text-align:end}
+  #bp td::before{content:attr(data-label);color:var(--mu);font-size:.8rem;text-align:start}
+  #bp td.blank{display:none}
+  #bp td.bulkc{justify-content:flex-start}
+  #bp td.bulkc::before{content:none}
+  #bp td.rowact::before{content:none}
+  #bp tfoot tr::before{content:attr(data-title);display:block;font-weight:900;padding:.2rem .75rem}
+  #bp .rowact{width:auto}
+  #bp .rowact .actions{flex-wrap:wrap;width:100%}
+  #bp .calwrap table{display:table}
+  #bp .calwrap tbody{display:table-row-group}
+  #bp .calwrap tr{display:table-row;background:none;border:0;margin:0;padding:0}
+  #bp .calwrap td{display:table-cell}
+  #bp .calwrap td::before{content:none}
+}
+
+/* ---------- inline field validation states (Phase 2) ---------- */
+input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"]{
+  border-color:var(--danger)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 25%,transparent)!important;
+}
+.field-err{display:block;color:var(--danger);font-size:.8rem;margin-top:.25rem;line-height:1.5}
+
+/* ---------- skeleton loaders (Phase 3) ---------- */
+.skel{position:relative;overflow:hidden;background:color-mix(in srgb,var(--tx,#eef1f8) 8%,transparent);border-radius:12px;min-height:1rem}
+.skel::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--tx,#ffffff) 12%,transparent) 50%,transparent 70%);animation:skelShine 1.4s ease-in-out infinite}
+@keyframes skelShine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.skel-card{height:118px;border-radius:var(--radius-card)}
+.skel-hero{height:150px;border-radius:22px}
+.skel-line{height:16px;margin:.55rem 0}
+.skel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:1rem;margin:1rem 0}
+.skel-stack{display:grid;gap:1rem}
+@media(prefers-reduced-motion:reduce){.skel::after{animation:none}}
+
+/* ---------- toasts with an action button (Phase 3) ---------- */
+#toast.has-act{pointer-events:auto}
+.toast-act{flex:none;background:color-mix(in srgb,var(--a) 16%,transparent);color:var(--tx);border:1px solid var(--a);border-radius:var(--radius-chip);padding:.35rem .85rem;font-weight:800;cursor:pointer;min-height:36px;font-family:var(--f)}
+.toast-act:hover{filter:brightness(1.15)}
+#bp-toast.has-act{pointer-events:auto;display:flex;gap:.6rem;align-items:center;justify-content:center}
+.toast-act-bp{flex:none;background:#ffffff26;color:#fff;border:1px solid #ffffff59;border-radius:var(--radius-chip);padding:.3rem .8rem;font-weight:800;cursor:pointer;min-height:36px;font-family:var(--f)}
+.toast-act-bp:hover{background:#ffffff3d}

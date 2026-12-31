@@ -4,6 +4,10 @@ window.BPStats = function (ui) {
 const { T, L, esc, I, btn, modal, closeModal, data, select, save, render, pageHead, fmt, C, co, allTools, plain, COLORS } = ui;
 const PERIODS = () => [['1', T('هذا الشهر', 'This month')], ['6', T('6 أشهر', '6 months')], ['12', T('12 شهراً', '12 months')], ['0', T('الكل', 'All time')]];
 const state = { period: '6', demo: false, rpt: 'pl', from: '', to: '', acctKind: 'client', acctParty: '' };
+/* v99: the chosen period survives reloads (persisted filter). */
+const STAT_KEY = 'xamiy-bp-stat-filter-v1';
+try { const _sf = JSON.parse(localStorage.getItem(STAT_KEY) || 'null'); if (_sf && ['1', '6', '12', '0'].includes(String(_sf.period))) state.period = String(_sf.period); if (_sf && _sf.rpt) state.rpt = _sf.rpt; } catch (e) {}
+const saveStatFilter = () => { try { localStorage.setItem(STAT_KEY, JSON.stringify({ period: state.period, rpt: state.rpt })); } catch (e) {} };
 const CURRS = ['USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR', 'KWD', 'EGP', 'TRY', 'JOD', 'IQD', 'SYP', 'LBP', 'LYD', 'MAD', 'TND', 'DZD', 'OMR', 'BHD'];
 
 /* ---------- data ---------- */
@@ -143,7 +147,9 @@ function bars(rows, series) {
     + (series.length > 1 ? `<div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>`).join('')}</div>` : '');
 }
 const one = (rows) => bars(rows.map((r) => ({ label: r.label, v: r.v })), [{ key: 'v', color: 'var(--a)' }]);
-const panel = (title, body, wide) => `<article class="panel stat ${wide ? 'wide' : ''}"><h3>${title}</h3>${body}</article>`;
+/* v99: a panel whose chart has no data renders nothing at all — the page
+   notice already says there is no data, so ten empty "no data" boxes are noise. */
+const panel = (title, body, wide) => (!body || body.startsWith('<p class="muted nodata"')) ? '' : `<article class="panel stat ${wide ? 'wide' : ''}"><h3>${title}</h3>${body}</article>`;
 const kpi = (label, value, tone = '', note = '') => `<article class="panel kpi ${tone}"><span>${label}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ''}</article>`;
 const margin = (d) => (d.income ? Math.round((d.income - d.spending) / d.income * 100) + '%' : '—');
 
@@ -311,7 +317,7 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest && e.target.closest('[data-stmt]');
   if (!el) return;
   const k = el.dataset.stmt;
-  if (k === 'rpt') state.rpt = el.value;
+  if (k === 'rpt') { state.rpt = el.value; saveStatFilter(); }
   else if (k === 'acctKind') { state.acctKind = el.value; state.acctParty = ''; }
   else if (k === 'acctParty') state.acctParty = el.value;
   else if (k === 'from') state.from = el.value;
@@ -329,21 +335,22 @@ function view() {
   const notice = state.demo ? `<p class="notice demo">${I('eye', 18)}<span>${T('هذه أرقام توضيحية لترى شكل الصفحة، وليست بيانات شركتك.', 'These are sample numbers to show the layout; they are not your company data.')}</span></p>`
     : !d.operations ? `<p class="notice">${I('chart', 18)}<span>${T('لا توجد عمليات مالية معتمدة في هذه الفترة. سجّل المبيعات والمصاريف، أو اضغط «مثال توضيحي».', 'No approved financial records in this period. Record sales and expenses, or open the sample preview.')}</span></p>` : '';
   const flows = [{ key: 'in', label: T('الأرباح الداخلة (الإيرادات)', 'Revenue'), color: '#22c55e' }, { key: 'out', label: T('الإنفاق', 'Spending'), color: '#f97316' }];
+  const hasOps = state.demo || d.operations > 0; // v99: zero state shows only the 2x2 primary KPIs
   return head + filter + notice + `
   <div class="kpis">
     ${kpi(T('الإيرادات', 'Revenue'), fmt(d.income), 'good')}
     ${kpi(T('الإنفاق', 'Spending'), fmt(d.spending), 'warn')}
     ${kpi(T('صافي الربح', 'Net profit'), fmt(profit), profit < 0 ? 'bad' : 'good', profit < 0 ? T('خسارة في هذه الفترة', 'A loss in this period') : '')}
     ${kpi(T('هامش الربح', 'Profit margin'), margin(d))}
-    ${kpi(T('عمليات البيع', 'Sales operations'), fmt(d.sales))}
-    ${kpi(T('متوسط عملية البيع', 'Average sale'), fmt(d.sales ? d.income / d.sales : 0))}
-    ${kpi(T('السجلات', 'Records'), fmt(d.records))}
-    ${kpi(T('بانتظار التوقيع', 'Waiting signatures'), fmt(d.status[1].v))}
-    ${kpi(T('الموظفون النشطون', 'Active employees'), fmt(d.employees))}
+    ${hasOps ? kpi(T('عمليات البيع', 'Sales operations'), fmt(d.sales)) : ''}
+    ${hasOps ? kpi(T('متوسط عملية البيع', 'Average sale'), fmt(d.sales ? d.income / d.sales : 0)) : ''}
+    ${hasOps ? kpi(T('السجلات', 'Records'), fmt(d.records)) : ''}
+    ${hasOps ? kpi(T('بانتظار التوقيع', 'Waiting signatures'), fmt(d.status[1].v)) : ''}
+    ${hasOps ? kpi(T('الموظفون النشطون', 'Active employees'), fmt(d.employees)) : ''}
     ${d.payroll?.total ? kpi(T('رواتب شهرية', 'Monthly payroll'), fmt(d.payroll.total)) : ''}
-    ${kpi(T('الأقسام', 'Departments'), fmt(d.departmentsCount))}
-    ${kpi(T('الأدوات', 'Tools'), fmt(d.tools))}
-    ${kpi(T('عمليات مالية', 'Money operations'), fmt(d.operations))}
+    ${hasOps ? kpi(T('الأقسام', 'Departments'), fmt(d.departmentsCount)) : ''}
+    ${hasOps ? kpi(T('الأدوات', 'Tools'), fmt(d.tools)) : ''}
+    ${hasOps ? kpi(T('عمليات مالية', 'Money operations'), fmt(d.operations)) : ''}
   </div>
   <div class="statgrid">
     ${panel(T('الإيرادات والإنفاق حسب الشهر', 'Revenue and spending by month'), bars(d.months, flows), true)}
@@ -392,7 +399,7 @@ function sources() {
 }
 
 const actions = {
-  statPeriod: (id) => { state.period = id; render(); },
+  statPeriod: (id) => { state.period = id; saveStatFilter(); render(); },
   statDemo: () => { state.demo = !state.demo; render(); },
   statSources: () => sources(),
   rptCsv: () => expCsv(),
