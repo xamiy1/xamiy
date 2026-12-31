@@ -128,7 +128,11 @@ assert(!bpHtml.includes('family=Amiri') && !bpHtml.includes('family=Playfair'), 
 assert(mainHtml.includes('id="topMenuBtn"') && mainHtml.includes('id="topMenu"'), 'v101: main overflow menu in shell');
 assert(!mainHtml.includes('id="bvip"') && !mainHtml.includes('id="bth"') && !mainHtml.includes('id="bacc"') && !mainHtml.includes('id="bsec"') && !mainHtml.includes('id="bset"'), 'v101: old main top-bar buttons replaced by the menu');
 assert(bpJs.includes('id="topMenuBtn"') && !bpJs.includes('bellwrap'), 'v101: BP header uses overflow menu, bell folded in');
-assert(sw.includes('xamiy-v101') && sw.includes('ux-v99.css'), 'service worker v101 caches the ux layer');
+assert(!bpJs.includes('undobtns'), 'v102: BP undo/redo buttons removed from the top bar');
+assert(uxCss.includes('.tm-switch') && uxCss.includes('.topmenu-btn'), 'v102: glass menu switch + transparent dots styles');
+assert(bpJs.includes('tm-theme-item') && bpJs.includes('bpTmThemeSync'), 'v102: BP theme switch stays in the open menu');
+assert(mainHtml.includes('tm-switch') && mainHtml.includes('tm-theme-item'), 'v102: main theme switch in the menu');
+assert(sw.includes('xamiy-v102') && sw.includes('ux-v99.css'), 'service worker v102 caches the ux layer');
 ok('v99 wiring: undo toasts, persisted filters, skeletons, validation, lazy fonts, danger, zero-states');
 
 console.log('\nUX CONTRAST + GUARDS ALL PASSED');

@@ -814,7 +814,7 @@ function shell(body) {
     <div class="scrim" data-a="drawer"></div>
     <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       <span class="grow"></span>
-      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><span class="topmenu-wrap"><button type="button" class="ib" id="topMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-label="${T('قائمة إضافية', 'More menu')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div class="topmenu" id="topMenu" role="menu" hidden><button type="button" class="topmenu-item" role="menuitem" data-a="lang">${I('globe', 18)}<span>${T('اللغة', 'Language')}</span><span class="tm-cur">${LANG === 'ar' ? 'EN' : 'عربي'}</span></button><button type="button" class="topmenu-item" role="menuitem" data-a="ui" data-key="theme" data-id="${_light ? 'dark' : 'light'}">${I(_light ? 'moon' : 'sun', 18)}<span>${_light ? T('الوضع الليلي', 'Dark mode') : T('الوضع النهاري', 'Light mode')}</span></button><button type="button" class="topmenu-item" role="menuitem" data-a="notifs">${I('inbox', 18)}<span>${T('الإشعارات', 'Notifications')}</span>${notifCount() ? `<span class="tm-badge">${notifCount()}</span>` : ''}</button><button type="button" class="topmenu-item" role="menuitem" onclick="location.href='/#ref'">${I('share2', 18)}<span>${T('الإحالات', 'Referrals')}</span></button><button type="button" class="topmenu-item" role="menuitem" onclick="try{localStorage.setItem('xamiy-intent-sec','personal')}catch(e){}location.href='/?sec=personal'">${I('swap', 18)}<span>${T('التبديل بين الشخصي والمتقدم', 'Switch personal / advanced')}</span></button><button type="button" class="topmenu-item" role="menuitem" onclick="location.href='/#vip'">${I('crown', 18)}<span>${T('حالة الاشتراك', 'Subscription status')}</span></button><div class="topmenu-sep" aria-hidden="true"></div><button type="button" class="topmenu-item" role="menuitem" data-a="go" data-id="profile">${I('user', 18)}<span>${T('الحساب', 'Account')}</span></button><button type="button" class="topmenu-item danger" role="menuitem" data-a="logout">${I('logout', 18)}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div></span></header>
+      <span class="topmenu-wrap"><button type="button" class="ib topmenu-btn" id="topMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-label="${T('قائمة إضافية', 'More menu')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div class="topmenu" id="topMenu" role="menu" hidden><button type="button" class="topmenu-item" role="menuitem" data-a="lang">${I('globe', 18)}<span>${T('اللغة', 'Language')}</span><span class="tm-cur">${LANG === 'ar' ? 'EN' : 'عربي'}</span></button><button type="button" class="topmenu-item tm-theme-item" role="menuitem" data-a="ui" data-key="theme" data-id="${_light ? 'dark' : 'light'}"><span class="tm-ico">${I(_light ? 'moon' : 'sun', 18)}</span><span data-tm-lbl>${_light ? T('الوضع الليلي', 'Dark mode') : T('الوضع النهاري', 'Light mode')}</span><span class="tm-switch${_light ? '' : ' on'}"></span></button><button type="button" class="topmenu-item" role="menuitem" data-a="notifs">${I('inbox', 18)}<span>${T('الإشعارات', 'Notifications')}</span>${notifCount() ? `<span class="tm-badge">${notifCount()}</span>` : ''}</button><button type="button" class="topmenu-item" role="menuitem" onclick="location.href='/#ref'">${I('share2', 18)}<span>${T('الإحالات', 'Referrals')}</span></button><button type="button" class="topmenu-item" role="menuitem" onclick="try{localStorage.setItem('xamiy-intent-sec','personal')}catch(e){}location.href='/?sec=personal'">${I('swap', 18)}<span>${T('التبديل بين الشخصي والمتقدم', 'Switch personal / advanced')}</span></button><button type="button" class="topmenu-item" role="menuitem" onclick="location.href='/#vip'">${I('crown', 18)}<span>${T('حالة الاشتراك', 'Subscription status')}</span></button><div class="topmenu-sep" aria-hidden="true"></div><button type="button" class="topmenu-item" role="menuitem" data-a="go" data-id="profile">${I('user', 18)}<span>${T('الحساب', 'Account')}</span></button><button type="button" class="topmenu-item danger" role="menuitem" data-a="logout">${I('logout', 18)}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div></span></header>
       <main>${body}</main></div></div>`;
 }
 
@@ -2146,6 +2146,15 @@ function restore(file) {
 
 /* ---------- actions ---------- */
 const rowAction = (el) => { const t = tool(el.dataset.tool || view.tool); const r = t?.rows.find((x) => x.id === el.dataset.id); return t && level(t) && r ? { t, r } : null; };
+/* v102: sync the overflow-menu theme switch in place (menu stays open) */
+function bpTmThemeSync() {
+  const el = document.querySelector('#topMenu [data-key="theme"]'); if (!el) return;
+  const light = document.documentElement.dataset.theme === 'light';
+  el.dataset.id = light ? 'dark' : 'light';
+  const ico = el.querySelector('.tm-ico'); if (ico) ico.innerHTML = I(light ? 'moon' : 'sun', 18);
+  const lb = el.querySelector('[data-tm-lbl]'); if (lb) lb.textContent = light ? T('الوضع الليلي', 'Dark mode') : T('الوضع النهاري', 'Light mode');
+  const sw = el.querySelector('.tm-switch'); if (sw) sw.classList.toggle('on', !light);
+}
 const actions = {
   go: (id) => { if (id === 'office' && view.name !== 'office') office.reset(); go(id); },
   prev: () => { const form = app.querySelector('form'); if (form) Object.assign(draft, data(form)); go('register', { step: view.step - 1 }); },
@@ -2209,7 +2218,7 @@ const memberActions = {
   wDown: (id) => moveWidget(id, widgets().findIndex((w) => w.id === id) + 1),
   wDel: (id) => confirmBox(T('حذف هذه البطاقة من اللوحة؟', 'Delete this card from the dashboard?'), () => { pushUndo(T('حذف بطاقة', 'Delete widget')); prefs().widgets = widgets().filter((w) => w.id !== id); save(); render(); }),
   resetWidgets: () => { prefs().widgets = defaultWidgets(); save(); render(); },
-  ui: (v, el) => { prefs().ui[el.dataset.key] = v; save(); render(); },
+  ui: (v, el) => { prefs().ui[el.dataset.key] = v; save(); if (el.dataset.key === 'theme' && el.closest('.topmenu')) { applyUI(); bpTmThemeSync(); } else render(); },
   qNew: (id) => {
     const t = tool(id);
     if (!canCreate(t) || C.flowOf(t).length) return;
@@ -2420,7 +2429,7 @@ document.addEventListener('click', (e) => {
   const menu = document.getElementById('topMenu'); if (!menu) return;
   const btn = e.target.closest?.('#topMenuBtn');
   if (btn) { const willHide = !menu.hidden; menu.hidden = willHide; btn.setAttribute('aria-expanded', String(!willHide)); return; }
-  if (e.target.closest?.('.topmenu-item')) { menu.hidden = true; document.getElementById('topMenuBtn')?.setAttribute('aria-expanded', 'false'); return; }
+  const _it = e.target.closest?.('.topmenu-item'); if (_it && !_it.classList.contains('tm-theme-item')) { menu.hidden = true; document.getElementById('topMenuBtn')?.setAttribute('aria-expanded', 'false'); return; } if (_it) return;
   if (!menu.hidden && !e.target.closest?.('.topmenu-wrap')) { menu.hidden = true; document.getElementById('topMenuBtn')?.setAttribute('aria-expanded', 'false'); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const m = document.getElementById('topMenu'); if (m && !m.hidden) { m.hidden = true; const b = document.getElementById('topMenuBtn'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); } } } });
