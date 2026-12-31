@@ -2,7 +2,9 @@ package com.xamiy.admin;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
@@ -48,6 +50,19 @@ public final class Ui {
         GradientDrawable g = bg(color, radiusDp, c);
         g.setStroke(dp(c, 1), strokeColor);
         return g;
+    }
+
+    /** Vertical gradient fill (top color first). */
+    public static GradientDrawable gradientBg(Context c, int[] colors) {
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
+    }
+
+    /** Native press ripple clipped to a rounded rect mask. */
+    public static RippleDrawable rippleBg(Context c, GradientDrawable content, float radiusDp, int rippleColor) {
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadius(dp(c, radiusDp));
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
     }
 
     public static TextView text(Context c, String s, float sizeSp, int color, boolean bold) {
@@ -119,6 +134,7 @@ public final class Ui {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setBackground(bg(c, CARD, 18, c));
+        l.setElevation(dp(c, 2));
         int p = dp(c, 16);
         l.setPadding(p, p, p, p);
         return l;
