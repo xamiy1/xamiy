@@ -2,7 +2,9 @@ package com.xamiy.admin;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
@@ -50,6 +52,19 @@ public final class Ui {
         return g;
     }
 
+    /** Vertical gradient fill (top color first). */
+    public static GradientDrawable gradientBg(Context c, int[] colors) {
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors);
+    }
+
+    /** Native press ripple clipped to a rounded rect mask. */
+    public static RippleDrawable rippleBg(Context c, GradientDrawable content, float radiusDp, int rippleColor) {
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadius(dp(c, radiusDp));
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
+    }
+
     public static TextView text(Context c, String s, float sizeSp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
@@ -78,10 +93,10 @@ public final class Ui {
         b.setMinimumHeight(dp(c, 48));
         b.setPadding(dp(c, 16), dp(c, 10), dp(c, 16), dp(c, 10));
         if (primary) {
-            b.setBackground(bg(c, GREEN, 13, c));
+            b.setBackground(rippleBg(c, bg(c, GREEN, 13, c), 13, 0x33FFFFFF));
             b.setTextColor(WHITE);
         } else {
-            b.setBackground(outlineBg(0x00000000, GREEN, 13, c));
+            b.setBackground(rippleBg(c, outlineBg(0x00000000, GREEN, 13, c), 13, 0x261D9E57));
             b.setTextColor(GREEN2);
         }
         if (Build.VERSION.SDK_INT >= 21) b.setStateListAnimator(null);
@@ -119,6 +134,7 @@ public final class Ui {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setBackground(bg(c, CARD, 18, c));
+        l.setElevation(dp(c, 2));
         int p = dp(c, 16);
         l.setPadding(p, p, p, p);
         return l;
