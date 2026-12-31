@@ -216,6 +216,41 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     else fail('topbar icon row fits phone', JSON.stringify(bar));
     await shot('app-dash-phone');
 
+    /* ---------- 2b) overflow (⋮) menu: on-screen in ar + en, toggles (v104) ---------- */
+    const menuState = async (label) => {
+      const st = await ev(() => {
+        const m = document.getElementById('topMenu');
+        if (!m) return null;
+        const r = m.getBoundingClientRect();
+        return { hidden: m.hidden, x: Math.round(r.x), right: Math.round(r.right), w: Math.round(r.width), vw: innerWidth, dir: document.documentElement.dir };
+      });
+      const good = st && !st.hidden && st.w > 0 && st.x >= -1 && st.right <= st.vw + 1;
+      if (good) ok(`${label} (${st.x}..${st.right}/${st.vw}, dir=${st.dir})`);
+      else fail(label, JSON.stringify(st));
+      return st;
+    };
+    await page.click('#topMenuBtn').catch((e) => console.log('menu click err', e.message));
+    await sleep(450);
+    await menuState('overflow menu opens on-screen (ar)');
+    await shot('app-menu-ar');
+    await page.click('#topMenuBtn');
+    await sleep(250);
+    const closedAr = await ev(() => document.getElementById('topMenu')?.hidden);
+    if (closedAr) ok('overflow menu closes via dots (ar)'); else fail('overflow menu closes via dots (ar)');
+    await page.click('#topMenuBtn');
+    await sleep(450);
+    await menuState('overflow menu reopens on-screen (ar)');
+    await ev(() => { try { tl(); } catch (e) {} });
+    await sleep(900);
+    await menuState('overflow menu on-screen after language switch (en)');
+    await page.click('#topMenuBtn');
+    await sleep(400);
+    await page.click('#topMenuBtn');
+    await sleep(450);
+    await menuState('overflow menu reopens after close (en)');
+    await page.click('#topMenuBtn');
+    await sleep(250);
+
     /* ---------- 3) app screens: no offenders ---------- */
     await assertNoOverflow(page, 'app dash phone (#app)', '#app');
     await ev(() => { try { window.nav('tx'); } catch (e) {} });

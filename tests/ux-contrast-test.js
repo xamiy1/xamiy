@@ -133,7 +133,8 @@ assert(uxCss.includes('.tm-switch') && uxCss.includes('.topmenu-btn'), 'v102: gl
 assert(bpJs.includes('tm-theme-item') && bpJs.includes('bpTmThemeSync'), 'v102: BP theme switch stays in the open menu');
 assert(mainHtml.includes('tm-switch') && mainHtml.includes('tm-theme-item'), 'v102: main theme switch in the menu');
 assert(appJs.split("e.target.closest('#topMenuBtn')").length === 2, 'v103: main menu toggle listener registered exactly once (top level, not in applyP)');
-assert(sw.includes('xamiy-v103') && sw.includes('ux-v99.css'), 'service worker v103 caches the ux layer');
+assert(uxCss.includes('html[dir=rtl] .topmenu{left:0}') && uxCss.includes('html[dir=ltr] .topmenu{right:0}'), 'v104: overflow menu anchored physically per page direction (RTL off-screen fix)');
+assert(sw.includes('xamiy-v104') && sw.includes('ux-v99.css'), 'service worker v104 caches the ux layer');
 ok('v99 wiring: undo toasts, persisted filters, skeletons, validation, lazy fonts, danger, zero-states');
 
 console.log('\nUX CONTRAST + GUARDS ALL PASSED');
