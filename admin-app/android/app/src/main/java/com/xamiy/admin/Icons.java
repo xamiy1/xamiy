@@ -24,6 +24,7 @@ public final class Icons {
     public static final int POWER = 9;
     public static final int CLOCK = 10;
     public static final int LOGOX = 11;
+    public static final int FILTER = 12;
 
     private Icons() {
     }
@@ -173,6 +174,18 @@ public final class Icons {
                 case LOGOX: {
                     canvas.drawLine(x0 + bw * 0.10f, y0 + bh * 0.10f, x1 - bw * 0.10f, y1 - bh * 0.10f, paint);
                     canvas.drawLine(x1 - bw * 0.10f, y0 + bh * 0.10f, x0 + bw * 0.10f, y1 - bh * 0.10f, paint);
+                    break;
+                }
+                case FILTER: {
+                    Path p = new Path();
+                    p.moveTo(x0, y0 + bh * 0.10f);
+                    p.lineTo(x1, y0 + bh * 0.10f);
+                    p.lineTo(cx + bw * 0.11f, y0 + bh * 0.50f);
+                    p.lineTo(cx + bw * 0.11f, y1 - bh * 0.06f);
+                    p.lineTo(cx - bw * 0.11f, y1 - bh * 0.06f);
+                    p.lineTo(cx - bw * 0.11f, y0 + bh * 0.50f);
+                    p.close();
+                    canvas.drawPath(p, paint);
                     break;
                 }
                 default:
