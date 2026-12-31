@@ -32,7 +32,12 @@ public final class Ui {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
     }
 
+    /** @deprecated kept for outlineBg delegate; prefer bg(Context,int,float,Context). */
     public static GradientDrawable bg(int color, float radiusDp, Context c) {
+        return bg(c, color, radiusDp, c);
+    }
+
+    public static GradientDrawable bg(Context c, int color, float radiusDp, Context ignored) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
         g.setCornerRadius(dp(c, radiusDp));
