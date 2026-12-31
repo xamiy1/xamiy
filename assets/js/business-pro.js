@@ -460,15 +460,43 @@ const stateBadge = (t, r) => {
 
 /* ---------- ui helpers ---------- */
 let toastTimer;
-function toast(msg, bad) {
+/* v99: toast(msg, bad, {label, fn}) shows a clickable action (Undo/Open) for longer. */
+function toast(msg, bad, action) {
   let el = document.getElementById('bp-toast');
   if (!el) { el = document.createElement('p'); el.id = 'bp-toast'; el.setAttribute('role', 'status'); }
   const host = dlg.open ? dlg : document.body; // an open dialog covers the page
   if (el.parentNode !== host) host.appendChild(el);
-  el.textContent = msg; el.className = bad ? 'on bad' : 'on';
+  el.textContent = '';
+  const txt = document.createElement('span'); txt.textContent = msg; el.appendChild(txt);
+  if (action && action.label && typeof action.fn === 'function') {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-act-bp'; b.textContent = action.label;
+    b.addEventListener('click', () => { el.className = ''; clearTimeout(toastTimer); try { action.fn(); } catch (e) {} });
+    el.appendChild(b);
+    el.className = (bad ? 'on bad has-act' : 'on has-act');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.className = ''), 6500);
+    return;
+  }
+  el.className = bad ? 'on bad' : 'on';
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.className = ''), 3200);
 }
-const field = (label, name, attrs = '', v = '') => `<label><span>${label}</span><input name="${name}" value="${esc(v)}" ${attrs}></label>`;
+const undoAction = () => ({ label: T('تراجع', 'Undo'), fn: () => doUndo() });
+/* v99: skeleton shown while the first signed-in screen renders / data loads. */
+const bpSkeleton = () => `<div class="shell" role="status" aria-label="${esc(T('جارٍ التحميل', 'Loading'))}"><div class="content"><main><div class="skel skel-hero" aria-hidden="true"></div><div class="skel-grid" aria-hidden="true">${'<div class="skel skel-card"></div>'.repeat(4)}</div><div class="skel skel-line" style="width:62%" aria-hidden="true"></div><div class="skel skel-line" style="width:38%" aria-hidden="true"></div></main></div></div>`;
+/* v99: inline validation — mark a field invalid as the user types (required
+   empty, number below its min, malformed email); clear it once fixed. */
+function bpValidateField(el) {
+  if (!el || !el.matches?.('input,select,textarea')) return;
+  let bad = false;
+  if (el.type === 'checkbox') bad = false;
+  else if (el.required && !String(el.value || '').trim()) bad = true;
+  else if (el.type === 'number' && el.value !== '' && (Number.isNaN(+el.value) || (el.min !== '' && +el.value < +el.min))) bad = true;
+  else if (el.type === 'email' && el.value && !/^\S+@\S+\.\S+$/.test(el.value)) bad = true;
+  if (bad) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+}
+document.addEventListener('input', (e) => { bpValidateField(e.target); });
+document.addEventListener('focusin', (e) => { const el = e.target; if (el?.matches?.('input[type="number"]') && !el.hasAttribute('inputmode')) el.setAttribute('inputmode', 'decimal'); });
+const field = (label, name, attrs = '', v = '') => `<label><span>${label}</span><input name="${name}" value="${esc(v)}"${/type="number"/.test(attrs) && !/inputmode/.test(attrs) ? ' inputmode="decimal"' : ''} ${attrs}></label>`;
 const area = (label, name, v = '', attrs = '') => `<label class="wide"><span>${label}</span><textarea name="${name}" rows="3" ${attrs}>${esc(v)}</textarea></label>`;
 const select = (label, name, options, v = '', attrs = '') => `<label><span>${label}</span><select name="${name}" ${attrs}>${options.map(([o, text]) => `<option value="${esc(o)}"${String(o) === String(v) ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
 const check = (label, name, on, v = '1') => `<label class="check"><input type="checkbox" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}><span>${label}</span></label>`;
@@ -630,7 +658,28 @@ function bpLoadView() {
     }
   } catch (e) {}
 }
-const go = (name, extra) => { view = Object.assign({ name }, extra); drawer = false; customizing = false; document.body.style.overflow = ''; bpSaveView(); render(); window.scrollTo?.(0, 0); };
+/* v99: per-tool record filters (search, status, sort, calendar) persist across
+   sessions in localStorage, keyed by tool id. */
+const BP_FILTERS_KEY = 'xamiy-bp-filters-v99';
+const bpFiltersLoad = () => { try { return JSON.parse(localStorage.getItem(BP_FILTERS_KEY) || '{}') || {}; } catch (e) { return {}; } };
+function bpFiltersSave() {
+  if (!view.tool) return;
+  try {
+    const all = bpFiltersLoad();
+    all[view.tool] = { q: view.q || '', rf: view.rf || 'all', sort: view.sort || null, cal: !!view.cal, calM: view.calM || '' };
+    localStorage.setItem(BP_FILTERS_KEY, JSON.stringify(all));
+  } catch (e) {}
+}
+function bpFiltersApply(toolId) {
+  try {
+    const f = bpFiltersLoad()[toolId];
+    if (!f) return;
+    view.q = f.q || ''; view.rf = f.rf || 'all';
+    if (f.sort && f.sort.k) view.sort = f.sort;
+    view.cal = !!f.cal; if (f.calM) view.calM = f.calM;
+  } catch (e) {}
+}
+const go = (name, extra) => { view = Object.assign({ name }, extra); drawer = false; customizing = false; document.body.style.overflow = ''; if (name === 'tool' && extra?.tool) bpFiltersApply(extra.tool); bpSaveView(); render(); window.scrollTo?.(0, 0); };
 
 const brand = '<a href="/" class="logo">XAMİY <em>Business Pro</em></a>';
 const publicHeader = (right) => `<header class="top">${brand}<div class="actions">${right}${btn(LANG === 'ar' ? 'EN' : 'عربي', 'lang', '', 'ghost sm')}</div></header>`;
@@ -1611,10 +1660,10 @@ function rowModal(t, row, step) {
   const ticket = !row && t.view === 'queue' && C.queueState(t) ? C.nextTicket(t, new Date().toISOString().slice(0, 10)) : '';
   const inputs = editable.map((f) => {
     const v = row?.values[f.k] ?? (f === t.fields[0] ? ticket : ''), label = esc(L(f)), req = (f.req || f === t.fields[0]) ? 'required' : '';
-    if (f.type === 'long') return area(label, f.k, v);
+    if (f.type === 'long') return area(label, f.k, v, req);
     if (f.type === 'check') return check(label, f.k, !!v);
-    if (f.type === 'select' || f.type === 'status') return select(label, f.k, [...(f.type === 'select' ? [['', '—']] : []), ...f.options.map((o) => [o, o])], v);
-    if (f.type === 'link') { const x = tool(f.target); return select(label, f.k, [['', '—'], ...(x ? C.doneRows(x) : []).map((r) => [r.id, rowLabel(x, r)])], v); }
+    if (f.type === 'select' || f.type === 'status') return select(label, f.k, [...(f.type === 'select' ? [['', '—']] : []), ...f.options.map((o) => [o, o])], v, req);
+    if (f.type === 'link') { const x = tool(f.target); return select(label, f.k, [['', '—'], ...(x ? C.doneRows(x) : []).map((r) => [r.id, rowLabel(x, r)])], v, req); }
     const type = { number: 'number', money: 'number', date: 'date', phone: 'tel', email: 'email' }[f.type] || 'text';
     return field(label, f.k, `type="${type}" ${type === 'number' ? 'step="any"' : ''} ${req}`, v);
   }).join('');
@@ -2113,10 +2162,10 @@ const memberActions = {
   logout: () => { if (!isOwner()) office.leave(session.employee); bpSetMemberKey(''); setSession(null); try { sessionStorage.removeItem(BP_VIEW_KEY); } catch (e) {} closeModal(); contact.clear(); stats.reset(); go('home'); },
   dept: (id) => go('dept', { dept: id }),
   tool: (id) => go('tool', { tool: id, dept: deptOf(id)?.id }),
-  sort: (id) => { const t = tool(view.tool); if (!t || !t.fields.some((f) => f.k === id)) return; const cur = view.sort; view.sort = cur && cur.t === t.id && cur.k === id ? { t: t.id, k: id, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { t: t.id, k: id, dir: 'asc' }; view.page = 1; render(); },
-  rfilter: (id) => { view.rf = id; view.page = 1; render(); },
+  sort: (id) => { const t = tool(view.tool); if (!t || !t.fields.some((f) => f.k === id)) return; const cur = view.sort; view.sort = cur && cur.t === t.id && cur.k === id ? { t: t.id, k: id, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { t: t.id, k: id, dir: 'asc' }; view.page = 1; bpFiltersSave(); render(); },
+  rfilter: (id) => { view.rf = id; view.page = 1; bpFiltersSave(); render(); },
   moreRows: () => { view.page = (view.page || 1) + 1; const el = document.getElementById('records'); if (el) el.innerHTML = records(tool(view.tool)); },
-  calMode: (id) => { view.cal = id === 'cal'; view.page = 1; render(); },
+  calMode: (id) => { view.cal = id === 'cal'; view.page = 1; bpFiltersSave(); render(); },
   calPrev: () => { view.calM = calMonthAdd(view.calM && /^\d{4}-\d{2}$/.test(view.calM) ? view.calM : today().slice(0, 7), -1); render(); },
   calNext: () => { view.calM = calMonthAdd(view.calM && /^\d{4}-\d{2}$/.test(view.calM) ? view.calM : today().slice(0, 7), 1); render(); },
   calToday: () => { view.calM = today().slice(0, 7); render(); },
@@ -2128,7 +2177,7 @@ const memberActions = {
   reject: (id, el) => { const x = rowAction(el); if (x && canSign(x.t, x.r)) rejectModal(x.t, id); },
   voidRow: (id, el) => { const x = rowAction(el); if (x && isOwner() && !x.r.voided) voidModal(x.t, id); },
   detail: (id, el) => { const x = rowAction(el); if (x) detailModal(x.t, x.r); },
-  delRow: (id, el) => { const x = rowAction(el); if (x && (isOwner() || level(x.t) >= 3)) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); if (x.r._stockApplied) stockApply(x.t, x.r, -1); bpAfterReverse(x.t, x.r); bpEvent('record.deleted', x.t, x.r); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); }); },
+  delRow: (id, el) => { const x = rowAction(el); if (x && (isOwner() || level(x.t) >= 3)) confirmBox(T('حذف هذا السجل؟', 'Delete this record?'), () => { pushUndo(T('حذف سجل', 'Delete record')); if (x.r._stockApplied) stockApply(x.t, x.r, -1); bpAfterReverse(x.t, x.r); bpEvent('record.deleted', x.t, x.r); x.t.rows = x.t.rows.filter((r) => r.id !== id); save(); render(); toast(T('حُذف السجل', 'Record deleted'), false, undoAction()); }); },
   addComment: (id, el) => { const x = rowAction(el); if (!x || level(x.t) < 1) return; const ta = dlg.querySelector('[data-comment-text]'); const text = ((ta && ta.value) || '').trim(); if (!text) return; (x.r.comments ||= []).push({ id: uid(), by: userId(), name: isOwner() ? (co()?.owner || 'Owner') : (me()?.name || ''), text: text.slice(0, 1000), at: new Date().toISOString() }); save(); bpEvent('record.commented', x.t, x.r); detailModal(x.t, x.r); },
   delComment: (id, el) => { const x = rowAction(el); if (!x) return; const c = (x.r.comments || []).find((c2) => c2.id === el.dataset.cid); if (!c || !(isOwner() || c.by === userId())) return; pushUndo(T('حذف تعليق', 'Delete comment')); x.r.comments = x.r.comments.filter((c2) => c2.id !== el.dataset.cid); save(); detailModal(x.t, x.r); },
   delFile: (id, el) => { const x = rowAction(el); if (!x || !x.r.files) return; const f = x.r.files[+el.dataset.idx]; if (!f || !(isOwner() || f.by === userId())) return; pushUndo(T('حذف مرفق', 'Delete attachment')); x.r.files.splice(+el.dataset.idx, 1); save(); detailModal(x.t, x.r); },
@@ -2137,8 +2186,8 @@ const memberActions = {
   whTest: () => { const c = co(); if (!c.whUrl) return toast(T('أضف رابط Webhook أولاً واحفظه', 'Add and save the webhook URL first'), true); bpEvent('test', allTools()[0] || null, null); toast(T('أُرسل حدث اختبار', 'Test event sent')); },
   apiGen: async () => { if (!isOwner()) return; const tok = 'xamiy_' + [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join(''); co().apiTokenHash = await C.sha256Hex(tok); co().apiTokenLast4 = tok.slice(-4); save(); modal(T('رمز الـ API', 'API token'), `<div class="wide stack"><p>${T('انسخه الآن — لن يظهر كاملاً مرة أخرى. استخدمه في ترويسة Authorization: Bearer أو كمعامل token.', 'Copy it now — it will not be shown in full again. Use it as Authorization: Bearer or as the token parameter.')}</p><code class="key" dir="ltr">${esc(tok)}</code><div class="actions">${btn(T('نسخ', 'Copy'), 'copy', tok, 'primary')}</div><p dir="ltr"><small>GET https://xpjrqwyqmgphjrgbtaro.supabase.co/functions/v1/bp-api?token=TOKEN</small></p></div>`, null); render(); },
   apiRevoke: () => { if (!isOwner()) return; confirmBox(T('إلغاء رمز الـ API الحالي؟', 'Revoke the current API token?'), () => { delete co().apiTokenHash; delete co().apiTokenLast4; save(); render(); }); },
-  dupRow: (id, el) => { const x = rowAction(el); if (!x || !canCreate(x.t) || x.t.view === 'queue') return; pushUndo(T('نسخ سجل', 'Duplicate record')); const copy = JSON.parse(JSON.stringify(x.r)); copy.id = uid(); copy.at = new Date().toISOString(); copy.by = userId(); copy.signs = []; copy.done = !C.flowOf(x.t).length; delete copy.rejected; delete copy.voided; delete copy.hist; delete copy._stockApplied; copy.comments = []; copy.files = []; histPush(copy, 'create'); x.t.rows.splice(x.t.rows.indexOf(x.r) + 1, 0, copy); save(); render(); toast(T('نُسخ السجل', 'Record duplicated')); },
-  bulkDel: () => { const t = tool(view.tool); if (!t || !(isOwner() || level(t) >= 3)) return; const ids = t.rows.filter((r) => view.bsel && view.bsel[r.id]).map((r) => r.id); if (!ids.length) return; confirmBox(T('حذف', 'Delete') + ' ' + ids.length + ' ' + T('سجلاً مختاراً؟', 'selected records?'), () => { pushUndo(T('حذف جماعي', 'Bulk delete')); t.rows.filter((r) => ids.includes(r.id)).forEach((r) => { if (r._stockApplied) stockApply(t, r, -1); bpAfterReverse(t, r); }); bpEvent('records.bulkDeleted', t, null, { count: ids.length }); t.rows = t.rows.filter((r) => !ids.includes(r.id)); view.bsel = {}; save(); render(); }); },
+  dupRow: (id, el) => { const x = rowAction(el); if (!x || !canCreate(x.t) || x.t.view === 'queue') return; pushUndo(T('نسخ سجل', 'Duplicate record')); const copy = JSON.parse(JSON.stringify(x.r)); copy.id = uid(); copy.at = new Date().toISOString(); copy.by = userId(); copy.signs = []; copy.done = !C.flowOf(x.t).length; delete copy.rejected; delete copy.voided; delete copy.hist; delete copy._stockApplied; copy.comments = []; copy.files = []; histPush(copy, 'create'); x.t.rows.splice(x.t.rows.indexOf(x.r) + 1, 0, copy); save(); render(); toast(T('نُسخ السجل', 'Record duplicated'), false, undoAction()); },
+  bulkDel: () => { const t = tool(view.tool); if (!t || !(isOwner() || level(t) >= 3)) return; const ids = t.rows.filter((r) => view.bsel && view.bsel[r.id]).map((r) => r.id); if (!ids.length) return; confirmBox(T('حذف', 'Delete') + ' ' + ids.length + ' ' + T('سجلاً مختاراً؟', 'selected records?'), () => { pushUndo(T('حذف جماعي', 'Bulk delete')); t.rows.filter((r) => ids.includes(r.id)).forEach((r) => { if (r._stockApplied) stockApply(t, r, -1); bpAfterReverse(t, r); }); bpEvent('records.bulkDeleted', t, null, { count: ids.length }); t.rows = t.rows.filter((r) => !ids.includes(r.id)); view.bsel = {}; save(); render(); toast(T('حُذفت السجلات المحددة', 'Selected records deleted'), false, undoAction()); }); },
   bulkCsv: () => { const t = tool(view.tool); if (!t) return; const sel = t.rows.filter((r) => view.bsel && view.bsel[r.id]); if (!sel.length) return; const lines = [[...t.fields.map(L), T('معتمد', 'Approved')], ...sel.map((r) => [...t.fields.map((f) => plain(t, r, f)), C.isDone(r) ? T('نعم', 'Yes') : T('لا', 'No')])]; download(t.name + '.csv', '\ufeff' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8'); },
   bulkPrint: () => { const t = tool(view.tool); if (!t) return; const sel = t.rows.filter((r) => view.bsel && view.bsel[r.id]); if (sel.length) bpPrintRecords(t, sel); },
   bulkClear: () => { view.bsel = {}; render(); },
@@ -2295,7 +2344,7 @@ document.addEventListener('submit', (e) => {
   run(() => forms[form.dataset.f]?.(form));
 });
 document.addEventListener('input', (e) => {
-  if (e.target.matches('[data-search]')) { view.q = e.target.value; view.page = 1; document.getElementById('records').innerHTML = records(tool(view.tool)); }
+  if (e.target.matches('[data-search]')) { view.q = e.target.value; view.page = 1; bpFiltersSave(); document.getElementById('records').innerHTML = records(tool(view.tool)); }
   if (e.target.matches('[data-gsearch]')) { view.gq = e.target.value; const g = document.getElementById('gres'); if (g) g.innerHTML = gresHtml(); }
   if (e.target.matches('[data-tplsearch]')) editor.search(e.target.value);
   if (e.target.matches('[data-all]') && e.target.value !== '') e.target.closest('fieldset').querySelectorAll('select:not([data-all])').forEach((s) => (s.value = e.target.value));
@@ -2356,7 +2405,9 @@ else {
   const wanted = { '#register': 'register', '#login': 'login', '#quick': 'quick' }[location.hash];
   if (wanted) { view = { name: wanted }; history.replaceState(null, '', location.pathname); }
   else bpLoadView();
-  render();
+  if (view.name === 'tool' && view.tool) bpFiltersApply(view.tool);
+  if (session && !['presentations', 'builder'].includes(view.name)) { app.innerHTML = bpSkeleton(); (window.requestAnimationFrame || ((f) => setTimeout(f, 30)))(() => render()); }
+  else render();
   bpPullMemberCompanies();
   queueBpSync();
 }

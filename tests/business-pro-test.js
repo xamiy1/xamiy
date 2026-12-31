@@ -344,12 +344,18 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   assert.strictEqual(h.dir, 'ltr'); noEmoji();
   ok('custom statistics, appearance, drawer and English');
 
-  // statistics: many charts, sample preview never stored
+  // statistics: many charts, sample preview never stored.
+  // v99: empty-state KPIs/panels are hidden — a bare stats screen shows only the
+  // core income/spending/balance cards and no empty charts.
   click('go', 'stats');
-  assert(d.querySelectorAll('.statgrid .stat').length >= 12 && d.querySelectorAll('.kpi').length >= 10);
+  assert(d.querySelectorAll('.kpi').length >= 10);
+  click('statPeriod', '12');
+  assert.strictEqual(JSON.parse(w.localStorage.getItem('xamiy-bp-stat-filter-v1') || '{}').period, '12', 'v99: stats period filter persisted');
+  assert(w.BPCore && typeof w.BPCore.ensureFont === 'function', 'v99: lazy font loader exported');
+  assert(!read('business-pro/index.html').includes('family=Amiri'), 'v99: decorative fonts are no longer loaded eagerly in the BP shell');
   const stored = w.localStorage.getItem('xamiy-business-pro-v1');
   click('statDemo');
-  assert($('.notice.demo') && d.querySelectorAll('.big-donut circle').length > 10 && d.querySelectorAll('.stat .bar-v').length > 10);
+  assert($('.notice.demo') && d.querySelectorAll('.big-donut circle').length > 10 && d.querySelectorAll('.stat .bar-v').length > 10 && d.querySelectorAll('.kpi').length >= 10);
   assert.strictEqual(w.localStorage.getItem('xamiy-business-pro-v1'), stored, 'sample data is not saved');
   click('statDemo'); click('statPeriod', '0');
   const books = w.BPCore.ledger(comp());

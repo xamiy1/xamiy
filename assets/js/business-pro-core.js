@@ -476,5 +476,24 @@ function balanceSheet(co) {
 /* ---------- v98: loyalty points ---------- */
 const pointsFor = (amount, per = 10) => { const p = num(per); return p > 0 ? Math.floor(Math.max(0, num(amount)) / p) : 0; };
 
-window.BPCore = { moneyField, financeKind, rowDate, ledger, rateToBase, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, sha256Hex, fastKeyHash, globalKeyHash, keyClashes, memberSnapshot, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket, parseCsv, pad2c, isoDay, parseISODate, addPeriodISO, daysBetween, allocateBatches, applyBatchAlloc, computePayslip, r2, ACCT_SEED, ensureChart, acctByCode, postJournal, reverseJournal, journalForSrc, acctBalances, trialBalance, balanceSheet, pointsFor };
+/* ---------- v99: lazy webfonts — the shell only preloads the core families;
+   decorative brand/presentation fonts load on first use (office brandtag,
+   presentation slides), never upfront. Idempotent per family. ---------- */
+const LAZY_FONTS = { 'Amiri': 'Amiri:wght@400;700', 'Reem Kufi': 'Reem+Kufi:wght@400;700', 'Lalezar': 'Lalezar', 'El Messiri': 'El+Messiri:wght@400;700', 'Playfair Display': 'Playfair+Display:wght@400;700', 'Montserrat': 'Montserrat:wght@400;700', 'Bebas Neue': 'Bebas+Neue', 'Lobster': 'Lobster', 'Orbitron': 'Orbitron:wght@400;700' };
+const loadedFonts = new Set();
+function ensureFont(family) {
+  const q = LAZY_FONTS[family];
+  if (!q || loadedFonts.has(family) || typeof document === 'undefined') return false;
+  loadedFonts.add(family);
+  try {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=' + q + '&display=swap';
+    link.dataset.fontFamily = family;
+    document.head.appendChild(link);
+    return true;
+  } catch (e) { return false; }
+}
+
+window.BPCore = { moneyField, financeKind, rowDate, ledger, rateToBase, shiftState, mergeInto, DB_KEY, uid, num, derive, seal, unseal, newAccessKey, normKey, validCode, setEmployeeKey, sha256Hex, fastKeyHash, globalKeyHash, keyClashes, memberSnapshot, load, calc, allTools, toolById, isDone, doneRows, COMPUTED, value, takeSnapshot, isNumeric, flowOf, nextStep, maySign, isSigner, stepFields, sign, settle, uniqueName, dependents, removeFields, removeTools, connect, ensureQueue, queueState, nextTicket, parseCsv, pad2c, isoDay, parseISODate, addPeriodISO, daysBetween, allocateBatches, applyBatchAlloc, computePayslip, r2, ACCT_SEED, ensureChart, acctByCode, postJournal, reverseJournal, journalForSrc, acctBalances, trialBalance, balanceSheet, pointsFor, ensureFont, LAZY_FONTS };
 })();

@@ -1,6 +1,6 @@
 *{box-sizing:border-box;margin:0}
 :root{--a:#1d9e57;--sp:1;--rt:translateX(90px);--f:'Cairo',system-ui,sans-serif;--bg:#040605;--c:#0b100c;--b:#223128;--tx:#edf5ee;--mu:#93a796;--sh:0 1px 2px rgba(0,0,0,.28);color-scheme:dark}
-[data-theme=light]{--bg:#fbf3e3;--c:#fffdf6;--b:#e7dabd;--tx:#17301f;--mu:#71806e;--sh:0 1px 2px rgba(23,32,31,.06),0 4px 14px rgba(23,32,31,.05);color-scheme:light}
+[data-theme=light]{--bg:#fbf3e3;--c:#fffdf6;--b:#e7dabd;--tx:#17301f;--mu:#5d6f5a;--sh:0 1px 2px rgba(23,32,31,.06),0 4px 14px rgba(23,32,31,.05);color-scheme:light}
 [data-mo=fade]{--rt:none}[data-mo=zoom]{--rt:scale(.88)}[data-mo=rise]{--rt:translateY(50px)}
 html{font-size:16px}
 @media(min-width:1800px){html{font-size:22px}}

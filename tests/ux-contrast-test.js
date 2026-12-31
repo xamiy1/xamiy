@@ -1,0 +1,126 @@
+/* XAMİY UX v99 checks — WCAG text contrast for the design tokens plus static
+ * guards for the three UX phases (44px touch targets, danger styling, safe-area,
+ * skeleton loaders, toast Undo actions, persisted filters, lazy webfonts).
+ * Runs inside `npm test`; pure file reads, no DOM needed.
+ *   npm test (part of) / node tests/ux-contrast-test.js
+ */
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const root = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const ok = (m) => console.log('  ok ', m);
+
+/* ---------- WCAG 2.x relative luminance + contrast ratio ---------- */
+function lum(hex) {
+  const c = hex.replace('#', '');
+  const rgb = [0, 2, 4].map((i) => {
+    const v = parseInt(c.substr(i, 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+}
+const ratio = (a, b) => {
+  const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (l1 + 0.05) / (l2 + 0.05);
+};
+/* Pull `--name:#hex` out of the first `:root{...}` (or a given selector block). */
+function token(css, name, selector) {
+  const esc = (selector || ':root').replace(/[.*+?^${}()|[\]\\"']/g, '\\$&');
+  const block = css.match(new RegExp(esc + '\\{([^}]*)\\}'));
+  assert(block, 'block ' + (selector || ':root') + ' found in css');
+  const m = block[1].match(new RegExp('--' + name + ':(#[0-9a-fA-F]{3,8})'));
+  assert(m, '--' + name + ' defined in ' + (selector || ':root'));
+  return m[1];
+}
+function checkPair(label, fg, bg, min) {
+  const r = ratio(fg, bg);
+  assert(r >= min, label + ': ' + fg + ' on ' + bg + ' = ' + r.toFixed(2) + ' (needs ≥ ' + min + ')');
+  ok(label + ' ' + r.toFixed(2) + ':1 ≥ ' + min);
+}
+
+const appCss = read('assets/css/app.css');
+const bpCss = read('assets/css/business-pro.css');
+const uxCss = read('assets/css/ux-v99.css');
+
+/* Main app, dark tokens (first :root) */
+let tx = token(appCss, 'tx'), bg = token(appCss, 'bg'), c = token(appCss, 'c');
+let mu = token(appCss, 'mu');
+checkPair('main dark text/bg', tx, bg, 7);
+checkPair('main dark text/card', tx, c, 7);
+checkPair('main dark muted/bg', mu, bg, 4.5);
+checkPair('main dark muted/card', mu, c, 4.5);
+/* Main app, light tokens */
+tx = token(appCss, 'tx', '[data-theme=light]'); bg = token(appCss, 'bg', '[data-theme=light]');
+c = token(appCss, 'c', '[data-theme=light]'); mu = token(appCss, 'mu', '[data-theme=light]');
+checkPair('main light text/bg', tx, bg, 7);
+checkPair('main light text/card', tx, c, 7);
+checkPair('main light muted/bg', mu, bg, 4.5);
+checkPair('main light muted/card', mu, c, 4.5);
+checkPair('main light border/bg (non-text)', token(appCss, 'b', '[data-theme=light]'), bg, 1.05);
+
+/* BP dark + light (BP text token is --t; --c carries an alpha byte) */
+tx = token(bpCss, 't'); bg = token(bpCss, 'bg'); c = token(bpCss, 'c'); mu = token(bpCss, 'mu');
+checkPair('bp dark text/bg', tx, bg, 7);
+checkPair('bp dark text/card', tx, c, 7);
+checkPair('bp dark muted/bg', mu, bg, 4.5);
+checkPair('bp dark muted/card', mu, c, 4.5);
+tx = token(bpCss, 't', '[data-theme=light]'); bg = token(bpCss, 'bg', '[data-theme=light]');
+c = token(bpCss, 'c', '[data-theme=light]'); mu = token(bpCss, 'mu', '[data-theme=light]');
+checkPair('bp light text/bg', tx, bg, 7);
+checkPair('bp light text/card', tx, c, 7);
+checkPair('bp light muted/bg', mu, bg, 4.5);
+checkPair('bp light muted/card', mu, c, 4.5);
+/* Status colours carry text meaning in BP (ok / bad / wait) */
+checkPair('bp ok text', token(bpCss, 'ok'), token(bpCss, 'bg'), 4.5);
+checkPair('bp bad text', token(bpCss, 'bad'), token(bpCss, 'bg'), 4.5);
+checkPair('bp wait text', token(bpCss, 'wait'), token(bpCss, 'bg'), 4.5);
+
+/* ---------- Phase 1/2 static guards ---------- */
+assert(uxCss.includes('--touch:44px') || uxCss.includes('--touch: 44px'), 'v99: 44px touch token defined');
+assert(uxCss.includes('min-height:var(--touch)') && uxCss.includes('min-width:var(--touch)'), 'v99: coarse pointers get ≥44px targets');
+assert(uxCss.includes('.tour-chip') && uxCss.includes('.tour-card'), 'v99: tour elements repositioned by class');
+assert(uxCss.includes('safe-area-inset-bottom'), 'v99: bottom bars respect safe-area');
+assert(uxCss.includes('.btn.danger') || uxCss.includes('.danger'), 'v99: danger button style exists');
+assert(uxCss.includes('[aria-invalid="true"]'), 'v99: inline validation style exists');
+assert(uxCss.includes('.skel'), 'v99: skeleton shimmer styles exist');
+assert(uxCss.includes('.toast-act'), 'v99: toast action button styles exist');
+assert(!/#side[^}]*display:none/.test(uxCss), 'v99: mobile bottom nav (#side) is not hidden');
+ok('v99 css layer: touch targets, tour, safe-area, danger, validation, skeleton, toast actions');
+
+const appJs = read('assets/js/app.js');
+const bpJs = read('assets/js/business-pro.js');
+const coreJs = read('assets/js/business-pro-core.js');
+const presJs = read('assets/js/business-pro-presentations.js');
+const officeJs = read('assets/js/business-pro-office.js');
+const dashJs = read('assets/js/dashboard-v2.js');
+const statsJs = read('assets/js/business-pro-stats.js');
+const mainHtml = read('index.html');
+const bpHtml = read('business-pro/index.html');
+const sw = read('sw.js');
+
+assert(appJs.includes('undoToastAct'), 'main: delete-toasts carry Undo actions');
+assert(bpJs.includes('undoAction'), 'bp: delete-toasts carry Undo actions');
+assert(appJs.includes('delTx') && appJs.includes('$mp('), 'main: plain money formatter retained for text contexts');
+assert(appJs.includes("'<bdi>'+$mp(n)+'</bdi>'"), 'main: money wrapped in <bdi> for RTL');
+assert(appJs.includes('UX_FILTERS_KEY'), 'main: section filters persisted');
+assert(appJs.includes('uxSkeletonHTML'), 'main: skeleton while lazy sections load');
+assert(appJs.includes('xamiy-ux-filters-main-v99'), 'main: filter storage key present');
+assert(bpJs.includes('BP_FILTERS_KEY'), 'bp: per-tool filters persisted');
+assert(bpJs.includes('xamiy-bp-filters-v99'), 'bp: filter storage key present');
+assert(bpJs.includes('bpSkeleton()'), 'bp: skeleton on first signed-in render');
+assert(bpJs.includes('bpValidateField'), 'bp: inline field validation wired');
+assert(coreJs.includes('ensureFont'), 'core: lazy webfont loader exported');
+assert(presJs.includes('ensureFont('), 'presentations: fonts load on demand');
+assert(officeJs.includes('ensureFont('), 'office brand: fonts load on demand');
+assert(presJs.includes('danger') && presJs.includes('presDelDeck'), 'presentations: delete buttons are danger-styled');
+assert(dashJs.includes("if(!total)return ''"), 'dashboard: empty balance donut hidden');
+assert(statsJs.includes('hasOps'), 'bp stats: zero-state KPIs hidden');
+assert(statsJs.includes('xamiy-bp-stat-filter-v1'), 'bp stats: period filter persisted');
+assert(mainHtml.includes('ux-v99.css'), 'main shell loads ux-v99.css');
+assert(bpHtml.includes('ux-v99.css'), 'bp shell loads ux-v99.css');
+assert(!bpHtml.includes('family=Amiri') && !bpHtml.includes('family=Playfair'), 'bp shell no longer eagerly loads decorative fonts');
+assert(sw.includes('xamiy-v99') && sw.includes('ux-v99.css'), 'service worker v99 caches the ux layer');
+ok('v99 wiring: undo toasts, persisted filters, skeletons, validation, lazy fonts, danger, zero-states');
+
+console.log('\nUX CONTRAST + GUARDS ALL PASSED');

@@ -30,6 +30,7 @@ function brand() {
   const b = co().brand || {};
   const names = { ar: b.ar || co().name, en: b.en || co().name };
   const fonts = { ar: FONTS_AR.includes(b.fontAr) ? b.fontAr : 'Cairo', en: FONTS_EN.includes(b.fontEn) ? b.fontEn : 'Inter' };
+  if (window.BPCore?.ensureFont) { window.BPCore.ensureFont(fonts.ar); window.BPCore.ensureFont(fonts.en); } // v99 lazy decorative fonts
   const l = lang(), other = l === 'ar' ? 'en' : 'ar';
   return { name: names[l], sub: names[other] !== names[l] ? names[other] : '', font: family(fonts[l]), subFont: family(fonts[other]), names, fonts };
 }
@@ -679,7 +680,7 @@ function brandModal() {
   const form = document.querySelector('#bp-dlg form');
   const paint = () => {
     const d = data(form);
-    [['#pv-ar', d.ar || co().name, d.fontAr], ['#pv-en', d.en || co().name, d.fontEn]].forEach(([sel, text, font]) => { const el = form.querySelector(sel); el.textContent = text; el.style.fontFamily = family(font); });
+    [['#pv-ar', d.ar || co().name, d.fontAr], ['#pv-en', d.en || co().name, d.fontEn]].forEach(([sel, text, font]) => { const el = form.querySelector(sel); el.textContent = text; el.style.fontFamily = family(font); if (window.BPCore?.ensureFont) window.BPCore.ensureFont(font); });
   };
   form?.addEventListener('input', paint); form?.addEventListener('change', paint);
   if (form) paint();

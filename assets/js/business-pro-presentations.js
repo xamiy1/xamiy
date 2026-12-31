@@ -259,6 +259,7 @@ function slideHTML(sl, dk) {
   const fg = photoLay ? '#ffffff' : th.fg;
   const mu = photoLay ? 'rgba(255,255,255,.85)' : th.mu;
   const fnK = FONT_KEYS.includes(sl.fn) ? sl.fn : (FONT_KEYS.includes(dk.fn) ? dk.fn : '');
+  if (fnK && window.BPCore?.ensureFont) window.BPCore.ensureFont(fnK); // v99: decorative fonts load lazily
   const vars = `--ps-fg:${fg};--ps-mu:${mu};--ps-ac:${ac};--ps-fs:${clampNum(sl.fs, 0.6, 1.8, 1)};--ps-fn:${fnK ? "'" + fnK + "',sans-serif" : 'inherit'}`;
   const posS = (k) => { const p = sl.pos && sl.pos[k]; return p && (p.x || p.y) ? ` style="position:relative;left:${p.x}%;top:${p.y}%"` : ''; };
   const bullets = (list) => (list || []).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
@@ -374,7 +375,7 @@ function tplSlides(tpl) {
 }
 function galleryHTML() {
   const list = decks();
-  const myDecks = list.length ? `<h3 class="pres-h3">${T('عروضي', 'My presentations')}</h3><div class="pres-decks">${list.map((d) => `<div class="panel pres-deckcard"><b>${esc(d.name) || T('بدون اسم', 'Untitled')}</b><small>${d.slides.length} ${T('شرائح', 'slides')} · ${fmtDur(totalDur(d))}</small><div class="pres-row">${btn(T('فتح', 'Open'), 'presOpen', d.id, 'primary')}${btn(T('حذف', 'Delete'), 'presDelDeck', d.id, 'ghost')}</div></div>`).join('')}</div>` : '';
+  const myDecks = list.length ? `<h3 class="pres-h3">${T('عروضي', 'My presentations')}</h3><div class="pres-decks">${list.map((d) => `<div class="panel pres-deckcard"><b>${esc(d.name) || T('بدون اسم', 'Untitled')}</b><small>${d.slides.length} ${T('شرائح', 'slides')} · ${fmtDur(totalDur(d))}</small><div class="pres-row">${btn(T('فتح', 'Open'), 'presOpen', d.id, 'primary')}${btn(T('حذف', 'Delete'), 'presDelDeck', d.id, 'danger')}</div></div>`).join('')}</div>` : '';
   return `<div class="pres-gal">${myDecks}
     <h3 class="pres-h3">${T('مكتبة القوالب', 'Template library')} <small>(${TEMPLATES.length} ${T('قالبًا جاهزًا', 'ready templates')})</small></h3>
     <div class="pres-tools"><input type="search" data-pres-q value="${esc(Sstate.q)}" placeholder="${T('ابحث في القوالب…', 'Search templates…')}" aria-label="${T('بحث', 'Search')}"><div class="pres-cats" id="presCats">${catsHTML()}</div></div>
@@ -442,7 +443,7 @@ function inspHTML(sl, dk) {
   <div class="pres-sec"><h4>${T('الشريحة والعرض', 'Slide & timing')}</h4>
     <label>${T('مدة الشريحة (ثوانٍ)', 'Slide duration (sec)')} <b id="presDurVal">${sl.dur}</b><input type="range" data-pf="dur" min="1" max="120" step="1" value="${sl.dur}"></label>
     <label>${T('مدة مخصصة')}<input type="number" data-pf="durNum" min="1" max="600" value="${sl.dur}"></label>
-    <div class="pres-row wrap">${btn(I('plus', 16) + T('شريحة جديدة', 'New slide'), 'slideAdd', '', 'primary')}${btn(I('copy', 16) + T('تكرار', 'Duplicate'), 'slideDup')}${btn(I('up', 16), 'slideUp')}${btn(I('down', 16), 'slideDown')}${btn(I('trash', 16) + T('حذف الشريحة', 'Delete slide'), 'slideDel', '', 'ghost')}</div>
+    <div class="pres-row wrap">${btn(I('plus', 16) + T('شريحة جديدة', 'New slide'), 'slideAdd', '', 'primary')}${btn(I('copy', 16) + T('تكرار', 'Duplicate'), 'slideDup')}${btn(I('up', 16), 'slideUp')}${btn(I('down', 16), 'slideDown')}${btn(I('trash', 16) + T('حذف الشريحة', 'Delete slide'), 'slideDel', '', 'danger')}</div>
   </div>`;
 }
 function tlHTML(dk) {
@@ -469,7 +470,7 @@ function editorHTML() {
       ${btn(I('screen', 17) + T('عرض ملء الشاشة', 'Present fullscreen'), 'presPlay', '', 'primary')}
       ${btn(I('grid', 17) + T('القوالب', 'Templates'), 'presTpl')}
       ${btn(I('download', 17) + T('تصدير', 'Export'), 'presExport')}${btn(T('تصدير PDF', 'Export PDF'), 'presPdf')}${btn(T('مشاركة الرابط', 'Share link'), 'presShare')}
-      ${btn(I('trash', 17) + T('حذف العرض', 'Delete deck'), 'presDelDeck', dk.id, 'ghost')}
+      ${btn(I('trash', 17) + T('حذف العرض', 'Delete deck'), 'presDelDeck', dk.id, 'danger')}
     </div>
     <div class="pres-fitrow panel">
       <span>${T('ضبط كل المدد على هدف إجمالي:‏', 'Fit all durations to a total target:')}</span>
