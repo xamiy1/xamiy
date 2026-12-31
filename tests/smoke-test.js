@@ -566,6 +566,28 @@ const assert = (cond, msg) => {
     assert(on && (on.getAttribute('onclick') || '').includes("nav('tx')"), 'openApp (boot path) restores the saved tab');
     window.nav('dash');
   });
+  await step('overflow menu: opens, theme toggle keeps it open (v101/v103)', async () => {
+    const btn = $('#topMenuBtn'), menu = $('#topMenu');
+    assert(btn && menu, 'top menu elements exist in the shell');
+    assert(menu.hidden, 'menu starts hidden');
+    btn.click();
+    assert(!menu.hidden, 'menu opens on dots click (listener registered once)');
+    btn.click();
+    assert(menu.hidden, 'menu closes on second dots click');
+    btn.click();
+    assert(!menu.hidden, 'menu reopens');
+    const th = $('.tm-theme-item');
+    assert(th, 'theme item with switch exists');
+    const before = document.documentElement.dataset.theme;
+    th.click();
+    assert(!menu.hidden, 'menu stays open after theme toggle');
+    assert(document.documentElement.dataset.theme !== before, 'theme actually toggled');
+    th.click();
+    assert(!menu.hidden, 'menu still open after second toggle');
+    btn.click();
+    assert(menu.hidden, 'menu closes via dots button after toggles');
+  });
+
   await step('logout returns to landing', () => {
     w.logout();
     assert(!$('#land').hidden, 'landing visible');
