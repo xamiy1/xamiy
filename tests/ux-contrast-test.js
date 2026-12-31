@@ -134,7 +134,10 @@ assert(bpJs.includes('tm-theme-item') && bpJs.includes('bpTmThemeSync'), 'v102: 
 assert(mainHtml.includes('tm-switch') && mainHtml.includes('tm-theme-item'), 'v102: main theme switch in the menu');
 assert(appJs.split("e.target.closest('#topMenuBtn')").length === 2, 'v103: main menu toggle listener registered exactly once (top level, not in applyP)');
 assert(uxCss.includes('html[dir=rtl] .topmenu{left:0}') && uxCss.includes('html[dir=ltr] .topmenu{right:0}'), 'v104: overflow menu anchored physically per page direction (RTL off-screen fix)');
-assert(sw.includes('xamiy-v106') && sw.includes('ux-v99.css'), 'service worker v106 caches the ux layer');
+assert(sw.includes('xamiy-v107') && sw.includes('ux-v99.css'), 'service worker v107 caches the ux layer');
+assert(appJs.includes("if(entitled(U())){openSection('businesspro');return}openVip()") && appJs.includes('await XCloudExtra.fetchPro()'), 'v107: section swap follows entitlement (not secs membership) and openBP refreshes the plan from cloud before gating');
+assert(bpJs.includes('data-a="bpsub"') && bpJs.includes('bpsubGo') && !bpJs.includes("location.href='/#vip'"), 'v107: BP subscription opens an in-BP dialog instead of leaving to the personal section');
+assert(!appJs.includes('sec=personal') && !bpJs.includes('sec=personal') && !read('business-pro/index.html').includes('sec=personal'), 'v107: clean URLs — no ?sec=personal anywhere');
 assert(uxCss.includes('html[dir=rtl] .topmenu{direction:rtl}') && uxCss.includes('html[dir=ltr] .topmenu{direction:ltr}'), 'v106: overflow menu content follows page direction (main .bar .cs forces ltr)');
 assert(uxCss.includes('@media(hover:hover){.topmenu-item:hover'), 'v106: menu item hover only on hover-capable devices (no sticky touch highlight)');
 assert(uxCss.includes('#bp .bar{border-bottom:0}') && uxCss.includes('#bp .side{border-inline-end:0}') && uxCss.includes('#bp .sidefoot{border-top:0}'), 'v105: BP bar/sidebar edges removed');
