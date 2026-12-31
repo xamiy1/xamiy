@@ -140,7 +140,8 @@ assert(bpJs.includes("data-a=\"notifs\">${I('bell', 18)}")&&bpJs.includes("bell:
 assert(bpJs.includes('data-a="bpsub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"'),'v116: BP menu subscription crown is filled like Personal');
 assert(bpJs.includes("T('حسابي', 'My account')")&&bpJs.includes("LANG === 'ar' ? 'العربية' : 'English'")&&bpJs.includes("location.href='/#ref'\">${I('users', 18)}"),'v116: BP menu labels/icons match Personal (account, language value, referrals)');
 assert(uxCss.includes('.topmenu-item svg{flex:none;color:var(--mu);stroke-width:2}'),'v116: menu icons share Personal stroke weight in both shells');
-assert(sw.includes('xamiy-v116') && sw.includes('site-pages.css') && !sw.includes('support-admin'), 'service worker v116: public PWA shell only — admin UI is NOT published on the site');
+assert(!read('assets/css/site-pages.css').includes('left:-9999px')&&read('assets/css/site-pages.css').includes('clip-path:inset(50%)'),'v117: honeypot clipped in place, no off-screen abspos overflow');
+assert(sw.includes('xamiy-v117') && sw.includes('site-pages.css') && !sw.includes('support-admin'), 'service worker v117: public PWA shell only — admin UI is NOT published on the site');
 assert(read('assets/css/site-pages.css').includes('.sec a.btn{color:#fff}'), 'v109: section CTA buttons stay white (.sec a green-on-green bug)');
 assert(read('assets/css/site-pages.css').includes('body{background:var(--bg);background:radial-gradient')&&read('assets/css/site-pages.css').includes('.sec{background:var(--c);background:color-mix')&&read('assets/css/site-pages.css').includes('@supports not ((background-clip:text)'), 'v113: solid fallbacks before color-mix in site-pages.css (blank page on engines without color-mix)');
 assert(read('assets/css/site-pages.css').includes('text-size-adjust:100%')&&read('assets/css/site-pages.css').includes('overflow-x:clip'), 'v114: mobile autosizing/overflow guards in site-pages.css');
