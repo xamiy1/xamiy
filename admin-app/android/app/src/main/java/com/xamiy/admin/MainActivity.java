@@ -58,7 +58,10 @@ public class MainActivity extends Activity {
     private ApiClient api;
     private FrameLayout root;
     private FrameLayout screenHost;
-    private TextView menuBtn;
+    private LinearLayout contentCol;
+    private View menuBtn;
+    private ValueAnimator drawerAnim;
+    private int drawerToken = 0;
     private TextView screenTitleTv;
     private LinearLayout drawer;
     private View scrim;
@@ -141,9 +144,21 @@ public class MainActivity extends Activity {
         if (hasFocus) hideSystemBars();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        hideSystemBars();
+    }
+
     private void hideSystemBars() {
         Window w = getWindow();
         if (Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false);
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.view.WindowManager.LayoutParams wlp = w.getAttributes();
+                wlp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                w.setAttributes(wlp);
+            }
             WindowInsetsController c = w.getInsetsController();
             if (c != null) {
                 c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
@@ -173,25 +188,19 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
 
-        LinearLayout contentCol = new LinearLayout(this);
+        contentCol = new LinearLayout(this);
         contentCol.setOrientation(LinearLayout.VERTICAL);
         contentCol.setBackgroundColor(Ui.BG);
 
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setBackgroundColor(0xFF0A0F0B);
+        topBar.setBackground(Ui.gradientBg(this, new int[]{0xFF0E1D13, 0xFF0A0F0B}));
         int padH = Ui.dp(this, 10);
         topBar.setPadding(padH, Ui.dp(this, 8), padH, Ui.dp(this, 8));
 
-        menuBtn = new TextView(this);
-        menuBtn.setText("☰");
-        menuBtn.setTextSize(22);
-        menuBtn.setTextColor(Ui.TEXT);
-        menuBtn.setGravity(Gravity.CENTER);
+        menuBtn = Icons.create(this, Icons.MENU, Ui.TEXT, 44);
         menuBtn.setContentDescription(Strings.t("menuOpen"));
-        int mb = Ui.dp(this, 44);
-        menuBtn.setLayoutParams(new LinearLayout.LayoutParams(mb, mb));
         menuBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -226,7 +235,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         scrim = new View(this);
-        scrim.setBackgroundColor(0x99000000);
+        scrim.setBackgroundColor(0xFF000000);
         scrim.setAlpha(0f);
         scrim.setVisibility(View.GONE);
         scrim.setOnClickListener(new View.OnClickListener() {
@@ -253,9 +262,15 @@ public class MainActivity extends Activity {
     private LinearLayout buildDrawer() {
         LinearLayout d = new LinearLayout(this);
         d.setOrientation(LinearLayout.VERTICAL);
-        d.setBackgroundColor(0xFF0A0F0B);
+        d.setBackground(Ui.gradientBg(this, new int[]{0xFF0E1D13, 0xFF070B08}));
         int p = Ui.dp(this, 18);
         d.setPadding(p, p, p, Ui.dp(this, 14));
+        d.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent event) {
+                return true;
+            }
+        });
 
         d.addView(Ui.text(this, "XAMİY", 24, Ui.GREEN2, true));
         d.addView(Ui.text(this, Strings.t("adminPanel"), 13, Ui.MUTED, false));
@@ -282,7 +297,7 @@ public class MainActivity extends Activity {
         drawerNav.removeAllViews();
         if (drawerEmailTv != null) drawerEmailTv.setText(api.getEmail());
 
-        drawerNav.addView(navItem("✉", Strings.t("support"), "inbox".equals(currentScreen), false,
+        drawerNav.addView(navItem(Icons.MAIL, Strings.t("support"), "inbox".equals(currentScreen), false,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -293,13 +308,11 @@ public class MainActivity extends Activity {
 
         // Admin section with light expand/collapse arrow
         LinearLayout adminHead = navRowBase(false);
-        TextView admIcon = Ui.text(this, "⚙", 17, Ui.MUTED, false);
-        admIcon.setGravity(Gravity.CENTER);
-        admIcon.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 34), ViewGroup.LayoutParams.WRAP_CONTENT));
+        View admIcon = Icons.create(this, Icons.SLIDERS, Ui.MUTED, 34);
         TextView admLabel = Ui.text(this, Strings.t("adminSection"), 16, Ui.TEXT, true);
         LinearLayout.LayoutParams grow = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         grow.setMarginStart(Ui.dp(this, 4));
-        final TextView arrow = Ui.text(this, "⌄", 18, Ui.MUTED, false);
+        final Icons.IconView arrow = Icons.create(this, Icons.CHEVRON, Ui.MUTED, 20);
         arrow.setRotation(adminExpanded ? 0f : -90f);
         adminHead.addView(admIcon);
         adminHead.addView(admLabel, grow);
@@ -308,7 +321,7 @@ public class MainActivity extends Activity {
         subBox.setOrientation(LinearLayout.VERTICAL);
         subBox.setPadding(Ui.dp(this, 22), 0, 0, 0);
         subBox.setVisibility(adminExpanded ? View.VISIBLE : View.GONE);
-        subBox.addView(navItem("▤", Strings.t("subsUsers"), "manage".equals(currentScreen), true,
+        subBox.addView(navItem(Icons.BARCODE, Strings.t("subsUsers"), "manage".equals(currentScreen), true,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -316,7 +329,7 @@ public class MainActivity extends Activity {
                         showManage();
                     }
                 }));
-        subBox.addView(navItem("▥", Strings.t("stats"), "stats".equals(currentScreen), true,
+        subBox.addView(navItem(Icons.CHART, Strings.t("stats"), "stats".equals(currentScreen), true,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -324,7 +337,7 @@ public class MainActivity extends Activity {
                         showStats();
                     }
                 }));
-        subBox.addView(navItem("◉", Strings.t("activeUsers"), "active".equals(currentScreen), true,
+        subBox.addView(navItem(Icons.PERSON, Strings.t("activeUsers"), "active".equals(currentScreen), true,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -348,7 +361,7 @@ public class MainActivity extends Activity {
         spacer.setLayoutParams(new LinearLayout.LayoutParams(1, 0, 1));
         drawerNav.addView(spacer);
 
-        drawerNav.addView(navItem("🌐", Strings.en ? "العربية" : "English", false, false,
+        drawerNav.addView(navItem(Icons.GLOBE, Strings.en ? "العربية" : "English", false, false,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -357,7 +370,7 @@ public class MainActivity extends Activity {
                         recreate();
                     }
                 }));
-        LinearLayout logout = navItem("✕", Strings.t("logout"), false, false,
+        LinearLayout logout = navItem(Icons.POWER, Strings.t("logout"), false, false,
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -373,16 +386,16 @@ public class MainActivity extends Activity {
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.setMinimumHeight(Ui.dp(this, 52));
         l.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
-        if (activeBg) l.setBackground(Ui.bg(this, 0x1A1D9E57, 12, this));
+        l.setBackground(Ui.rippleBg(this,
+                activeBg ? Ui.bg(this, 0x1A1D9E57, 12, this) : Ui.bg(this, 0x00000000, 12, this),
+                12, 0x261D9E57));
         return l;
     }
 
-    private LinearLayout navItem(String icon, String label, boolean active, boolean indent,
+    private LinearLayout navItem(int iconType, String label, boolean active, boolean indent,
                                  View.OnClickListener click) {
         LinearLayout l = navRowBase(active);
-        TextView ic = Ui.text(this, icon, 16, active ? Ui.GREEN2 : Ui.MUTED, false);
-        ic.setGravity(Gravity.CENTER);
-        ic.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 34), ViewGroup.LayoutParams.WRAP_CONTENT));
+        View ic = Icons.create(this, iconType, active ? Ui.GREEN2 : Ui.MUTED, 34);
         TextView lb = Ui.text(this, label, indent ? 15 : 16, active ? Ui.GREEN2 : Ui.TEXT, active);
         LinearLayout.LayoutParams grow = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         grow.setMarginStart(Ui.dp(this, 4));
@@ -402,38 +415,79 @@ public class MainActivity extends Activity {
     }
 
     private void openDrawer() {
-        if (!loggedIn) return;
+        if (!loggedIn || drawerOpen) return;
         buildDrawerNav();
+        hideKeyboard();
         drawerOpen = true;
+        final int token = ++drawerToken;
+        if (drawerAnim != null) drawerAnim.cancel();
+        final float hideX = hiddenOffset();
+        final float shift = isRtlLayout() ? -Ui.dp(this, 44) : Ui.dp(this, 44);
         drawer.setVisibility(View.VISIBLE);
         scrim.setVisibility(View.VISIBLE);
-        drawer.setTranslationX(hiddenOffset());
         drawer.bringToFront();
         scrim.bringToFront();
         drawer.bringToFront();
-        drawer.animate().translationX(0f).setDuration(260)
-                .setInterpolator(new DecelerateInterpolator()).start();
-        scrim.animate().alpha(1f).setDuration(200).start();
+        drawer.setTranslationX(hideX);
+        contentCol.setTranslationX(0f);
+        scrim.setAlpha(0f);
+        drawerAnim = ValueAnimator.ofFloat(0f, 1f);
+        drawerAnim.setDuration(280);
+        drawerAnim.setInterpolator(new DecelerateInterpolator(1.4f));
+        drawerAnim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator a) {
+                float p = (Float) a.getAnimatedValue();
+                drawer.setTranslationX(hideX * (1f - p));
+                contentCol.setTranslationX(shift * p);
+                scrim.setAlpha(0.6f * p);
+            }
+        });
+        drawerAnim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator a) {
+                if (token == drawerToken) {
+                    drawer.setTranslationX(0f);
+                    contentCol.setTranslationX(shift);
+                    scrim.setAlpha(0.6f);
+                }
+            }
+        });
+        drawerAnim.start();
     }
 
     private void closeDrawer() {
         if (!drawerOpen) return;
         drawerOpen = false;
-        drawer.animate().translationX(hiddenOffset()).setDuration(240)
-                .setInterpolator(new DecelerateInterpolator())
-                .setListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator a) {
-                        drawer.setVisibility(View.GONE);
-                    }
-                }).start();
-        scrim.animate().alpha(0f).setDuration(200)
-                .setListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator a2) {
-                        scrim.setVisibility(View.GONE);
-                    }
-                }).start();
+        final int token = ++drawerToken;
+        if (drawerAnim != null) drawerAnim.cancel();
+        final float fromX = drawer.getTranslationX();
+        final float hideX = hiddenOffset();
+        final float fromShift = contentCol.getTranslationX();
+        final float fromAlpha = scrim.getAlpha();
+        drawerAnim = ValueAnimator.ofFloat(0f, 1f);
+        drawerAnim.setDuration(240);
+        drawerAnim.setInterpolator(new DecelerateInterpolator(1.4f));
+        drawerAnim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator a) {
+                float p = (Float) a.getAnimatedValue();
+                drawer.setTranslationX(fromX + (hideX - fromX) * p);
+                contentCol.setTranslationX(fromShift * (1f - p));
+                scrim.setAlpha(fromAlpha * (1f - p));
+            }
+        });
+        drawerAnim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator a) {
+                if (token == drawerToken) {
+                    drawer.setVisibility(View.GONE);
+                    scrim.setVisibility(View.GONE);
+                    contentCol.setTranslationX(0f);
+                }
+            }
+        });
+        drawerAnim.start();
     }
 
     private void expandView(final View v) {
@@ -445,8 +499,8 @@ public class MainActivity extends Activity {
         final ViewGroup.LayoutParams lp = v.getLayoutParams();
         if (lp == null) return;
         ValueAnimator a = ValueAnimator.ofInt(0, target);
-        a.setDuration(220);
-        a.setInterpolator(new DecelerateInterpolator());
+        a.setDuration(250);
+        a.setInterpolator(new DecelerateInterpolator(1.5f));
         a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(ValueAnimator anim) {
@@ -469,8 +523,8 @@ public class MainActivity extends Activity {
         final ViewGroup.LayoutParams lp = v.getLayoutParams();
         if (lp == null) return;
         ValueAnimator a = ValueAnimator.ofInt(from, 0);
-        a.setDuration(200);
-        a.setInterpolator(new DecelerateInterpolator());
+        a.setDuration(220);
+        a.setInterpolator(new DecelerateInterpolator(1.5f));
         a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(ValueAnimator anim) {
@@ -493,11 +547,13 @@ public class MainActivity extends Activity {
         currentScreen = name;
         screenHost.removeAllViews();
         v.setAlpha(0f);
-        v.setTranslationY(Ui.dp(this, 14));
+        v.setTranslationY(Ui.dp(this, 10));
+        v.setScaleX(0.985f);
+        v.setScaleY(0.985f);
         screenHost.addView(v, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        v.animate().alpha(1f).translationY(0f).setDuration(230)
-                .setInterpolator(new DecelerateInterpolator()).start();
+        v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(260)
+                .setInterpolator(new DecelerateInterpolator(1.4f)).start();
         screenTitleTv.setText(titleKey == null ? "" : Strings.t(titleKey));
         menuBtn.setVisibility(loggedIn ? View.VISIBLE : View.GONE);
         buildDrawerNav();
@@ -520,12 +576,53 @@ public class MainActivity extends Activity {
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
     }
 
+    private void hideKeyboard() {
+        try {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            View f = getCurrentFocus();
+            if (imm != null && f != null) imm.hideSoftInputFromWindow(f.getWindowToken(), 0);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void animateIn(View v, int index) {
+        v.setAlpha(0f);
+        v.setTranslationY(Ui.dp(this, 12));
+        v.animate().alpha(1f).translationY(0f)
+                .setStartDelay(Math.min(index, 10) * 45L)
+                .setDuration(240)
+                .setInterpolator(new DecelerateInterpolator(1.4f))
+                .start();
+    }
+
+    private LinearLayout.LayoutParams avatarLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
+        lp.setMarginEnd(Ui.dp(this, 10));
+        return lp;
+    }
+
+    private TextView avatarView(String name) {
+        String safe = name == null ? "" : name.trim();
+        String letter = safe.isEmpty() ? "?" : safe.substring(0, 1).toUpperCase(Locale.getDefault());
+        TextView t = Ui.text(this, letter, 16, Ui.WHITE, true);
+        t.setGravity(Gravity.CENTER);
+        int[] palette = {0xFF1D9E57, 0xFF2F7D4F, 0xFF0E7A5F, 0xFF3E9B6B, 0xFF256B6B, 0xFF57A05A};
+        int color = palette[Math.abs(safe.hashCode()) % palette.length];
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(color);
+        t.setBackground(g);
+        return t;
+    }
+
     // ---------- login ----------
 
     private void showLogin() {
         loggedIn = false;
         drawerOpen = false;
         if (drawer != null) drawer.setVisibility(View.GONE);
+        if (contentCol != null) contentCol.setTranslationX(0f);
         if (scrim != null) scrim.setVisibility(View.GONE);
         showScreen("login", buildLogin(), "appName");
     }
@@ -536,7 +633,24 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(Ui.dp(this, 20), Ui.dp(this, 24), Ui.dp(this, 20), Ui.dp(this, 24));
-        col.addView(Ui.gap(this, 28));
+        col.setBackground(Ui.gradientBg(this, new int[]{0xFF0C2013, Ui.BG, Ui.BG}));
+        col.addView(Ui.gap(this, 20));
+        FrameLayout logo = new FrameLayout(this);
+        logo.setBackground(Ui.bg(this, Ui.GREEN, 20, this));
+        logo.setElevation(Ui.dp(this, 6));
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(Ui.dp(this, 68), Ui.dp(this, 68));
+        logoLp.gravity = Gravity.CENTER_HORIZONTAL;
+        col.addView(logo, logoLp);
+        Icons.IconView logoIcon = Icons.create(this, Icons.LOGOX, Ui.WHITE, 40);
+        FrameLayout.LayoutParams liLp = new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
+        liLp.gravity = Gravity.CENTER;
+        logo.addView(logoIcon, liLp);
+        TextView brandTv = Ui.text(this, "XAMİY", 26, Ui.TEXT, true);
+        brandTv.setGravity(Gravity.CENTER_HORIZONTAL);
+        brandTv.setPadding(0, Ui.dp(this, 12), 0, 0);
+        col.addView(brandTv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(Ui.gap(this, 18));
 
         LinearLayout card = Ui.card(this);
         card.addView(Ui.text(this, Strings.t("loginTitle"), 24, Ui.TEXT, true));
@@ -568,6 +682,21 @@ public class MainActivity extends Activity {
         final Button signBtn = Ui.button(this, Strings.t("signIn"), true);
         LinearLayout.LayoutParams btnLp = Ui.margins(this, 16, 0);
         card.addView(signBtn, btnLp);
+        emailEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+        pwEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        pwEt.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                        || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO
+                        || (event != null && event.getAction() == android.view.KeyEvent.ACTION_DOWN
+                        && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER)) {
+                    signBtn.performClick();
+                    return true;
+                }
+                return false;
+            }
+        });
         signBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -660,9 +789,17 @@ public class MainActivity extends Activity {
         cntClosed = statMini(statsRow, Strings.t("closed"));
         col.addView(statsRow);
 
-        TextView retention = Ui.text(this, "◷ " + Strings.t("retentionNote"), 12, Ui.MUTED, false);
-        retention.setPadding(0, Ui.dp(this, 8), 0, 0);
-        col.addView(retention);
+        LinearLayout retentionRow = new LinearLayout(this);
+        retentionRow.setOrientation(LinearLayout.HORIZONTAL);
+        retentionRow.setGravity(Gravity.CENTER_VERTICAL);
+        retentionRow.setLayoutParams(Ui.margins(this, 8, 0));
+        retentionRow.addView(Icons.create(this, Icons.CLOCK, Ui.MUTED, 15));
+        TextView retention = Ui.text(this, Strings.t("retentionNote"), 12, Ui.MUTED, false);
+        LinearLayout.LayoutParams retLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        retLp.setMarginStart(Ui.dp(this, 6));
+        retentionRow.addView(retention, retLp);
+        col.addView(retentionRow);
 
         final EditText searchEt = Ui.input(this, Strings.t("searchPh"), false, false);
         searchEt.setLayoutParams(Ui.margins(this, 10, 0));
@@ -837,7 +974,9 @@ public class MainActivity extends Activity {
                         .toLowerCase(Locale.getDefault());
                 if (!hay.contains(q)) continue;
             }
-            ticketsBox.addView(buildTicketCard(o), Ui.margins(this, 0, 10));
+            View tc = buildTicketCard(o);
+            ticketsBox.addView(tc, Ui.margins(this, 0, 10));
+            animateIn(tc, shown);
             shown++;
         }
         if (shown == 0) {
@@ -874,6 +1013,7 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.TOP);
+        header.setBackground(Ui.rippleBg(this, Ui.bg(this, 0x00000000, 12, this), 12, 0x141D9E57));
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
@@ -895,9 +1035,10 @@ public class MainActivity extends Activity {
         metaTv.setPadding(0, Ui.dp(this, 3), 0, 0);
         texts.addView(metaTv);
         LinearLayout.LayoutParams textsLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        header.addView(avatarView(o.optString("name", "")), avatarLp());
         header.addView(texts, textsLp);
         header.addView(statusPill(status));
-        final TextView arrow = Ui.text(this, "⌄", 18, Ui.MUTED, false);
+        final Icons.IconView arrow = Icons.create(this, Icons.CHEVRON, Ui.MUTED, 20);
         arrow.setRotation(openTickets.contains(id) ? 0f : -90f);
         LinearLayout.LayoutParams arrowLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -975,6 +1116,7 @@ public class MainActivity extends Activity {
                 api.replyTicket(id, txt, new ApiClient.Cb<Boolean>() {
                     @Override
                     public void ok(Boolean emailed) {
+                        hideKeyboard();
                         replyDrafts.remove(id);
                         replyFields.remove(id);
                         toast(Boolean.TRUE.equals(emailed) ? Strings.t("replySent") : Strings.t("replySaved"));
@@ -1178,6 +1320,19 @@ public class MainActivity extends Activity {
         LinearLayout searchCard = Ui.card(this);
         searchCard.setLayoutParams(Ui.margins(this, 14, 0));
         userSearchEt = Ui.input(this, Strings.t("userSearchPh"), false, false);
+        userSearchEt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        userSearchEt.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                        || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                    loadUsers(userSearchEt.getText().toString());
+                    hideKeyboard();
+                    return true;
+                }
+                return false;
+            }
+        });
         searchCard.addView(userSearchEt);
         LinearLayout searchRow = new LinearLayout(this);
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1396,10 +1551,13 @@ public class MainActivity extends Activity {
             usersBox.addView(emptyText(Strings.t("usersEmpty")));
             return;
         }
+        int idx = 0;
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
-            usersBox.addView(buildUserCard(o));
+            View uc = buildUserCard(o);
+            usersBox.addView(uc);
+            animateIn(uc, idx++);
         }
     }
 
@@ -1430,6 +1588,7 @@ public class MainActivity extends Activity {
         emailTv.setTextDirection(View.TEXT_DIRECTION_LTR);
         texts.addView(emailTv);
         LinearLayout.LayoutParams grow = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        head.addView(avatarView(o.optString("name", "")), avatarLp());
         head.addView(texts, grow);
         head.addView(planPill(o));
         if (locked) {
@@ -1549,7 +1708,9 @@ public class MainActivity extends Activity {
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
-            codesBox.addView(codeRow(o, true), Ui.margins(this, 0, 8));
+            View crow = codeRow(o, true);
+            codesBox.addView(crow, Ui.margins(this, 0, 8));
+            animateIn(crow, i);
         }
     }
 
@@ -1791,7 +1952,9 @@ public class MainActivity extends Activity {
             if (o == null) continue;
             long ua = parseIsoMillis(o.optString("updated_at", ""));
             if (ua < cutoff) continue;
-            activeBox.addView(activeCard(o), Ui.margins(this, 0, 10));
+            View ac = activeCard(o);
+            activeBox.addView(ac, Ui.margins(this, 0, 10));
+            animateIn(ac, shown);
             shown++;
         }
         if (shown == 0) activeBox.addView(emptyText(Strings.t("noActive")));
@@ -1809,6 +1972,7 @@ public class MainActivity extends Activity {
         em.setTextDirection(View.TEXT_DIRECTION_LTR);
         texts.addView(em);
         LinearLayout.LayoutParams grow = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        head.addView(avatarView(o.optString("name", "")), avatarLp());
         head.addView(texts, grow);
         head.addView(planPill(o));
         card.addView(head);

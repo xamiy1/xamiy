@@ -78,10 +78,10 @@ public final class Ui {
         b.setMinimumHeight(dp(c, 48));
         b.setPadding(dp(c, 16), dp(c, 10), dp(c, 16), dp(c, 10));
         if (primary) {
-            b.setBackground(bg(c, GREEN, 13, c));
+            b.setBackground(rippleBg(c, bg(c, GREEN, 13, c), 13, 0x33FFFFFF));
             b.setTextColor(WHITE);
         } else {
-            b.setBackground(outlineBg(0x00000000, GREEN, 13, c));
+            b.setBackground(rippleBg(c, outlineBg(0x00000000, GREEN, 13, c), 13, 0x261D9E57));
             b.setTextColor(GREEN2);
         }
         if (Build.VERSION.SDK_INT >= 21) b.setStateListAnimator(null);
