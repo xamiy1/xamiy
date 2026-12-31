@@ -51,19 +51,22 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      # Also publish the APK to the dedicated `admin-apk` branch (single file),
-      # so it can be fetched with plain git: file `xamiy-admin.apk` there.
-      - name: Publish APK to admin-apk branch
+      # Also publish the APK as a downloadable asset on a rolling prerelease
+      # (tag `admin-apk-latest`), refreshed by every main build.
+      - name: Prepare release asset
         if: github.ref == 'refs/heads/main'
         shell: bash
-        run: |
-          set -e
-          cp admin-app/android/app/build/outputs/apk/debug/app-debug.apk /tmp/xamiy-admin.apk
-          git config user.name "github-actions[bot]"
-          git config user.email "41898239+github-actions[bot]@users.noreply.github.com"
-          git checkout --orphan admin-apk-publish
-          git rm -rf . >/dev/null 2>&1 || true
-          cp /tmp/xamiy-admin.apk ./xamiy-admin.apk
-          git add xamiy-admin.apk
-          git commit -m "XAMİY Admin APK (debug build ${{ github.sha }})"
-          git push -f origin HEAD:admin-apk
+        run: cp admin-app/android/app/build/outputs/apk/debug/app-debug.apk xamiy-admin.apk
+
+      - name: Publish APK GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: admin-apk-latest
+          name: XAMİY Admin APK (latest)
+          prerelease: true
+          body: |
+            Standalone admin app for XAMİY: customer-service tickets + subscriptions + redeem codes.
+            Sign in with the admin account support@xamiy.com.
+            Debug-signed build from commit ${{ github.sha }} — installable directly on Android.
+          files: xamiy-admin.apk
