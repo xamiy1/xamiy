@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; form-action 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'">
+<title>إدارة خدمة العملاء — XAMİY</title>
+<meta name="description" content="تطبيق إدارة XAMİY المستقل: خدمة العملاء والاشتراكات. الدخول مقصور على حساب الأدمن المعتمد.">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d9e57'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='900' fill='white' text-anchor='middle'%3EX%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./assets/css/support-admin.css">
+</head>
+<body>
+<a class="skip-link" href="#main" data-i18n="skip">تخطَّ إلى المحتوى</a>
+
+<header class="top">
+  <span class="logo">XAMİY</span>
+  <span class="admin-badge" data-i18n="adminBadge">إدارة الدعم</span>
+  <div class="head-actions">
+    <button id="langToggle" class="lang-btn" type="button">English</button>
+    <button id="logoutBtn" class="btn btn-ghost" type="button" data-i18n="logout" hidden>تسجيل الخروج</button>
+  </div>
+</header>
+
+<main id="main">
+  <section id="loginView" class="login-card" aria-labelledby="loginTitle">
+    <h1 id="loginTitle" data-i18n="loginTitle">تسجيل دخول الإدارة</h1>
+    <p class="muted" data-i18n="loginDesc">صفحة مستقلة لفريق دعم XAMİY. سجّل الدخول بحساب الأدمن المعتمد لعرض رسائل نموذج الموقع والرد عليها.</p>
+    <form id="loginForm" novalidate>
+      <label>
+        <span data-i18n="email">البريد الإلكتروني</span>
+        <input id="loginEmail" name="email" type="email" value="support@xamiy.com" dir="ltr" autocomplete="username" required>
+      </label>
+      <label>
+        <span data-i18n="password">كلمة المرور</span>
+        <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="loginMsg" class="formmsg" role="status" aria-live="polite"></p>
+      <button id="loginBtn" class="btn btn-primary btn-block" type="submit" data-i18n="signIn">دخول</button>
+    </form>
+    <p class="note" data-i18n="loginHint">الدخول مقصور على حساب الأدمن المعتمد. لا تُعرض أي رسالة قبل التحقق من الصلاحية.</p>
+  </section>
+
+  <section id="adminView" hidden aria-labelledby="inboxTitle">
+    <nav class="tabs" role="tablist" aria-label="Admin sections">
+      <button id="tabSupportBtn" class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="support" data-i18n="tabSupport">خدمة العملاء</button>
+      <button id="tabSubsBtn" class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="subs" data-i18n="tabSubs">الاشتراكات</button>
+    </nav>
+
+    <div id="supportTab">
+      <h1 id="inboxTitle" data-i18n="inboxTitle">رسائل خدمة العملاء</h1>
+      <p class="muted" data-i18n="inboxDesc">رسائل نموذج دعم الموقع. يُحفظ الرد هنا ويُرسل إلى بريد العميل. ردود العملاء على البريد الإلكتروني تصل إلى بريدك الشخصي كالمعتاد.</p>
+
+      <div class="stats" aria-label="Support ticket counts">
+        <div class="stat"><span data-i18n="open">مفتوحة</span><strong id="countOpen">0</strong></div>
+        <div class="stat"><span data-i18n="answered">تم الرد</span><strong id="countAnswered">0</strong></div>
+        <div class="stat"><span data-i18n="closed">مغلقة</span><strong id="countClosed">0</strong></div>
+      </div>
+
+      <div class="toolbar">
+        <label class="search">
+          <span class="sr-only" data-i18n="searchLabel">بحث في الرسائل</span>
+          <input id="searchInput" type="search" data-i18n-ph="searchPh" placeholder="ابحث بالاسم أو البريد أو نص الرسالة…">
+        </label>
+        <div id="filtersGroup" class="filters" role="group" aria-label="تصفية الرسائل">
+          <button class="chip filter-btn is-active" type="button" data-filter="" aria-pressed="true" data-i18n="all">الكل</button>
+          <button class="chip filter-btn" type="button" data-filter="open" aria-pressed="false" data-i18n="open">مفتوحة</button>
+          <button class="chip filter-btn" type="button" data-filter="answered" aria-pressed="false" data-i18n="answered">تم الرد</button>
+          <button class="chip filter-btn" type="button" data-filter="closed" aria-pressed="false" data-i18n="closed">مغلقة</button>
+        </div>
+        <button id="refreshBtn" class="btn btn-ghost" type="button" data-i18n="refresh">تحديث</button>
+      </div>
+
+      <div id="ticketList" class="ticket-list" aria-live="polite">
+        <p class="empty" data-i18n="loading">جارٍ التحميل…</p>
+      </div>
+    </div>
+
+    <div id="subsTab" hidden>
+      <h1 data-i18n="subsTitle">إدارة الاشتراكات</h1>
+      <p class="muted" data-i18n="subsDesc">ابحث عن حساب مستخدم لمنحه أو إلغاء اشتراك Premium أو قفل حسابه، ثم ولّد أكواد الاسترداد للعملاء.</p>
+
+      <div class="toolbar">
+        <label class="search">
+          <span class="sr-only" data-i18n="userSearchLabel">بحث عن مستخدم</span>
+          <input id="userSearch" type="search" dir="ltr" data-i18n-ph="userSearchPh" placeholder="user@email.com">
+        </label>
+        <button id="userSearchBtn" class="btn btn-primary" type="button" data-i18n="userSearch">بحث</button>
+        <button id="usersRefreshBtn" class="btn btn-ghost" type="button" data-i18n="refresh">تحديث</button>
+      </div>
+
+      <div id="userList" class="ticket-list" aria-live="polite">
+        <p class="empty" data-i18n="usersIdle">ابحث بالبريد الإلكتروني أو اضغط تحديث لعرض أحدث الحسابات.</p>
+      </div>
+
+      <h2 class="sub-h" data-i18n="codesTitle">أكواد الاسترداد</h2>
+      <div class="codes-card">
+        <div class="codes-gen">
+          <label>
+            <span data-i18n="codePlan">الخطة</span>
+            <select id="codePlan">
+              <option value="premium">Premium</option>
+              <option value="medium">Medium</option>
+              <option value="normal">Normal</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="codeDays">المدة (أيام)</span>
+            <input id="codeDays" type="number" min="1" max="3650" value="30" inputmode="numeric" dir="ltr">
+          </label>
+          <label>
+            <span data-i18n="codeCount">العدد</span>
+            <input id="codeCount" type="number" min="1" max="20" value="1" inputmode="numeric" dir="ltr">
+          </label>
+          <button id="genCodesBtn" class="btn btn-primary" type="button" data-i18n="genCodes">توليد الأكواد</button>
+        </div>
+        <div id="newCodes" class="new-codes"></div>
+        <div id="codeList" class="code-list" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<noscript>
+  <main style="max-width:640px;margin:3rem auto;padding:1rem;font-family:system-ui,sans-serif;line-height:1.9">
+    <h1>إدارة خدمة عملاء XAMİY</h1>
+    <p>هذه الصفحة تحتاج إلى تفعيل JavaScript لتسجيل دخول الأدمن وعرض الرسائل.</p>
+    <p lang="en" dir="ltr">This admin page requires JavaScript for admin sign-in and ticket access.</p>
+  </main>
+</noscript>
+
+<script src="./assets/js/supabase-config.js"></script>
+<script src="./assets/js/support-admin.js"></script>
+</body>
+</html>

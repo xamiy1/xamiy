@@ -1,0 +1,52 @@
+name: Build Admin APK
+
+# Builds the standalone XAMİY Admin Android app (admin-app/) and uploads the
+# debug APK as a workflow artifact. Debug-signed = installable on any Android
+# phone for the site owner; sign a release build there later if publishing.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - 'admin-app/**'
+      - '.github/workflows/build-admin-apk.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: admin-app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+
+      - name: Install app dependencies and sync web assets
+        working-directory: admin-app
+        run: |
+          npm ci --ignore-scripts || npm install --ignore-scripts
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: admin-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xamiy-admin-apk
+          path: admin-app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 90
