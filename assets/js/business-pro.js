@@ -795,8 +795,7 @@ function shell(body) {
   const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   const item = ([v, icon, text, count, ccls], firstMain) => `<button class="nav ${view.name === v ? 'on' : ''}" data-a="go" data-id="${v}" title="${esc(text)}">${I(icon)}<span>${text}</span>${count ? `<b class="count ${ccls || ''}">${count}</b>` : ''}${firstMain ? `<span class="schev" data-a="sgroup" data-id="main" role="button" tabindex="-1" aria-expanded="${!sideClosed.main}" aria-label="${T('إظهار/إخفاء الأقسام', 'Show/hide sections')}">${CHEV}</span>` : ''}</button>`;
   const cosBtn = isOwner() ? `<button class="nav" data-a="coswitch">${I('building')}<span>${T('تبديل الشركة / إضافة نشاط', 'Switch company / add business')}</span></button>` : '';
-  const user = isOwner() ? c.owner : me().name;
-  const backHtml = view.name === 'tool' && deptOf(view.tool) ? backBtn('dept', deptOf(view.tool).id) : (['dash', 'home', 'welcome'].includes(view.name) ? '' : backBtn('go', 'dash'));
+  /* v100: header back button removed (user request — freed top-bar space; sidebar/drawer navigate) */
   return `<div class="shell ${drawer ? 'open' : ''} ${mini ? 'mini' : ''}">
     <aside class="side" aria-label="${T('القائمة', 'Menu')}">
       <div class="sidehead">${brand}${ibtn('x', T('إغلاق القائمة', 'Close menu'), 'drawer', '', 'only-mobile')}</div>
@@ -808,9 +807,9 @@ function shell(body) {
       <div class="sidefoot">${item(['settings', 'gear', T('المظهر والإعدادات', 'Appearance')])}<button class="nav" data-a="logout" title="${T('تسجيل الخروج', 'Log out')}">${I('out')}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div>
     </aside>
     <div class="scrim" data-a="drawer"></div>
-    <div class="content"><header class="bar">${backHtml}${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
+    <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       <span class="grow"></span>
-      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><span id="bpSyncSt" class="syncst ${bpSyncCls}" role="status" title="${esc(bpSyncTxt)}" aria-label="${esc(bpSyncTxt)}">${I('sync', 15)}</span><button type="button" class="ib bellwrap" data-a="notifs" aria-label="${T('التنبيهات', 'Notifications')}">${I('inbox', 20)}${notifCount() ? `<b class="belln">${notifCount()}</b>` : ''}</button><span class="who">${I('user', 17)}<span>${esc(user)}</span><small>${isOwner() ? T('المالك', 'Owner') : esc(me().title || T('موظف', 'Employee'))}</small></span></header>
+      <span class="undobtns">${ibtn('undo', T('تراجع', 'Undo'), 'undo', '', '', undoStack.length ? '' : 'disabled')}${ibtn('redo', T('إعادة تنفيذ', 'Redo'), 'redo', '', '', redoStack.length ? '' : 'disabled')}</span><button type="button" class="ib bellwrap" data-a="notifs" aria-label="${T('التنبيهات', 'Notifications')}">${I('inbox', 20)}${notifCount() ? `<b class="belln">${notifCount()}</b>` : ''}</button></header>
       <main>${body}</main></div></div>`;
 }
 

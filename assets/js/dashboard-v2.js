@@ -7,7 +7,7 @@ function dashDonutChart(){const c=dashChartPrefs(),d=Dt(),type=c.donutMetric==='
 function dashCompactMoney(n){
  const value=Number(n)||0;if(Math.abs(value)<1000000)return $m(value);
  const locale=S.p.lang==='ar'?'ar-u-nu-latn':'en';
- try{return new Intl.NumberFormat(locale,{style:'currency',currency:U()?.cur||'USD',notation:'compact',compactDisplay:'short',maximumFractionDigits:1}).format(value)}catch(e){return $m(value)}
+ try{return new Intl.NumberFormat(locale,{notation:'compact',compactDisplay:'short',maximumFractionDigits:1}).format(value)+' '+(U()?.cur||'USD')}catch(e){return $m(value)}
 }
 function dashBalanceDonut(income,expense,c){
  const salesValue=Math.max(0,income),purchaseValue=Math.max(0,expense),total=salesValue+purchaseValue;
