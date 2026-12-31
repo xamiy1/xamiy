@@ -1,9 +1,0 @@
-{
-  "appId": "com.xamiy.admin",
-  "appName": "XAMİY Admin",
-  "webDir": "www",
-  "backgroundColor": "#040605",
-  "android": {
-    "allowMixedContent": false
-  }
-}

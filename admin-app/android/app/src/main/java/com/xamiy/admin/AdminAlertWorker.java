@@ -10,6 +10,11 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
@@ -26,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Background checker (runs every ~15 min via WorkManager, even when the app
@@ -36,7 +42,29 @@ import java.util.List;
  */
 public class AdminAlertWorker extends Worker {
 
+    static final String PREFS = "xamiy_admin_alerts";
+    private static final String WORK_NAME = "xamiy-admin-alerts";
     private static final String CHANNEL_ID = "xamiy_admin_alerts";
+
+    public static void schedule(Context ctx) {
+        Constraints constraints = new Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build();
+        PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(
+                AdminAlertWorker.class, 15, TimeUnit.MINUTES)
+                .setConstraints(constraints)
+                .setInitialDelay(15, TimeUnit.SECONDS)
+                .build();
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
+                WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, req);
+    }
+
+    public static void cancel(Context ctx) {
+        try {
+            WorkManager.getInstance(ctx).cancelUniqueWork(WORK_NAME);
+        } catch (Exception ignored) {
+        }
+    }
     private static final int NOTIF_TICKET = 1001;
     private static final int NOTIF_CUSTOMER = 1002;
     private static final int MAX_SEEN = 250;
@@ -49,7 +77,7 @@ public class AdminAlertWorker extends Worker {
     @Override
     public Result doWork() {
         Context ctx = getApplicationContext();
-        SharedPreferences p = ctx.getSharedPreferences(AdminSessionPlugin.PREFS, Context.MODE_PRIVATE);
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String base = trimSlash(p.getString("url", ""));
         String anon = p.getString("anon_key", "");
         String refresh = p.getString("refresh_token", "");
