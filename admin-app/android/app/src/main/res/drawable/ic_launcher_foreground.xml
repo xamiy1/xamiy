@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Brand tile: rounded square, green diagonal gradient -->
+    <path android:pathData="M47,27 L61,27 Q81,27 81,47 L81,61 Q81,81 61,81 L47,81 Q27,81 27,61 L27,47 Q27,27 47,27 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="27"
+                android:startY="27"
+                android:endX="81"
+                android:endY="81"
+                android:type="linear">
+                <item android:color="#35C26E" android:offset="0.0" />
+                <item android:color="#1D9E57" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- X mark -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:pathData="M42,42 L66,66 M66,42 L42,66" />
+</vector>
