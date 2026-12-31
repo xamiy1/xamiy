@@ -134,9 +134,10 @@ assert(bpJs.includes('tm-theme-item') && bpJs.includes('bpTmThemeSync'), 'v102: 
 assert(mainHtml.includes('tm-switch') && mainHtml.includes('tm-theme-item'), 'v102: main theme switch in the menu');
 assert(appJs.split("e.target.closest('#topMenuBtn')").length === 2, 'v103: main menu toggle listener registered exactly once (top level, not in applyP)');
 assert(uxCss.includes('html[dir=rtl] .topmenu{left:0}') && uxCss.includes('html[dir=ltr] .topmenu{right:0}'), 'v104: overflow menu anchored physically per page direction (RTL off-screen fix)');
-assert(sw.includes('xamiy-v113') && sw.includes('site-pages.css') && !sw.includes('support-admin'), 'service worker v113: public PWA shell only — admin UI is NOT published on the site');
+assert(sw.includes('xamiy-v114') && sw.includes('site-pages.css') && !sw.includes('support-admin'), 'service worker v114: public PWA shell only — admin UI is NOT published on the site');
 assert(read('assets/css/site-pages.css').includes('.sec a.btn{color:#fff}'), 'v109: section CTA buttons stay white (.sec a green-on-green bug)');
 assert(read('assets/css/site-pages.css').includes('body{background:var(--bg);background:radial-gradient')&&read('assets/css/site-pages.css').includes('.sec{background:var(--c);background:color-mix')&&read('assets/css/site-pages.css').includes('@supports not ((background-clip:text)'), 'v113: solid fallbacks before color-mix in site-pages.css (blank page on engines without color-mix)');
+assert(read('assets/css/site-pages.css').includes('text-size-adjust:100%')&&read('assets/css/site-pages.css').includes('overflow-x:clip'), 'v114: mobile autosizing/overflow guards in site-pages.css');
 const __braces=(css)=>{let d=0;for(const ch of css){if(ch=='{')d++;else if(ch=='}'){d--;if(d<0)return false}}return d==0};
 assert(__braces(read('assets/css/site-pages.css')), 'v108: site-pages.css braces balanced (unclosed-@media regression)');
 for(const pg of ['about','security','apps','support']){const h=read(pg+'/index.html');assert(h.includes('/assets/css/site-pages.css')&&h.includes('langToggle')&&!h.includes('<style'),'v108: /'+pg+'/ uses shared stylesheet + language toggle, no broken inline style')}

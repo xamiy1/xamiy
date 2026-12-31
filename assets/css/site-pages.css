@@ -6,12 +6,14 @@
    Bilingual: html[lang] switches between .t-ar / .t-en content blocks.
    v113: solid fallback before every color-mix background — engines
    without color-mix (old Android WebViews/in-app browsers) dropped the
-   single body background and showed near-white text on a white canvas. */
+   single body background and showed near-white text on a white canvas.
+   v114: text-size-adjust:100% stops mobile font-autosizing distortion;
+   overflow-x:clip on body guards against stray horizontal overflow. */
 :root{--a:#1d9e57;--a2:#3ecf7a;--bg:#040605;--c:#0b100c;--b:#223128;--tx:#edf5ee;--mu:#93a796;--bad:#f87171}
 @media (prefers-color-scheme: light){:root{--bg:#fbf3e3;--c:#fffdf6;--b:#dccdae;--tx:#17301f;--mu:#4f6355;--bad:#b91c1c}}
 *{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth}
-body{background:var(--bg);background:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,var(--a) 20%,transparent),transparent),var(--bg);color:var(--tx);font-family:'Cairo','Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh}
+html{scroll-behavior:smooth;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+body{background:var(--bg);background:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,var(--a) 20%,transparent),transparent),var(--bg);color:var(--tx);font-family:'Cairo','Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh;overflow-x:clip}
 html[lang="ar"] .t-en{display:none!important}
 html[lang="en"] .t-ar{display:none!important}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 5%;background:var(--bg);background:color-mix(in srgb,var(--bg) 74%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
