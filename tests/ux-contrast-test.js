@@ -134,7 +134,7 @@ assert(bpJs.includes('tm-theme-item') && bpJs.includes('bpTmThemeSync'), 'v102: 
 assert(mainHtml.includes('tm-switch') && mainHtml.includes('tm-theme-item'), 'v102: main theme switch in the menu');
 assert(appJs.split("e.target.closest('#topMenuBtn')").length === 2, 'v103: main menu toggle listener registered exactly once (top level, not in applyP)');
 assert(uxCss.includes('html[dir=rtl] .topmenu{left:0}') && uxCss.includes('html[dir=ltr] .topmenu{right:0}'), 'v104: overflow menu anchored physically per page direction (RTL off-screen fix)');
-assert(sw.includes('xamiy-v110') && sw.includes('site-pages.css'), 'service worker v110 caches the static-pages stylesheet');
+assert(sw.includes('xamiy-v111') && sw.includes('site-pages.css'), 'service worker v111 caches the static-pages stylesheet');
 assert(read('assets/css/site-pages.css').includes('.sec a.btn{color:#fff}'), 'v109: section CTA buttons stay white (.sec a green-on-green bug)');
 const __braces=(css)=>{let d=0;for(const ch of css){if(ch=='{')d++;else if(ch=='}'){d--;if(d<0)return false}}return d==0};
 assert(__braces(read('assets/css/site-pages.css')), 'v108: site-pages.css braces balanced (unclosed-@media regression)');
@@ -142,6 +142,10 @@ for(const pg of ['about','security','apps','support']){const h=read(pg+'/index.h
 assert(read('about/index.html').includes('عبدالله شاكر')&&read('about/index.html').includes('Abdullah Shaker')&&read('about/index.html').includes('كريم الأحمد')&&read('about/index.html').includes('Karim Al-Ahmad'), 'v108: About names the founders Abdullah Shaker & Karim Al-Ahmad');
 assert(read('support/index.html').includes('supForm')&&read('support/index.html').includes('support_tickets'), 'v108: support form posts to support_tickets');
 assert(read('support/index.html').includes('mailto:support@xamiy.com'), 'v110: support page publishes the direct support email');
+assert(read('assets/js/cloud-sync.js').includes('fetchSupportTickets')&&read('assets/js/cloud-sync.js').includes('support-reply')&&read('assets/js/cloud-sync.js').includes("rpc('is_xamiy_admin')"), 'v111: support inbox data layer (admin check, ticket fetch, reply sender)');
+assert(appJs.includes('P.supin')&&appJs.includes("'supin'"), 'v111: admin support-messages page in the personal shell');
+assert(read('supabase/functions/support-reply/index.ts').includes('support@xamiy.com')&&read('supabase/functions/support-reply/index.ts').includes('is_xamiy_admin'), 'v111: support-reply edge function is admin-gated and sends from the official address');
+assert(read('supabase/support_tickets.sql').includes('admins read support tickets'), 'v111: ticket admin RLS policies mirrored in SQL');
 assert(appJs.includes("if(entitled(U())){openSection('businesspro');return}openVip()") && appJs.includes('await XCloudExtra.fetchPro()'), 'v107: section swap follows entitlement (not secs membership) and openBP refreshes the plan from cloud before gating');
 assert(bpJs.includes('data-a="bpsub"') && bpJs.includes('bpsubGo') && !bpJs.includes("location.href='/#vip'"), 'v107: BP subscription opens an in-BP dialog instead of leaving to the personal section');
 assert(!appJs.includes('sec=personal') && !bpJs.includes('sec=personal') && !read('business-pro/index.html').includes('sec=personal'), 'v107: clean URLs — no ?sec=personal anywhere');
