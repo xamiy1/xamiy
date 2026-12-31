@@ -174,3 +174,29 @@ html[dir=ltr] .topmenu{right:0}
 .tm-switch.on::after{transform:translateX(-20px)}
 html[dir=ltr] .tm-switch.on::after{transform:translateX(20px)}
 @media (prefers-reduced-motion:reduce){.topmenu{animation:none}.tm-switch,.tm-switch::after{transition:none}}
+
+/* ---------- v105: BP top bar — site name, borderless chrome, flush sidebar ----------
+   User report: the advanced shell's bar showed only a boxed hamburger and lone
+   dots with no site name; the sidebar carried a hard edge line. Fixes:
+   - the XAMIY wordmark now sits in the bar (mobile drawer mode + collapsed
+     desktop sidebar, where the sidebar head brand is hidden); on desktop with
+     the sidebar expanded it stays hidden to avoid a duplicate logo.
+   - bar bottom border, sidebar end border and sidebar-foot divider removed;
+     the mobile drawer separates with a soft shadow instead of an edge line.
+   - bar icon buttons (drawer/panel + dots) share one borderless 44px treatment,
+     neighbour to neighbour at both bar ends.
+   - panel edges ghosted (translucent) so cards read as soft surfaces. */
+#bp .bar{border-bottom:0}
+#bp .bar .logo{display:none}
+@media(max-width:900px){#bp .bar .logo{display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis}}
+@media(min-width:901px){#bp .shell.mini .bar .logo{display:inline-block;min-width:0}}
+@media(max-width:340px){#bp .bar .logo em{display:none}}
+#bp .bar .btn.icon{border:0;background:transparent;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:12px;flex:none}
+#bp .bar .btn.icon:hover{background:var(--c2)}
+#bp .bar .topmenu-btn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:12px;flex:none}
+@media(hover:hover){#bp .bar .topmenu-btn:hover{background:var(--c2)}}
+#bp .side{border-inline-end:0}
+#bp .sidefoot{border-top:0}
+@media(max-width:900px){#bp .side{box-shadow:0 0 48px rgba(0,0,0,.45)}}
+#bp .panel{border-color:color-mix(in srgb,var(--b) 45%,transparent)}
+@media (prefers-reduced-motion:reduce){#bp .side{box-shadow:none}}

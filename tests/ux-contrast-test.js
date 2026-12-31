@@ -134,7 +134,10 @@ assert(bpJs.includes('tm-theme-item') && bpJs.includes('bpTmThemeSync'), 'v102: 
 assert(mainHtml.includes('tm-switch') && mainHtml.includes('tm-theme-item'), 'v102: main theme switch in the menu');
 assert(appJs.split("e.target.closest('#topMenuBtn')").length === 2, 'v103: main menu toggle listener registered exactly once (top level, not in applyP)');
 assert(uxCss.includes('html[dir=rtl] .topmenu{left:0}') && uxCss.includes('html[dir=ltr] .topmenu{right:0}'), 'v104: overflow menu anchored physically per page direction (RTL off-screen fix)');
-assert(sw.includes('xamiy-v104') && sw.includes('ux-v99.css'), 'service worker v104 caches the ux layer');
+assert(sw.includes('xamiy-v105') && sw.includes('ux-v99.css'), 'service worker v105 caches the ux layer');
+assert(uxCss.includes('#bp .bar{border-bottom:0}') && uxCss.includes('#bp .side{border-inline-end:0}') && uxCss.includes('#bp .sidefoot{border-top:0}'), 'v105: BP bar/sidebar edges removed');
+assert(uxCss.includes('#bp .bar .logo{display:none}') && uxCss.includes('@media(max-width:900px){#bp .bar .logo{display:inline-block'), 'v105: BP bar carries the site name when the sidebar brand is hidden');
+assert(bpJs.split('${brand}').length >= 3, 'v105: BP top bar renders the brand (in addition to public header + sidebar head)');
 ok('v99 wiring: undo toasts, persisted filters, skeletons, validation, lazy fonts, danger, zero-states');
 
 console.log('\nUX CONTRAST + GUARDS ALL PASSED');

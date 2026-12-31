@@ -327,6 +327,44 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     ok('BP registration completes');
     await clickA('go', 'dash');
     await sleep(1800);
+
+    /* ---------- 2c) BP top bar + drawer (v105): site name, borderless chrome, flush sidebar ---------- */
+    const barInfo = await ev(() => {
+      const bar = document.querySelector('#bp .bar'); const logo = bar && bar.querySelector('.logo');
+      const dots = document.getElementById('topMenuBtn');
+      const R = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), vis: r.width > 0 }; };
+      return { logo: R(logo), logoTxt: logo ? logo.textContent.trim() : '', dots: R(dots), vw: innerWidth, barBorder: bar ? getComputedStyle(bar).borderBottomWidth : null };
+    });
+    if (barInfo && barInfo.logo && barInfo.logo.vis && barInfo.logo.l >= 0 && barInfo.logo.r <= barInfo.vw && barInfo.logoTxt.includes('XAMİY')) ok('BP bar shows site name on-screen (' + barInfo.logo.l + '..' + barInfo.logo.r + '/' + barInfo.vw + ')');
+    else fail('BP bar shows site name on-screen', JSON.stringify(barInfo));
+    if (barInfo && barInfo.dots && barInfo.dots.vis && barInfo.dots.l >= 0 && barInfo.dots.r <= barInfo.vw + 1) ok('BP dots button on-screen at bar end (' + barInfo.dots.l + '..' + barInfo.dots.r + ')');
+    else fail('BP dots button on-screen', JSON.stringify(barInfo && barInfo.dots));
+    if (barInfo && barInfo.barBorder === '0px') ok('BP bar bottom edge removed');
+    else fail('BP bar bottom edge removed', barInfo && barInfo.barBorder);
+    await shot('bp-bar-phone');
+    await ev(() => { const b = document.querySelector('#bp .bar [data-a="drawer"]'); if (b) b.click(); });
+    await sleep(550);
+    const drawerInfo = () => ev(() => { const sd = document.querySelector('#bp .side'); if (!sd) return null; const r = sd.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), vw: innerWidth, dir: document.documentElement.dir, cw: getComputedStyle(sd).width, mq: matchMedia('(max-width:900px)').matches, open: document.querySelector('#bp .shell')?.classList.contains('open') }; });
+    const drawerAr = await drawerInfo();
+    const flush1 = drawerAr && drawerAr.open && (drawerAr.dir === 'rtl' ? Math.abs(drawerAr.r - drawerAr.vw) <= 2 : Math.abs(drawerAr.l) <= 2) && drawerAr.l >= 0 && drawerAr.r <= drawerAr.vw + 1;
+    if (flush1) ok('BP drawer flush to inline-start edge (' + drawerAr.dir + ' ' + drawerAr.l + '..' + drawerAr.r + '/' + drawerAr.vw + ')');
+    else fail('BP drawer flush to inline-start edge', JSON.stringify(drawerAr));
+    await shot('bp-drawer-ar');
+    await ev(() => { const c = document.querySelector('#bp .sidehead [data-a="drawer"]') || document.querySelector('#bp .scrim'); if (c) c.click(); });
+    await sleep(550);
+    await ev(() => { const b = document.getElementById('topMenuBtn'); if (b) b.click(); });
+    await sleep(350);
+    await ev(() => { const l = document.querySelector('#topMenu [data-a="lang"]'); if (l) l.click(); });
+    await sleep(1300);
+    await ev(() => { const b = document.querySelector('#bp .bar [data-a="drawer"]'); if (b) b.click(); });
+    await sleep(550);
+    const drawerEn = await drawerInfo();
+    const flush2 = drawerEn && drawerEn.open && (drawerEn.dir === 'rtl' ? Math.abs(drawerEn.r - drawerEn.vw) <= 2 : Math.abs(drawerEn.l) <= 2) && drawerEn.l >= 0 && drawerEn.r <= drawerEn.vw + 1;
+    if (flush2 && drawerEn.dir !== drawerAr.dir) ok('BP drawer flush after language switch (' + drawerEn.dir + ' ' + drawerEn.l + '..' + drawerEn.r + '/' + drawerEn.vw + ')');
+    else fail('BP drawer flush after language switch', JSON.stringify(drawerEn));
+    await shot('bp-drawer-en');
+    await ev(() => { const c = document.querySelector('#bp .sidehead [data-a="drawer"]') || document.querySelector('#bp .scrim'); if (c) c.click(); });
+    await sleep(450);
     await clickA('go', 'office');
     await sleep(3800);
     await shot('bp-office-phone');
