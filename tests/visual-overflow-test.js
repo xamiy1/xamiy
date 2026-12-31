@@ -473,6 +473,12 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     const sentInfo = await ev(() => { const m = document.getElementById('supMsg'); return m ? m.className : ''; });
     if (filledOk === 'submitted' && sentInfo.includes('ok')) ok('support form submits and confirms (intercepted)');
     else fail('support form submits and confirms (intercepted)', filledOk + ' / ' + sentInfo);
+    const mailOk = await ev(() => { const a = document.querySelector('a[href="mailto:support@xamiy.com"]'); return a ? (a.textContent || '') : ''; });
+    if (mailOk.includes('support@xamiy.com')) ok('support page publishes direct email support@xamiy.com (mailto)');
+    else fail('support page publishes direct email support@xamiy.com (mailto)', mailOk);
+    await ev(() => { const a = document.querySelector('.sec a.btn[href="mailto:support@xamiy.com"]'); if (a) a.scrollIntoView({ block: 'center', inline: 'nearest' }); });
+    await sleep(400);
+    await shot('page-support-email');
     await ev(() => { const f = document.getElementById('supForm'); if (f) f.scrollIntoView({ block: 'center', inline: 'nearest' }); });
     await sleep(500);
     await shot('page-support-phone');
