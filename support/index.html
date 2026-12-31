@@ -1,67 +1,95 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-title-ar="خدمة العملاء — XAMİY" data-title-en="Support — XAMİY">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script>if(window.top!==window.self){try{window.top.location.href=window.self.location.href}catch(e){}}</script>
+<script>if(window.top!==window.self){try{window.top.location.href=window.self.location.href}catch(e){}}try{var __l=localStorage.getItem('xamiy-page-lang');if(__l!=='en'&&__l!=='ar'){var __p=JSON.parse(localStorage.getItem('xamiy')||'{}').p;__l=__p&&__p.lang=='en'?'en':'ar'}document.documentElement.lang=__l;document.documentElement.dir=__l=='en'?'ltr':'rtl'}catch(e){}</script>
 <title>خدمة العملاء — XAMİY</title>
-<meta name="description" content="مركز خدمة عملاء XAMİY: إجابات فورية في الأسئلة الشائعة، ومساعدة داخل المنتج لإدارة حسابك وبياناتك ونقلها بين القسمين.">
+<meta name="description" content="تواصل مع فريق XAMİY: راسلنا عبر نموذج الدعم، ونرد خلال أيام العمل الرسمية. أغلب الأسئلة تجد جوابها فورًا في الأسئلة الشائعة.">
 <meta name="robots" content="index,follow">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<style>
-:root{--a:#1d9e57;--a2:#3ecf7a;--bg:#040605;--c:#0b100c;--b:#223128;--tx:#edf5ee;--mu:#93a796}
-@media(prefers-color-scheme:light){:root{--bg:#fbf3e3;--c:#fffdf6;--b:#e7dabd;--tx:#17301f;--mu:#71806e}
-*{box-sizing:border-box;margin:0}
-body{background:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,var(--a) 20%,transparent),transparent),var(--bg);color:var(--tx);font-family:'Segoe UI',system-ui,Tahoma,sans-serif;line-height:1.9;min-height:100vh}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 5%;background:color-mix(in srgb,var(--bg) 74%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
-.logo{font-weight:900;font-size:1.35rem;letter-spacing:.04em;text-decoration:none;background:linear-gradient(90deg,var(--tx),var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}
-.top nav{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
-.top nav a{color:var(--tx);text-decoration:none;font-weight:700;font-size:.9rem;padding:.45rem 1rem;border:1px solid var(--b);border-radius:12px;background:color-mix(in srgb,var(--c) 72%,transparent)}
-.top nav a:hover{border-color:var(--a);color:var(--a)}
-main{max-width:880px;margin:0 auto;padding:2.5rem 5% 4rem}
-h1{font-size:clamp(1.7rem,5vw,2.6rem);font-weight:900;line-height:1.35;margin-bottom:.4rem}
-.upd{color:var(--mu);margin-bottom:2rem}
-.sec{background:color-mix(in srgb,var(--c) 90%,transparent);border:1px solid var(--b);border-radius:20px;padding:1.6rem;margin-bottom:1.1rem}
-.sec h2{font-size:1.25rem;margin-bottom:.6rem;color:var(--a)}
-.sec p,.sec li{color:var(--mu)}
-.sec ul{padding-inline-start:1.3rem}
-.sec b{color:var(--tx)}
-.sec a{color:var(--a);font-weight:700}
-.btn{display:inline-block;background:var(--a);color:#fff;text-decoration:none;font-weight:800;border-radius:12px;padding:.7rem 1.5rem;margin-top:.6rem}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}
-.foot{text-align:center;color:var(--mu);font-size:.9rem;padding:2rem 5% 3rem;border-top:1px solid var(--b)}
-.foot a{color:var(--a);text-decoration:none;font-weight:700}
-[dir=ltr]{text-align:left}
-html{scroll-behavior:smooth}
-:focus-visible{outline:3px solid var(--a);outline-offset:2px}
-@media (min-width:1600px){*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site-pages.css">
 </head>
 <body>
 <header class="top">
 <a class="logo" href="/">XAMİY</a>
 <nav>
-<a href="/">الرئيسية</a>
-<a href="/faq/">الأسئلة الشائعة</a>
-<a href="/privacy/">سياسة الخصوصية</a>
-<a href="/?auth=signup">ابدأ الآن</a>
+<a href="/"><span class="t-ar">الرئيسية</span><span class="t-en">Home</span></a>
+<a href="/faq/"><span class="t-ar">الأسئلة الشائعة</span><span class="t-en">FAQ</span></a>
+<a href="/privacy/"><span class="t-ar">سياسة الخصوصية</span><span class="t-en">Privacy</span></a>
 </nav>
+<div class="head-act">
+<button id="langToggle" class="lang-btn" type="button" aria-label="Switch language">English</button>
+<a class="btn" href="/?auth=signup" style="margin-top:0"><span class="t-ar">ابدأ الآن</span><span class="t-en">Start now</span></a>
+</div>
 </header>
 <main>
-<h1>خدمة العملاء</h1>
-<p class="upd">نحن هنا لمساعدتك — بأسرع ما يمكن</p>
-<section class="sec"><h2>قبل أن تراسلنا</h2><p>أغلب الأسئلة تجد جوابها فوراً في <a href="/faq/">الأسئلة الشائعة</a>: إنشاء الحساب، الأقسام والأدوات، الربط ونقل البيانات، النسخ الاحتياطي والتثبيت على كل الأجهزة.</p></section>
-<section class="sec"><h2>كيف نخدمك؟</h2><ul>
+<h1><span class="t-ar">خدمة العملاء</span><span class="t-en">Customer service</span></h1>
+<p class="upd"><span class="t-ar">نحن هنا لمساعدتك — بأسرع ما يمكن</span><span class="t-en">We are here to help you — as fast as we can</span></p>
+
+<section class="sec t-ar"><h2>قبل أن تراسلنا</h2><p>أغلب الأسئلة تجد جوابها فوراً في <a href="/faq/">الأسئلة الشائعة</a>: إنشاء الحساب، الأقسام والأدوات، الربط ونقل البيانات، النسخ الاحتياطي والتثبيت على كل الأجهزة.</p></section>
+<section class="sec t-en"><h2>Before you write to us</h2><p>Most answers are instant in the <a href="/faq/">FAQ</a>: creating an account, sections and tools, linking and moving data, backups, and installing on every device.</p></section>
+
+<section class="sec">
+<h2><span class="t-ar">راسلنا</span><span class="t-en">Write to us</span></h2>
+<form id="supForm" class="supform" novalidate>
+<label><span class="t-ar">الاسم</span><span class="t-en">Name</span><input name="name" type="text" required maxlength="80" autocomplete="name"></label>
+<label><span class="t-ar">البريد الإلكتروني</span><span class="t-en">Email</span><input name="email" type="email" required maxlength="120" autocomplete="email" dir="ltr"></label>
+<label><span class="t-ar">الموضوع</span><span class="t-en">Subject</span><select name="subject">
+<option value="account" data-ar="الحساب والاشتراكات" data-en="Account & subscriptions">الحساب والاشتراكات</option>
+<option value="personal" data-ar="القسم الشخصي" data-en="Personal section">القسم الشخصي</option>
+<option value="bp" data-ar="القسم المتقدم (Business Pro)" data-en="Advanced section (Business Pro)">القسم المتقدم (Business Pro)</option>
+<option value="tech" data-ar="مشكلة تقنية" data-en="Technical issue">مشكلة تقنية</option>
+<option value="other" data-ar="أخرى" data-en="Other">أخرى</option></select></label>
+<label><span class="t-ar">رسالتك</span><span class="t-en">Your message</span><textarea name="message" required maxlength="3000"></textarea></label>
+<input class="hp" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="btn" id="supBtn" type="submit"><span class="t-ar">إرسال الرسالة</span><span class="t-en">Send message</span></button>
+<p class="formmsg" id="supMsg" role="status" aria-live="polite"></p>
+</form>
+<p class="note"><span class="t-ar">نردّ على طلبات الدعم خلال أيام العمل الرسمية عبر بريدك الإلكتروني. كما نوفر قريبًا التواصل عبر البريد الإلكتروني والواتساب مباشرة.</span><span class="t-en">We reply to support requests during official working days at your email address. Direct contact by email and WhatsApp is also coming soon.</span></p>
+</section>
+
+<section class="sec t-ar"><h2>كيف نخدمك؟</h2><ul>
 <li><b>داخل المنتج:</b> من «حسابي» يمكنك تعديل بياناتك وتغيير كلمة المرور ونقل البيانات بين القسمين فوراً بنفسك.</li>
 <li><b>استعادة الوصول:</b> نسيان كلمة المرور يُعالج من نافذة الدخول عبر «هل نسيت كلمة السر؟».</li>
-<li><b>بياناتك بأمان:</b> بياناتك محفوظة بأمان تام وبأعلى معايير الأمان والتشفير المتاحة حالياً، ولا يصل إليها أحد سواك. وأنت تتحكم بها كاملة من حسابك: اطّلع عليها وعدّلها وصدّر نسخة احتياطية منها متى شئت.</li></ul></section>
-<section class="sec"><h2>أوقات العمل</h2><p>نرد على طلبات الدعم خلال أيام العمل الرسمية، وستجد دائماً أحدث الحلول في صفحة الأسئلة الشائعة.</p><a class="btn" href="/faq/">تصفح الأسئلة الشائعة</a></section>
-<section class="sec" dir="ltr"><h2>Customer service</h2><p>Most answers are instant in the <a href="/faq/">FAQ</a>. Your data lives only on your device, so keep your backup current — it is your recovery path across devices and browsers.</p></section>
+<li><b>بياناتك بأمان:</b> بياناتك محفوظة بأمان تام وبأعلى معايير الأمان والتشفير المتاحة حاليًا، ولا يصل إليها أحد سواك. وأنت تتحكم بها كاملة من حسابك: اطّلع عليها وعدّلها وصدّر نسخة احتياطية منها متى شئت.</li></ul></section>
+<section class="sec t-en"><h2>How we serve you</h2><ul>
+<li><b>Inside the product:</b> from “My account” you can edit your data, change your password and move data between sections instantly, by yourself.</li>
+<li><b>Access recovery:</b> a forgotten password is handled from the sign-in window via “Forgot your password?”.</li>
+<li><b>Your data is safe:</b> your data is kept with the highest current security and encryption standards, and nobody but you can reach it. You fully control it from your account: view it, edit it, and export a backup whenever you want.</li></ul></section>
+
+<section class="sec t-ar"><h2>أوقات العمل</h2><p>نرد على طلبات الدعم خلال أيام العمل الرسمية، وستجد دائمًا أحدث الحلول في صفحة الأسئلة الشائعة.</p><a class="btn" href="/faq/">تصفح الأسئلة الشائعة</a></section>
+<section class="sec t-en"><h2>Working hours</h2><p>We reply to support requests during official working days, and you will always find the latest solutions on the FAQ page.</p><a class="btn" href="/faq/">Browse the FAQ</a></section>
 </main>
-<footer class="foot">جميع الحقوق محفوظة لموقع XAMİY © 2026 · <a href="/privacy/">سياسة الخصوصية</a> · <a href="/security/">معايير الأمان</a></footer>
+<footer class="foot">
+<span class="t-ar">جميع الحقوق محفوظة لموقع XAMİY © 2026 · <a href="/privacy/">سياسة الخصوصية</a> · <a href="/security/">معايير الأمان</a></span><span class="t-en">All rights reserved © 2026 XAMİY · <a href="/privacy/">Privacy Policy</a> · <a href="/security/">Security</a></span>
+</footer>
+<script src="/assets/js/supabase-config.js"></script>
 <script>
-(function(){var l=(localStorage.getItem('xamiy')||'');try{var p=JSON.parse(l).p;if(p&&p.lang=='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}})();
+(function(){var KEY='xamiy-page-lang';function set(l){var h=document.documentElement;h.lang=l;h.dir=l=='en'?'ltr':'rtl';try{localStorage.setItem(KEY,l)}catch(e){}var b=document.getElementById('langToggle');if(b)b.textContent=l=='en'?'العربية':'English';var a=h.getAttribute('data-title-ar'),e2=h.getAttribute('data-title-en');if(l=='en'&&e2)document.title=e2;else if(l=='ar'&&a)document.title=a;document.querySelectorAll('option[data-ar]').forEach(function(o){o.textContent=l=='en'?o.getAttribute('data-en'):o.getAttribute('data-ar')})}set(document.documentElement.lang=='en'?'en':'ar');var b=document.getElementById('langToggle');if(b)b.addEventListener('click',function(){set(document.documentElement.lang=='en'?'ar':'en')})})();
+(function(){
+var f=document.getElementById('supForm');if(!f)return;
+var msg=document.getElementById('supMsg'),btn=document.getElementById('supBtn');
+function L(ar,en){return document.documentElement.lang=='en'?en:ar}
+f.addEventListener('submit',function(ev){
+ev.preventDefault();
+var fd=new FormData(f);
+if(String(fd.get('website')||'').trim())return; /* honeypot: silently drop bots */
+var name=String(fd.get('name')||'').trim(),email=String(fd.get('email')||'').trim(),message=String(fd.get('message')||'').trim();
+msg.className='formmsg';
+if(!name||!email||!message){msg.textContent=L('يرجى ملء الاسم والبريد الإلكتروني والرسالة.','Please fill in your name, email and message.');msg.classList.add('err');return}
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){msg.textContent=L('يرجى إدخال بريد إلكتروني صحيح.','Please enter a valid email address.');msg.classList.add('err');f.elements.email.focus();return}
+var cfg=window.XAM_SUPA||{};
+if(!cfg.url||!cfg.anonKey){msg.textContent=L('تعذّر الإرسال حاليًا، حاول لاحقًا.','Sending is unavailable right now, please try again later.');msg.classList.add('err');return}
+btn.disabled=true;msg.textContent=L('جارٍ الإرسال…','Sending…');
+fetch(cfg.url+'/rest/v1/support_tickets',{method:'POST',headers:{apikey:cfg.anonKey,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({name:name,email:email,subject:String(fd.get('subject')||'other'),message:message,lang:document.documentElement.lang})})
+.then(function(r){if(!r.ok)throw new Error('bad');msg.textContent=L('شكرًا! وصلتنا رسالتك وسنردّ عليك عبر بريدك الإلكتروني قريبًا.','Thank you! Your message reached us and we will reply to your email soon.');msg.classList.add('ok');f.reset()})
+.catch(function(){msg.textContent=L('تعذّر الإرسال حاليًا، حاول لاحقًا أو راجع الأسئلة الشائعة.','Could not send right now, please try again later or check the FAQ.');msg.classList.add('err')})
+.finally(function(){btn.disabled=false});
+});
+})();
 </script>
 </body>
 </html>
