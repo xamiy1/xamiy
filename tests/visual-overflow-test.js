@@ -222,9 +222,9 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
         const m = document.getElementById('topMenu');
         if (!m) return null;
         const r = m.getBoundingClientRect();
-        return { hidden: m.hidden, x: Math.round(r.x), right: Math.round(r.right), w: Math.round(r.width), vw: innerWidth, dir: document.documentElement.dir };
+        return { hidden: m.hidden, x: Math.round(r.x), right: Math.round(r.right), w: Math.round(r.width), vw: innerWidth, dir: document.documentElement.dir, mdir: getComputedStyle(m).direction };
       });
-      const good = st && !st.hidden && st.w > 0 && st.x >= -1 && st.right <= st.vw + 1;
+      const good = st && !st.hidden && st.w > 0 && st.x >= -1 && st.right <= st.vw + 1 && st.mdir === st.dir;
       if (good) ok(`${label} (${st.x}..${st.right}/${st.vw}, dir=${st.dir})`);
       else fail(label, JSON.stringify(st));
       return st;

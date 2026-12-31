@@ -151,8 +151,11 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 /* v104: direction-proof physical anchoring (.bar .cs forces direction:ltr in the main app, which flipped inset-inline-end and pushed the menu off-screen in RTL) */
 html[dir=rtl] .topmenu{left:0}
 html[dir=ltr] .topmenu{right:0}
+/* v106: menu CONTENT follows the page direction (.bar .cs forces direction:ltr in the main app, flipping item rows inside the Arabic menu — v104 fixed position only) */
+html[dir=rtl] .topmenu{direction:rtl}
+html[dir=ltr] .topmenu{direction:ltr}
 .topmenu-item{display:flex;align-items:center;gap:.7rem;width:100%;min-height:44px;padding:.55rem .7rem;border-radius:11px;text-align:start;font-weight:600;color:var(--tx);background:transparent;border:0;cursor:pointer;font-size:.95rem}
-.topmenu-item:hover{background:color-mix(in srgb,var(--a) 12%,transparent)}
+@media(hover:hover){.topmenu-item:hover{background:color-mix(in srgb,var(--a) 12%,transparent)}}
 .topmenu-item svg{flex:none;color:var(--mu)}
 .topmenu-item .tm-cur{margin-inline-start:auto;color:var(--mu);font-size:.82rem;font-weight:700}
 .topmenu-item .tm-badge{margin-inline-start:auto;background:var(--a);color:#fff;border-radius:99px;padding:.05rem .5rem;font-size:.75rem;font-weight:800}
