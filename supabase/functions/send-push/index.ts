@@ -38,6 +38,15 @@ async function vapidJwt(aud: string, privKey: CryptoKey, subject: string): Promi
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, privKey, enc.encode(header + "." + claims)));
   return header + "." + claims + "." + b64uEncode(sig);
 }
+// Batch J (obs 45): only trusted Web Push services over HTTPS may be fetched.
+function pushEndpointOk(ep: unknown): boolean {
+  try {
+    const u = new URL(String(ep || ""));
+    if (u.protocol !== "https:") return false;
+    const h = u.hostname.toLowerCase();
+    return h === "fcm.googleapis.com" || h === "updates.push.services.mozilla.com" || h === "web.push.apple.com" || h === "wn.push.apple.com" || h.endsWith(".notify.windows.com");
+  } catch { return false; }
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -76,9 +85,10 @@ Deno.serve(async (req) => {
   for (const row of subs) {
     try {
       const sub = row.subscription;
+      if (!pushEndpointOk(sub?.endpoint)) { removed.push(row.id); failed++; continue; }
       const encrypted = await encryptPayload(plain, b64uDecode(sub.keys.auth), b64uDecode(sub.keys.p256dh), asPrivEcdh, pubRaw);
       const jwt = await vapidJwt(new URL(sub.endpoint).origin, privKey, VAPID_SUB);
-      const res = await fetch(sub.endpoint, { method: "POST", headers: { "Authorization": "vapid t=" + jwt + ", k=" + VAPID_PUB, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": "86400", "Urgency": "normal" }, body: encrypted });
+      const res = await fetch(sub.endpoint, { method: "POST", redirect: "error", headers: { "Authorization": "vapid t=" + jwt + ", k=" + VAPID_PUB, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": "86400", "Urgency": "normal" }, body: encrypted });
       if (res.ok || res.status === 201) sent++; else if (res.status === 404 || res.status === 410) { removed.push(row.id); failed++; } else failed++;
     } catch (e) { failed++; }
   }

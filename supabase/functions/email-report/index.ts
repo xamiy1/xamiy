@@ -78,20 +78,38 @@ Deno.serve(async (req) => {
     if (!userRes.ok) return jsonRes({ error: "unauthorized" }, 401);
     const u = await userRes.json(); userId = u.id; userEmail = u.email || "";
   } else if (payload.user_id) userId = payload.user_id;
-  let recipient = String(payload.recipient || "");
-  if (!recipient && userId) {
+  // Batch J (obs 47): non-service callers may only mail themselves or their
+  // configured reports address — payload.recipient is never trusted outright.
+  let configuredRecipient = "";
+  if (userId) {
     const rRes = await fetch(SUPABASE_URL + "/rest/v1/email_reports?user_id=eq." + encodeURIComponent(userId) + "&select=recipient", { headers: H });
-    if (rRes.ok) { const rows = await rRes.json(); if (rows?.[0]?.recipient) recipient = rows[0].recipient; }
+    if (rRes.ok) { const rows = await rRes.json(); if (rows?.[0]?.recipient) configuredRecipient = rows[0].recipient; }
   }
-  if (!recipient) recipient = userEmail;
+  let recipient = configuredRecipient || userEmail;
+  if (isService && payload.recipient) recipient = String(payload.recipient);
+  if (!isService && payload.recipient) {
+    const pr = String(payload.recipient).toLowerCase();
+    if (pr === userEmail.toLowerCase() || pr === configuredRecipient.toLowerCase()) recipient = String(payload.recipient);
+  }
   if (!recipient) return jsonRes({ error: "no recipient" }, 400);
   if (!RESEND_KEY) return jsonRes({ configured: false });
+  // Batch J (obs 47): per-user daily send cap via atomic DB counter.
+  if (!isService && userId) {
+    const bumpRes = await fetch(SUPABASE_URL + "/rest/v1/rpc/email_bump", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_user: userId }) }).catch(() => null);
+    const n = bumpRes && bumpRes.ok ? await bumpRes.json().catch(() => 0) : 0;
+    if (typeof n === "number" && n > 20) return jsonRes({ error: "daily email limit exceeded" }, 429);
+  }
   const isBackup = payload.type === "backup";
   const subject = String(payload.subject || (isBackup ? "XAMİY Backup" : "XAMİY Report"));
   // ---- backup with attachment goes through Resend directly (needs attachments field)
   if (isBackup) {
     const body: any = { from: FROM, to: [recipient], subject, html: "<p>Your XAMİY backup is attached.</p>" };
-    if (payload.contentB64) body.attachments = [{ filename: String(payload.filename || "xamiy-backup.json"), content: String(payload.contentB64) }];
+    if (payload.contentB64) {
+      const b64 = String(payload.contentB64);
+      if (Math.floor((b64.length * 3) / 4) > 1048576) return jsonRes({ error: "attachment too large" }, 400);
+      const safeName = (String(payload.filename || "xamiy-backup.json").split(/[\\/]/).pop() || "xamiy-backup.json").replace(/[^\w.\- ]/g, "_").slice(0, 80) || "xamiy-backup.json";
+      body.attachments = [{ filename: safeName, content: b64 }];
+    }
     const res = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + RESEND_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok) return jsonRes({ error: data?.message || "send failed" }, 502);
