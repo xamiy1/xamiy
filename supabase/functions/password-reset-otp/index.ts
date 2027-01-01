@@ -141,21 +141,12 @@ Deno.serve(async (req) => {
       if (users.length < 200) break;
     }
     if (!found) return jsonRes({ ok: true });
-    // cooldown + hourly cap from recent codes
-    const rRes = await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes?email=eq." + encodeURIComponent(email) + "&order=created_at.desc&limit=" + MAX_PER_HOUR + "&select=created_at", { headers: H });
-    if (rRes.ok) {
-      const rows: any[] = await rRes.json();
-      const now = Date.now();
-      if (rows.length && now - new Date(rows[0].created_at).getTime() < COOLDOWN_MS) return jsonRes({ ok: true });
-      const hourAgo = rows.filter((r) => now - new Date(r.created_at).getTime() < 3600 * 1000).length;
-      if (hourAgo >= MAX_PER_HOUR) return jsonRes({ ok: true });
-    }
     const code = genCode();
     const codeHash = await codeHashFor(email, code);
-    // invalidate previous unused codes for this email
-    await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes?email=eq." + encodeURIComponent(email) + "&used=eq.false", { method: "PATCH", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ used: true }) }).catch(() => {});
-    const iRes = await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes", { method: "POST", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ email, code_hash: codeHash, expires_at: new Date(Date.now() + TTL_MS).toISOString() }) });
-    if (!iRes.ok) return jsonRes({ ok: false, text: c.sendFail });
+    // Atomic issue (audit 34): advisory-locked cooldown + hourly cap + invalidate + insert in one DB transaction. Fail closed on RPC error.
+    const iss = await fetch(SUPABASE_URL + "/rest/v1/rpc/otp_issue_code", { method: "POST", headers: H, body: JSON.stringify({ p_email: email, p_code_hash: codeHash, p_ttl_seconds: TTL_MS / 1000, p_cooldown_seconds: COOLDOWN_MS / 1000, p_max_per_hour: MAX_PER_HOUR }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!iss) return jsonRes({ ok: false, text: c.sendFail });
+    if (!iss.ok) return jsonRes({ ok: true }); // cooldown/capped: silent (no enumeration, no email)
     // Email is always English for now (AR/TR templates come later): use the
     // EN Resend template when configured, else the built-in English HTML.
     const mailBody: any = TPL_EN
@@ -173,21 +164,11 @@ Deno.serve(async (req) => {
   if (payload.action === "verify") {
     const code = String(payload.code || "").replace(/\D/g, "");
     if (code.length !== 6) return jsonRes({ ok: false, text: c.badCode });
-    const rRes = await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes?email=eq." + encodeURIComponent(email) + "&used=eq.false&order=created_at.desc&limit=1", { headers: H });
-    if (!rRes.ok) return jsonRes({ ok: false, text: c.badCode });
-    const rows: any[] = await rRes.json();
-    const row = rows && rows[0];
-    if (!row || new Date(row.expires_at).getTime() < Date.now() || row.attempts >= MAX_ATTEMPTS) return jsonRes({ ok: false, text: c.badCode });
     const given = await codeHashFor(email, code);
     const legacy = OTP_PEPPER ? await sha256hex(email + ":" + code) : given;
-    const mark = async (patch: any) => { await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes?id=eq." + row.id, { method: "PATCH", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify(patch) }).catch(() => {}); };
-    if (given !== row.code_hash && legacy !== row.code_hash) {
-      // Atomic attempt increment via RPC (audit 21) — no read-modify-write race.
-      const br = await fetch(SUPABASE_URL + "/rest/v1/rpc/otp_bump_attempt", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_id: row.id }) }).catch(() => null);
-      if (!br || !br.ok) await mark({ attempts: (row.attempts || 0) + 1 });
-      return jsonRes({ ok: false, text: c.badCode });
-    }
-    await mark({ used: true });
+    // Atomic consume (audit 34): row lock + expiry/attempts + hash compare + one-time mark (or atomic bump) in one transaction. Fail closed on RPC error — no PATCH fallback.
+    const cres = await fetch(SUPABASE_URL + "/rest/v1/rpc/otp_consume", { method: "POST", headers: H, body: JSON.stringify({ p_email: email, p_hashes: legacy !== given ? [given, legacy] : [given], p_max_attempts: MAX_ATTEMPTS }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!cres || !cres.ok) return jsonRes({ ok: false, text: c.badCode });
     // one-time recovery token -> client opens a session with verifyOtp(token_hash)
     const gRes = await fetch(SUPABASE_URL + "/auth/v1/admin/generate_link", { method: "POST", headers: H, body: JSON.stringify({ type: "recovery", email }) });
     if (!gRes.ok) return jsonRes({ ok: false, text: c.badCode });
