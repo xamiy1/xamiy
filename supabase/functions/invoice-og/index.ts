@@ -6,8 +6,10 @@ function esc(s: string): string {
 }
 Deno.serve((req) => {
   const u = new URL(req.url);
-  const amount = Number(u.searchParams.get("amount") || 0);
-  const cur = (u.searchParams.get("cur") || "USD").slice(0, 8);
+  const amountRaw = Number(u.searchParams.get("amount") || 0);
+  const amount = Number.isFinite(amountRaw) ? amountRaw : 0;
+  const curRaw = (u.searchParams.get("cur") || "USD").slice(0, 8);
+  const cur = /^[A-Za-z]{3,8}$/.test(curRaw) ? curRaw.toUpperCase() : "USD";
   const shop = (u.searchParams.get("shop") || "XAMİY").slice(0, 60);
   const n = (u.searchParams.get("n") || "").slice(0, 40);
   let amt = "";
@@ -24,5 +26,5 @@ Deno.serve((req) => {
 <rect x="110" y="450" width="190" height="58" rx="29" fill="#123c2a"/>
 <text x="205" y="489" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="bold" fill="#4ade80">INVOICE · فاتورة</text>
 </svg>`;
-  return new Response(svg, { headers: { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
+  return new Response(svg, { headers: { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=86400", "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff" } });
 });

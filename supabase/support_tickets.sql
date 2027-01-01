@@ -35,3 +35,44 @@ create policy "admins read support tickets" on public.support_tickets
 drop policy if exists "admins update support tickets" on public.support_tickets;
 create policy "admins update support tickets" on public.support_tickets
   for update to authenticated using (public.is_xamiy_admin()) with check (public.is_xamiy_admin());
+
+-- Batch C (audit 23): server-side content validation + per-email hourly rate guard.
+-- Applied live via migration "batch_c_security"; safe to re-run. The API-level
+-- honeypot stays client-side; these CHECKs are the server enforcement.
+alter table public.support_tickets drop constraint if exists support_tickets_name_chk;
+alter table public.support_tickets add constraint support_tickets_name_chk
+  check (char_length(trim(name)) between 1 and 200);
+alter table public.support_tickets drop constraint if exists support_tickets_email_chk;
+alter table public.support_tickets add constraint support_tickets_email_chk
+  check (char_length(email) between 3 and 320 and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$');
+alter table public.support_tickets drop constraint if exists support_tickets_subject_chk;
+alter table public.support_tickets add constraint support_tickets_subject_chk
+  check (char_length(subject) <= 200);
+alter table public.support_tickets drop constraint if exists support_tickets_message_chk;
+alter table public.support_tickets add constraint support_tickets_message_chk
+  check (char_length(trim(message)) between 1 and 10000);
+alter table public.support_tickets drop constraint if exists support_tickets_lang_chk;
+alter table public.support_tickets add constraint support_tickets_lang_chk
+  check (lang is null or lang in ('ar', 'en', 'tr', 'fr'));
+
+create or replace function public.support_tickets_rate_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_count int;
+begin
+  select count(*) into v_count from public.support_tickets
+   where lower(email) = lower(new.email)
+     and created_at > now() - interval '1 hour';
+  if v_count >= 10 then
+    raise exception 'support rate limit exceeded for this email' using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists support_tickets_rate_guard_trg on public.support_tickets;
+create trigger support_tickets_rate_guard_trg
+  before insert on public.support_tickets
+  for each row execute function public.support_tickets_rate_guard();
+
+revoke all on function public.support_tickets_rate_guard() from public, anon, authenticated;

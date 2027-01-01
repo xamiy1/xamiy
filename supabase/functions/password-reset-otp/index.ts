@@ -3,7 +3,9 @@
 // verified hands the client a one-time recovery token_hash (from the service
 // role) so it can open a Supabase session and set a new password. No Supabase
 // Auth email template is involved, so sender/branding stay fully ours.
-// Codes are stored as SHA-256(email:code), expire after 10 minutes, allow
+// Codes are stored as HMAC-SHA256(OTP_PEPPER, email:code) (legacy SHA-256
+// hashes from before the pepper deploy are accepted until they expire),
+// expire after 10 minutes, allow
 // 5 attempts, one code per 60s per email, max 5 codes/hour/email.
 // Responses are always 200 with {ok} so the client can read business errors;
 // unknown emails also return {ok:true} (no enumeration from here — the app
@@ -62,6 +64,15 @@ const COPY: Record<Lang, { subject: string; tag: string; title: string; body: st
 async function sha256hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const OTP_PEPPER = Deno.env.get("OTP_PEPPER") || "";
+async function hmacHex(key: string, msg: string): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const buf = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function codeHashFor(email: string, code: string): Promise<string> {
+  return OTP_PEPPER ? await hmacHex(OTP_PEPPER, email + ":" + code) : await sha256hex(email + ":" + code);
 }
 function genCode(): string {
   const a = new Uint32Array(1);
@@ -140,7 +151,7 @@ Deno.serve(async (req) => {
       if (hourAgo >= MAX_PER_HOUR) return jsonRes({ ok: true });
     }
     const code = genCode();
-    const codeHash = await sha256hex(email + ":" + code);
+    const codeHash = await codeHashFor(email, code);
     // invalidate previous unused codes for this email
     await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes?email=eq." + encodeURIComponent(email) + "&used=eq.false", { method: "PATCH", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ used: true }) }).catch(() => {});
     const iRes = await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes", { method: "POST", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ email, code_hash: codeHash, expires_at: new Date(Date.now() + TTL_MS).toISOString() }) });
@@ -167,9 +178,15 @@ Deno.serve(async (req) => {
     const rows: any[] = await rRes.json();
     const row = rows && rows[0];
     if (!row || new Date(row.expires_at).getTime() < Date.now() || row.attempts >= MAX_ATTEMPTS) return jsonRes({ ok: false, text: c.badCode });
-    const given = await sha256hex(email + ":" + code);
+    const given = await codeHashFor(email, code);
+    const legacy = OTP_PEPPER ? await sha256hex(email + ":" + code) : given;
     const mark = async (patch: any) => { await fetch(SUPABASE_URL + "/rest/v1/password_reset_codes?id=eq." + row.id, { method: "PATCH", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify(patch) }).catch(() => {}); };
-    if (given !== row.code_hash) { await mark({ attempts: (row.attempts || 0) + 1 }); return jsonRes({ ok: false, text: c.badCode }); }
+    if (given !== row.code_hash && legacy !== row.code_hash) {
+      // Atomic attempt increment via RPC (audit 21) — no read-modify-write race.
+      const br = await fetch(SUPABASE_URL + "/rest/v1/rpc/otp_bump_attempt", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_id: row.id }) }).catch(() => null);
+      if (!br || !br.ok) await mark({ attempts: (row.attempts || 0) + 1 });
+      return jsonRes({ ok: false, text: c.badCode });
+    }
     await mark({ used: true });
     // one-time recovery token -> client opens a session with verifyOtp(token_hash)
     const gRes = await fetch(SUPABASE_URL + "/auth/v1/admin/generate_link", { method: "POST", headers: H, body: JSON.stringify({ type: "recovery", email }) });
