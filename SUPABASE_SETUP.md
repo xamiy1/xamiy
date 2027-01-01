@@ -1,6 +1,6 @@
 # ربط XAMİY بـ Supabase — دليل إعداد مشروع جديد
 
-> **آخر مراجعة:** 22 ديسمبر 2026 (على commit ‏`9595b983`). هذا الدليل لمشروع Supabase **جديد فارغ**.
+> **آخر مراجعة:** 1 يناير 2027 (على commit ‏`b8f677f` — بعد دفعات M/N من التدقيق الخامس). هذا الدليل لمشروع Supabase **جديد فارغ**.
 > المشروع الحي الحالي (`xpjrqwyqmgphjrgbtaro`) تم إعداده فعليًا وجاهز — لا تعيد تشغيل هذه الخطوات عليه.
 > لا تضع أي مفتاح سري في المستودع؛ المفاتيح العامة (anon) فقط توضع في `assets/js/supabase-config.js` كما هو حالي اليوم.
 
@@ -12,7 +12,7 @@
 
 | # | الملف | ما ينشئه |
 |---|---|---|
-| 1 | `supabase/schema.sql` | الجداول الأساسية والدوال وRLS والسياسات والفهارس والمحفزات — يشمل دوال BP المُصلّبة (Batch A) ودوال العدّادات الذرية `otp_bump_attempt`/`ai_bump_usage` (Batch C). آمن لإعادة التشغيل (DROP-guarded للمحفزات، IF NOT EXISTS للجداول). |
+| 1 | `supabase/schema.sql` | الجداول الأساسية والدوال وRLS والسياسات والفهارس والمحفزات — يشمل دوال BP المُصلّبة (Batch A) ودوال العدّادات الذرية `otp_bump_attempt`/`ai_bump_usage` (Batch C). آمن لإعادة التشغيل (DROP-guarded للمحفزات والسياسات، IF NOT EXISTS للجداول). يشمل أيضًا نتائج دفعات F/G/I/J/M/N — المرآة مطابقة للمشروع الحي وتتحقق منها بوابة سكيما PG16 في CI (تُطبَّق السلسلة مرتين + تأكيدات سلوكية للـRPCs) قبل أي دمج. |
 | 2 | `supabase/support_tickets.sql` | جدول تذاكر الدعم + سياساته + قيود التحقق + محفز حد المعدل |
 | 3 | `supabase/profiles_autocreate.sql` | دالة `handle_new_user` + محفز إنشاء ملف تعريف تلقائيًا عند التسجيل + تعبئة أولية |
 | 4 | `supabase/admin_console.sql` | سياسات الأدمن على `profiles` و`redeem_codes` (تتطلب وجود صفوف في `xamiy_admins`) |
@@ -28,6 +28,7 @@ on conflict do nothing;
 
 - `supabase/bp_security_hardening.sql` و`supabase/batch_c_security.sql`: ترحيلات **الترقية** لمشروع قائم قبل الدفعتين A/C — التعريفات المُصلّبة موجودة أصلًا داخل `schema.sql` و`support_tickets.sql` أعلاه. تشغيلها على مشروع جديد غير ضروري (وهي idempotent غالبًا لكنها بلا فائدة).
 - `supabase/bp_security_rollback.sql`: نسخة تاريخية للتراجع عن Batch A فقط — **لا تُشغَّل** إلا ضمن خطة استعادة معتمدة.
+- ترحيلات `supabase/batch_*.sql` ‏(F، G، I، J، M، N) وملفات التراجع `*_rollback.sql`: مطبّقة أصلًا على المشروع الحي — **لا تُعاد** على مشروع قائم. عند ترقية مشروع قائم تُشغَّل ملفات الميغريشن بالترتيب الزمني **قبل** نشر أي Edge Function تعتمد عليها (مثال: ‏`password-reset-otp` v13 يحتاج `otp_source_bump` من دفعة N؛ و`send-push`/`email-report` تحتاج جداول/دوال دفعة J).
 
 ## إعدادات المصادقة
 
@@ -44,6 +45,7 @@ Dashboard ← **Authentication ← Providers ← Email**: أوقف **Confirm ema
 
 ## تحقق سريع بعد الإعداد
 
-- الجداول العامة: 19 (`ai_usage, auth_throttle, bp_companies, bp_members, email_reports, geo_cache, inbox_messages, password_reset_codes, profiles, push_subscriptions, redeem_codes, referrals, report_snapshots, shared_snapshots, support_tickets, sync_rows, user_data, workspace_members, xamiy_admins`) وRLS مفعّل عليها كلها.
+- الجداول العامة: 21 (`ai_usage, auth_throttle, bp_companies, bp_members, email_reports, email_sends, geo_cache, inbox_messages, otp_rate, password_reset_codes, profiles, push_subscriptions, redeem_codes, referrals, report_snapshots, shared_snapshots, support_tickets, sync_rows, user_data, workspace_members, xamiy_admins`) وRLS مفعّل عليها كلها.
 - سجّل مستخدمًا جديدًا من الموقع: يجب أن يظهر صف في `profiles` فورًا (محفز `handle_new_user`).
 - فعّل المزامنة السحابية من إعدادات التطبيق وتأكد من ظهور صفوف في `sync_rows`.
+- بوابة السكيما في CI ‏(*Schema gate*) تطبّق سلسلة الملفات الأربع كاملة مرتين على PostgreSQL 16 فارغ ثم تأكيدات سلوكية — أي انحراف بين هذه الملفات والقاعدة الحية يُفشل الـPR قبل الدمج.
