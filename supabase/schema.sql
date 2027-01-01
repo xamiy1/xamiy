@@ -79,7 +79,8 @@ create trigger trg_bp_companies_touch before update on public.bp_companies
 
 -- ---------- BP members Phase 3: key-based cloud member access ----------
 -- Employees sign in with their access key (bp_login_with_key). The server returns a
--- sanitized snapshot (no owner codeHash, no other employees' key material/emails).
+-- sanitized snapshot (no owner codeHash, no integration secrets
+-- whSecret/apiTokenHash at any nesting level, no other employees' key material/emails).
 -- Member sync preserves owner-managed fields server-side and requires the base
 -- updated_at returned at login (optimistic concurrency). bp_members is the registry:
 -- rows are written by the owner sync and by successful key logins for employees with email.
@@ -91,6 +92,38 @@ $$;
 create or replace function public.bp_fast_key_hash(p_salt text, p_key text)
 returns text language sql immutable set search_path = public, extensions as $$
   select encode(extensions.digest(coalesce(p_salt, '') || ':' || public.bp_norm_key(p_key), 'sha256'), 'hex')
+$$;
+
+create or replace function public.bp_strip_secrets(p jsonb)
+returns jsonb
+language plpgsql
+immutable
+as $$
+declare
+  v_type text := jsonb_typeof(p);
+  k text;
+  v jsonb;
+  el jsonb;
+  v_out jsonb := '{}'::jsonb;
+  v_arr jsonb := '[]'::jsonb;
+begin
+  if v_type = 'object' then
+    for k, v in select * from jsonb_each(p) loop
+      if k in ('whSecret', 'apiTokenHash') then
+        continue;
+      end if;
+      v_out := jsonb_set(v_out, array[k], public.bp_strip_secrets(v), true);
+    end loop;
+    return v_out;
+  elsif v_type = 'array' then
+    for el in select value from jsonb_array_elements(p) loop
+      v_arr := v_arr || jsonb_build_array(public.bp_strip_secrets(el));
+    end loop;
+    return v_arr;
+  else
+    return p;
+  end if;
+end;
 $$;
 
 create or replace function public.bp_member_snapshot(p_company jsonb, p_employee_id text)
@@ -108,7 +141,7 @@ begin
     order by ord), '[]'::jsonb)
   into v_employees
   from jsonb_array_elements(coalesce(v_company -> 'employees', '[]'::jsonb)) with ordinality as t(e, ord);
-  return jsonb_set(v_company, '{employees}', v_employees, true);
+  return public.bp_strip_secrets(jsonb_set(v_company, '{employees}', v_employees, true));
 end;
 $$;
 
@@ -143,6 +176,14 @@ begin
 end;
 $$;
 
+-- Login attempt throttling (mirrors the live table used by bp_login_with_key):
+create table if not exists public.auth_throttle (
+  secret_hash text primary key,
+  fails int not null default 0,
+  window_start timestamptz not null default now()
+);
+alter table public.auth_throttle enable row level security;
+
 create or replace function public.bp_login_with_key(p_key text)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare
@@ -155,8 +196,17 @@ declare
   v_match_emp jsonb;
   v_match_updated timestamptz;
   v_match_company_id text;
+  v_shash text;
+  v_fails int := 0;
 begin
   if v_key !~ '^X[A-Z2-9]{15}$' then
+    return null;
+  end if;
+  v_shash := encode(extensions.digest(v_key, 'sha256'), 'hex');
+  delete from public.auth_throttle where window_start < now() - interval '2 hours';
+  select fails into v_fails from public.auth_throttle where secret_hash = v_shash;
+  if coalesce(v_fails, 0) >= 20 then
+    perform pg_sleep(2);
     return null;
   end if;
   for c in select * from public.bp_companies order by updated_at desc loop
@@ -166,11 +216,10 @@ begin
     v_hash := public.bp_fast_key_hash(c.data ->> 'salt', v_key);
     for e in select value from jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) loop
       if coalesce((e ->> 'active')::boolean, false)
+         and not coalesce((e ->> 'noKey')::boolean, false)
          and e ->> 'keyHashFast' = v_hash then
         v_matches := v_matches + 1;
         if v_matches > 1 then
-          -- The same key belongs to more than one stored employee identity:
-          -- fail closed instead of landing the caller in the wrong company.
           return null;
         end if;
         v_match_company := c.data;
@@ -181,8 +230,11 @@ begin
     end loop;
   end loop;
   if v_matches <> 1 then
+    insert into public.auth_throttle(secret_hash, fails, window_start) values (v_shash, 1, now())
+    on conflict (secret_hash) do update set fails = public.auth_throttle.fails + 1;
     return null;
   end if;
+  delete from public.auth_throttle where secret_hash = v_shash;
   perform public.bp_register_member(v_match_company_id, v_match_emp);
   return jsonb_build_object(
     'company', public.bp_member_snapshot(v_match_company, v_match_emp ->> 'id'),
@@ -208,7 +260,7 @@ declare
   merged_emp jsonb;
   merged_employees jsonb := '[]'::jsonb;
   k text;
-  v_top text[] := array['id', 'salt', 'codeHash', 'ownerEmail', 'email', 'created'];
+  v_top text[] := array['id', 'salt', 'codeHash', 'ownerEmail', 'email', 'created', 'whSecret', 'apiTokenHash'];
   v_protected text[] := array['id', 'keyHash', 'keyHashFast', 'sealed', 'noKey', 'active', 'perms', 'seat', 'email'];
   v_updated timestamptz;
 begin
@@ -231,7 +283,7 @@ begin
   if p_data is null or p_data ->> 'id' <> p_company_id then
     return jsonb_build_object('ok', false, 'event', 'invalid');
   end if;
-  merged := p_data - 'codeHash' - 'salt' - 'ownerEmail' - 'email' - 'created';
+  merged := p_data - 'codeHash' - 'salt' - 'ownerEmail' - 'email' - 'created' - 'whSecret' - 'apiTokenHash';
   foreach k in array v_top loop
     if cur.data ? k then
       merged := jsonb_set(merged, array[k], cur.data -> k, true);
@@ -251,12 +303,24 @@ begin
       continue;
     end if;
     merged_emp := srv_emp;
-    for k in select jsonb_object_keys(emp) loop
-      if not (k = any (v_protected)) then
-        merged_emp := jsonb_set(merged_emp, array[k], emp -> k, true);
-      end if;
-    end loop;
+    if emp ->> 'id' = p_employee_id then
+      for k in select jsonb_object_keys(emp) loop
+        if not (k = any (v_protected)) then
+          merged_emp := jsonb_set(merged_emp, array[k], emp -> k, true);
+        end if;
+      end loop;
+    end if;
     merged_employees := merged_employees || jsonb_build_array(merged_emp);
+  end loop;
+  for srv_emp in
+    select value from jsonb_array_elements(coalesce(cur.data -> 'employees', '[]'::jsonb)) value
+  loop
+    if not exists (
+      select 1 from jsonb_array_elements(merged_employees) value
+      where value ->> 'id' = srv_emp ->> 'id'
+    ) then
+      merged_employees := merged_employees || jsonb_build_array(srv_emp);
+    end if;
   end loop;
   if not exists (
     select 1 from jsonb_array_elements(merged_employees) value where value ->> 'id' = p_employee_id
@@ -296,6 +360,7 @@ begin
   v_hash := public.bp_fast_key_hash(c.data ->> 'salt', v_key);
   for e in select value from jsonb_array_elements(coalesce(c.data -> 'employees', '[]'::jsonb)) loop
     if coalesce((e ->> 'active')::boolean, false)
+       and not coalesce((e ->> 'noKey')::boolean, false)
        and e ->> 'keyHashFast' = v_hash then
       return public.bp_sync_member_company_core(p_company_id, e ->> 'id', p_data, p_base_updated_at);
     end if;
@@ -396,6 +461,7 @@ $$;
 revoke all on function public.bp_norm_key(text) from public, anon, authenticated;
 revoke all on function public.bp_fast_key_hash(text, text) from public, anon, authenticated;
 revoke all on function public.bp_member_snapshot(jsonb, text) from public, anon, authenticated;
+revoke all on function public.bp_strip_secrets(jsonb) from public, anon, authenticated;
 revoke all on function public.bp_register_member(text, jsonb) from public, anon, authenticated;
 revoke all on function public.bp_sync_member_company_core(text, text, jsonb, timestamptz) from public, anon, authenticated;
 revoke all on function public.bp_login_with_key(text) from public;
