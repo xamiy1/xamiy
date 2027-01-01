@@ -130,6 +130,25 @@ async function assertNoOverflow(page, label, scopeSel) {
   ok(label);
 }
 
+async function waitStable(page, fn, what, timeout = 10000) {
+  // Poll until the measured value stops changing (settled layout) — robust
+  // on slow CI runners where fixed sleeps can land mid-transition.
+  const t0 = Date.now();
+  let prevStr = null, last = null;
+  while (Date.now() - t0 < timeout) {
+    try {
+      const v = await page.evaluate(fn);
+      last = v;
+      const cur = JSON.stringify(v);
+      if (cur === prevStr && v !== null) return v;
+      prevStr = cur;
+    } catch (e) {}
+    await sleep(200);
+  }
+  console.log('  !! stable-timeout:', what);
+  return last;
+}
+
 async function waitFor(page, fn, what, timeout = 12000, arg) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
@@ -151,20 +170,29 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     const page = await browser.newPage();
     page.on('pageerror', (e) => pageErrors.push(String(e.message || e).slice(0, 150)));
     const ev = async (fn, arg) => { try { return await page.evaluate(fn, arg); } catch (e) { return 'EVALERR: ' + e.message.slice(0, 120); } };
+    try {
+      const envInfo = { node: process.version, ci: !!process.env.CI, chromium: await browser.version().catch(() => '?'), ua: await ev(() => navigator.userAgent), at: new Date().toISOString() };
+      console.log('VISUAL ENV', JSON.stringify(envInfo));
+      fs.writeFileSync(path.join(SHOTS, 'env.txt'), JSON.stringify(envInfo, null, 2) + '\n');
+    } catch (e) {}
     const shot = async (name) => { await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 
     /* ---------- 1) landing: .secblk fits after scroll-reveal ---------- */
     await page.setViewport(vp(360, 800));
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await sleep(2000);
+    try {
+      const fstat = await ev(() => ({ fonts: document.fonts.status, cairo: document.fonts.check('16px Cairo'), tajawal: document.fonts.check('16px Tajawal') }));
+      console.log('VISUAL FONTS', JSON.stringify(fstat));
+      fs.appendFileSync(path.join(SHOTS, 'env.txt'), 'fonts: ' + JSON.stringify(fstat) + '\n');
+    } catch (e) {}
     await ev(() => { document.querySelector('section.secblk')?.scrollIntoView({ block: 'center' }); });
-    await sleep(1800);
-    const secRect = await ev(() => {
+    const secRect = await waitStable(page, () => {
       const el = document.querySelector('section.secblk');
       if (!el) return null;
       const r = el.getBoundingClientRect();
       return { left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth, opacity: getComputedStyle(el).opacity };
-    });
+    }, 'secblk settled', 12000);
     if (secRect && secRect.left >= -1 && secRect.right <= secRect.vw + 1) ok(`landing .secblk fits phone width (${secRect.left}..${secRect.right})`);
     else fail('landing .secblk fits phone width', JSON.stringify(secRect));
     await shot('landing-phone');
@@ -218,12 +246,13 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
 
     /* ---------- 2b) overflow (⋮) menu: on-screen in ar + en, toggles (v104) ---------- */
     const menuState = async (label) => {
-      const st = await ev(() => {
+      await waitFor(page, () => { const m = document.getElementById('topMenu'); return m && !m.hidden; }, label + ' visible', 5000);
+      const st = await waitStable(page, () => {
         const m = document.getElementById('topMenu');
         if (!m) return null;
         const r = m.getBoundingClientRect();
         return { hidden: m.hidden, x: Math.round(r.x), right: Math.round(r.right), w: Math.round(r.width), vw: innerWidth, dir: document.documentElement.dir, mdir: getComputedStyle(m).direction };
-      });
+      }, label + ' settled', 6000);
       const good = st && !st.hidden && st.w > 0 && st.x >= -1 && st.right <= st.vw + 1 && st.mdir === st.dir;
       if (good) ok(`${label} (${st.x}..${st.right}/${st.vw}, dir=${st.dir})`);
       else fail(label, JSON.stringify(st));
@@ -367,7 +396,7 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     await shot('bp-bar-phone');
     await ev(() => { const b = document.querySelector('#bp .bar [data-a="drawer"]'); if (b) b.click(); });
     await sleep(550);
-    const drawerInfo = () => ev(() => { const sd = document.querySelector('#bp .side'); if (!sd) return null; const r = sd.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), vw: innerWidth, dir: document.documentElement.dir, cw: getComputedStyle(sd).width, mq: matchMedia('(max-width:900px)').matches, open: document.querySelector('#bp .shell')?.classList.contains('open') }; });
+    const drawerInfo = () => waitStable(page, () => { const sd = document.querySelector('#bp .side'); if (!sd) return null; const r = sd.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), vw: innerWidth, dir: document.documentElement.dir, cw: getComputedStyle(sd).width, mq: matchMedia('(max-width:900px)').matches, open: document.querySelector('#bp .shell')?.classList.contains('open') }; }, 'drawer settled', 8000);
     const drawerAr = await drawerInfo();
     const flush1 = drawerAr && drawerAr.open && (drawerAr.dir === 'rtl' ? Math.abs(drawerAr.r - drawerAr.vw) <= 2 : Math.abs(drawerAr.l) <= 2) && drawerAr.l >= 0 && drawerAr.r <= drawerAr.vw + 1;
     if (flush1) ok('BP drawer flush to inline-start edge (' + drawerAr.dir + ' ' + drawerAr.l + '..' + drawerAr.r + '/' + drawerAr.vw + ')');

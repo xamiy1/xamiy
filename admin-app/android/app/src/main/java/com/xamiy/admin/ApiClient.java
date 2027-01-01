@@ -58,8 +58,8 @@ public class ApiClient {
 
     private void load() {
         SharedPreferences p = sp();
-        access = p.getString("access", "");
-        refresh = p.getString("refresh", "");
+        access = SecureTokenStore.decryptOrLegacy(p.getString("access", ""));
+        refresh = SecureTokenStore.decryptOrLegacy(p.getString("refresh", ""));
         email = p.getString("email", "");
         expiresAt = p.getLong("exp", 0);
     }
@@ -77,17 +77,19 @@ public class ApiClient {
         if (!ref.isEmpty()) refresh = ref;
         expiresAt = exp;
         if (em != null && !em.isEmpty()) email = em;
+        // Tokens encrypted at rest (Keystore AES-GCM, obs 39); the unified
+        // credential store is admin_session — the alerts prefs file keeps
+        // only non-secret config for the background worker.
         sp().edit()
-                .putString("access", access)
-                .putString("refresh", refresh)
+                .putString("access", SecureTokenStore.encrypt(access))
+                .putString("refresh", SecureTokenStore.encrypt(refresh))
                 .putLong("exp", expiresAt)
                 .putString("email", email)
                 .apply();
-        // Mirror for the background alert worker.
         ctx.getSharedPreferences("xamiy_admin_alerts", Context.MODE_PRIVATE).edit()
                 .putString("url", BASE)
                 .putString("anon_key", ANON)
-                .putString("refresh_token", refresh)
+                .remove("refresh_token")
                 .putString("email", email)
                 .apply();
     }
@@ -163,6 +165,12 @@ public class ApiClient {
         try {
             Resp r = http("POST", "/auth/v1/token?grant_type=refresh_token",
                     "{\"refresh_token\":" + JSONObject.quote(refresh) + "}", null, false);
+            if (r.code == 400 || r.code == 401) {
+                // Refresh token definitively rejected — drop the session
+                // (obs 39) instead of retrying a dead credential forever.
+                clearSession();
+                return false;
+            }
             if (r.code < 200 || r.code >= 300) return false;
             JSONObject o = new JSONObject(r.body);
             String acc = o.optString("access_token", "");
