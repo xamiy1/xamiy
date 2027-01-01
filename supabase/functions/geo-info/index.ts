@@ -3,7 +3,7 @@
 // ever learns its own coarse location; the client IP is read from the
 // forwarded headers server-side and is never accepted from the client.
 // Results are cached in geo_cache for 30 days keyed by SHA-256(ip) — raw IPs
-// are never stored — so the free ip-api tier (45 req/min) is hit at most once
+// are never stored — so the free HTTPS geo tier is hit at most once
 // per unique IP per month, plus a 1h in-isolate memory cache.
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, GET, OPTIONS" };
 function jsonRes(obj: unknown, status = 200) { return new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } }); }
@@ -43,10 +43,11 @@ Deno.serve(async (req) => {
     }
   }
   try {
-    const r = await fetch("http://ip-api.com/json/" + encodeURIComponent(ip) + "?fields=status,country,countryCode,regionName,city", { headers: { "User-Agent": "xamiy-geo/1.0" } });
-    const j: any = await r.json();
-    if (!r.ok || j.status !== "success") return jsonRes({ ok: false });
-    const v = { ok: true, city: String(j.city || ""), region: String(j.regionName || ""), country: String(j.country || ""), cc: String(j.countryCode || "") };
+    // HTTPS only (audit 25): the raw IP must never travel over plain HTTP.
+    const r = await fetch("https://ipapi.co/" + encodeURIComponent(ip) + "/json/", { headers: { "User-Agent": "xamiy-geo/1.0" } });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) return jsonRes({ ok: false });
+    const v = { ok: true, city: String(j.city || ""), region: String(j.region || ""), country: String(j.country_name || ""), cc: String(j.country_code || "") };
     mem.set(key, { t: Date.now(), v });
     if (SUPABASE_URL && SERVICE_KEY) {
       await fetch(SUPABASE_URL + "/rest/v1/geo_cache", { method: "POST", headers: { ...H, Prefer: "return=minimal,resolution=merge-duplicates" }, body: JSON.stringify({ ip_hash: key, city: v.city, region: v.region, country: v.country, cc: v.cc, created_at: new Date().toISOString() }) }).catch(() => {});

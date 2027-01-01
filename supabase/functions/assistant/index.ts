@@ -13,26 +13,27 @@ Deno.serve(async (req) => {
   const authHeader = req.headers.get("Authorization") || "";
   const userRes = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: { apikey: SERVICE_KEY, Authorization: authHeader } });
   if (!userRes.ok) return jsonRes({ error: "unauthorized" }, 401);
-  // Server-side daily AI usage cap: free 10/day, Normal 30/day, Medium 150/day, Premium 500/day (best-effort,
-  // fails open on lookup errors so the assistant stays available).
-  try {
+  // Server-side daily AI usage cap: free 10/day, Normal 30/day, Medium 150/day, Premium 500/day.
+  // Counting is atomic via the ai_bump_usage RPC and FAILS CLOSED (audit 24):
+  // if the plan or usage lookup cannot be completed we deny instead of letting
+  // unlimited AI calls through.
+  {
     const u0: any = await userRes.json().catch(() => ({}));
     const uid0 = String(u0.id || "");
-    if (uid0 && SERVICE_KEY) {
-      const H3 = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY };
-      const today = new Date().toISOString().slice(0, 10);
-      const pr = await fetch(SUPABASE_URL + "/rest/v1/profiles?select=pro_until,plan&id=eq." + uid0, { headers: H3 });
-      const prows: any = pr.ok ? await pr.json() : [];
-      const prow0 = prows && prows[0] ? prows[0] : {};
-      const isProUser = !!(prow0.pro_until && new Date(prow0.pro_until) > new Date());
-      const cap = !isProUser ? 10 : prow0.plan == "normal" ? 30 : prow0.plan == "medium" ? 150 : 500;
-      const ur = await fetch(SUPABASE_URL + "/rest/v1/ai_usage?select=n&user_id=eq." + uid0 + "&day=eq." + today, { headers: H3 });
-      const urows: any = ur.ok ? await ur.json() : [];
-      const used = urows && urows[0] ? (+urows[0].n || 0) : 0;
-      if (used >= cap) return jsonRes({ error: "ai limit reached", limit: true }, 429);
-      await fetch(SUPABASE_URL + "/rest/v1/ai_usage?on_conflict=user_id,day", { method: "POST", headers: { ...H3, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ user_id: uid0, day: today, n: used + 1 }) });
-    }
-  } catch (e) {}
+    if (!uid0 || !SERVICE_KEY) return jsonRes({ error: "usage unavailable" }, 503);
+    const H3 = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json" };
+    const today = new Date().toISOString().slice(0, 10);
+    const pr = await fetch(SUPABASE_URL + "/rest/v1/profiles?select=pro_until,plan&id=eq." + uid0, { headers: H3 }).catch(() => null);
+    if (!pr || !pr.ok) return jsonRes({ error: "usage unavailable" }, 503);
+    const prows: any = await pr.json().catch(() => []);
+    const prow0 = prows && prows[0] ? prows[0] : {};
+    const isProUser = !!(prow0.pro_until && new Date(prow0.pro_until) > new Date());
+    const cap = !isProUser ? 10 : prow0.plan == "normal" ? 30 : prow0.plan == "medium" ? 150 : 500;
+    const br = await fetch(SUPABASE_URL + "/rest/v1/rpc/ai_bump_usage", { method: "POST", headers: H3, body: JSON.stringify({ p_user: uid0, p_day: today }) }).catch(() => null);
+    if (!br || !br.ok) return jsonRes({ error: "usage unavailable" }, 503);
+    const usedNow = +(await br.json().catch(() => 0)) || 0;
+    if (usedNow > cap) return jsonRes({ error: "ai limit reached", limit: true }, 429);
+  }
   let payload: any = {};
   try { payload = await req.json(); } catch { payload = {}; }
   const question = String(payload.question || "").slice(0, 600);

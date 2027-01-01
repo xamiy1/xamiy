@@ -1,5 +1,5 @@
 // XAMİY personal API — token-authenticated read access to your own summary.
-// Auth: header x-api-token, or ?token=, or JSON body {token}.
+// Auth: header x-api-token or JSON body {token}. (Query-string tokens removed — audit 22.)
 // Returns { ok, email, currency, balance, incomeMonth, expensesMonth, plan, proUntil }.
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-api-token", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 function jsonRes(obj: unknown, status = 200) { return new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } }); }
@@ -8,8 +8,7 @@ Deno.serve(async (req) => {
   const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
   const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   if (!SUPABASE_URL || !SERVICE_KEY) return jsonRes({ error: "missing config" }, 500);
-  const u = new URL(req.url);
-  let token = req.headers.get("x-api-token") || u.searchParams.get("token") || "";
+  let token = req.headers.get("x-api-token") || "";
   if (!token && req.method === "POST") { try { const b = await req.json(); token = String(b?.token || ""); } catch { /* ignore */ } }
   if (!token) return jsonRes({ error: "missing token" }, 401);
   const H = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY };
@@ -17,16 +16,13 @@ Deno.serve(async (req) => {
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
-  // Tokens are stored hashed (api_token_hash). Legacy plaintext fallback during migration window.
+  // Tokens are stored hashed (api_token_hash) only. The legacy plaintext
+  // fallback was removed after verifying zero plaintext tokens existed (audit 22).
   const th = await sha256hex(token);
   const pRes = await fetch(SUPABASE_URL + "/rest/v1/profiles?api_token_hash=eq." + th + "&select=id,email,cur,plan,pro_until", { headers: H });
   if (!pRes.ok) return jsonRes({ error: "lookup failed" }, 500);
-  let profs = await pRes.json();
-  let prof = profs?.[0];
-  if (!prof) {
-    const lRes = await fetch(SUPABASE_URL + "/rest/v1/profiles?api_token=eq." + encodeURIComponent(token) + "&select=id,email,cur,plan,pro_until", { headers: H }).catch(() => null);
-    if (lRes && lRes.ok) { const lp = await lRes.json().catch(() => []); prof = lp?.[0]; }
-  }
+  const profs = await pRes.json();
+  const prof = profs?.[0];
   if (!prof) return jsonRes({ error: "invalid token" }, 401);
   let tx: any[] = [];
   // Entity rows first (post-cutover tx lives in sync_rows); legacy fallback.
