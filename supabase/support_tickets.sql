@@ -69,13 +69,19 @@ declare
   v_count int;
   v_src text;
   v_headers jsonb;
+  v_xff text[];
 begin
   begin
     v_headers := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::jsonb;
   exception when others then
     v_headers := '{}'::jsonb;
   end;
-  v_src := nullif(split_part(coalesce(v_headers ->> 'x-forwarded-for', v_headers ->> 'cf-connecting-ip', ''), ',', 1), '');
+  -- Batch N (obs 57): source = LAST X-Forwarded-For entry (platform-appended
+  -- real client IP); earlier entries may be client-supplied. Always reset
+  -- src_hash first so a client-sent value can never survive.
+  v_xff := string_to_array(coalesce(v_headers ->> 'x-forwarded-for', v_headers ->> 'cf-connecting-ip', ''), ',');
+  v_src := nullif(trim(v_xff[coalesce(array_length(v_xff, 1), 0)]), '');
+  new.src_hash := null;
   if v_src is not null then
     new.src_hash := 'src:' || encode(extensions.digest(v_src, 'sha256'), 'hex');
   end if;

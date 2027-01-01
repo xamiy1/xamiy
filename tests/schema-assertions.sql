@@ -11,7 +11,7 @@ begin
   foreach r in array array[
     'bp_login_with_key', 'bp_sync_member_company_core', 'bp_list_member_companies',
     'bp_strip_secrets', 'bp_norm_key', 'bp_fast_key_hash', 'bp_register_member',
-    'otp_issue_code', 'otp_consume', 'otp_bump_attempt',
+    'otp_issue_code', 'otp_consume', 'otp_bump_attempt', 'otp_source_bump',
     'email_bump', 'ai_bump_usage',
     'redeem_code', 'admin_stats', 'admin_list_users', 'is_xamiy_admin',
     'handle_new_user', 'support_tickets_rate_guard',

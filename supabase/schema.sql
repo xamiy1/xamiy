@@ -1191,6 +1191,44 @@ alter table public.password_reset_codes enable row level security;
 -- No policies: service_role only (password-reset-otp edge function).
 create index if not exists password_reset_codes_email_idx on public.password_reset_codes using btree (email, created_at desc);
 
+-- ---------- otp_rate: atomic per-source OTP send counter (Batch N, obs 55) ----------
+create table if not exists public.otp_rate (
+  src_key text not null,
+  window_start timestamptz not null default now(),
+  n int not null default 0,
+  primary key (src_key)
+);
+alter table public.otp_rate enable row level security;
+-- No policies: service_role only (checked by the password-reset-otp edge).
+
+create or replace function public.otp_source_bump(p_src text, p_limit int)
+returns boolean
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_n int;
+  v_ws timestamptz;
+begin
+  if p_src is null or p_src = '' then return true; end if;
+  perform pg_advisory_xact_lock(hashtextextended('otp-src:' || p_src, 0));
+  select window_start, n into v_ws, v_n from public.otp_rate where src_key = p_src for update;
+  if not found or v_ws < now() - interval '1 hour' then
+    insert into public.otp_rate (src_key, window_start, n)
+    values (p_src, now(), 1)
+    on conflict (src_key) do update set window_start = now(), n = 1;
+    return true;
+  end if;
+  v_n := v_n + 1;
+  update public.otp_rate set n = v_n where src_key = p_src;
+  return v_n <= greatest(coalesce(p_limit, 20), 1);
+end;
+$function$;
+
+revoke all on function public.otp_source_bump(text, integer) from public, anon, authenticated;
+grant execute on function public.otp_source_bump(text, integer) to service_role;
+
 -- ---------- push_subscriptions ----------
 create table if not exists public.push_subscriptions (
   id uuid not null default gen_random_uuid(),
