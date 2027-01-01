@@ -399,101 +399,115 @@
       var pr = await cl.from('profiles').select('*').eq('id', id).maybeSingle();
       if (pr && pr.error) throw pr.error;
       var row = pr && pr.data;
-      var u = S.users[em];
-      if (!u) {
-        u = S.users[em] = { pw: pwHash || '', name: em.split('@')[0], plan: 'free', cur: 'USD', secs: ['personal'], setup: 1, sec: 'personal' };
-      }
-      if (pwHash) u.pw = pwHash;
+      // ---- phase 1: fetch everything, stage the next state (audit 46) ----
+      // Nothing mutates S, the sync snapshots or BP storage until EVERY fetch
+      // below has succeeded, so a failure mid-pull can no longer leave a torn
+      // mix of server buckets + stale companies persisted on the device.
+      var existingU = S.users[em];
+      var nu = existingU ? Object.assign({}, existingU) : { pw: pwHash || '', name: em.split('@')[0], plan: 'free', cur: 'USD', secs: ['personal'], setup: 1, sec: 'personal' };
+      if (pwHash) nu.pw = pwHash;
       if (!row) {
-        if (!u.setup) { u.setup = 1; u.secs = u.secs && u.secs.length ? u.secs : ['personal']; }
+        if (!nu.setup) { nu.setup = 1; nu.secs = nu.secs && nu.secs.length ? nu.secs : ['personal']; }
+        if (existingU) Object.assign(existingU, nu); else S.users[em] = nu;
         saveLocal();
         return pushAll(id, em);
       }
-      if (row.name) u.name = row.name;
-      if (row.cur) u.cur = row.cur;
-      if (Array.isArray(row.secs) && row.secs.length) u.secs = row.secs;
-      if (row.setup) u.setup = row.setup;
-      if (row.sec) u.sec = row.sec;
-      if (row.sec_tools) u.secTools = row.sec_tools;
-      if (row.tool_order) u.toolOrder = row.tool_order;
-      if (row.sec_cfg) u.secCfg = row.sec_cfg;
-      if (row.links) u.links = row.links;
-      if (row.bizs) u.bizs = row.bizs;
-      if (row.cur_biz) u.curBiz = row.cur_biz;
-      if (row.sec9) u.sec9 = row.sec9;
-      if (row.ref_code) u.refCode = row.ref_code;
-      u.plan = u.plan || 'free';
-      try { profSnap = JSON.stringify(Object.assign({}, profBodyOf(u, id, em, ''), { updated_at: '' })); } catch (e) {}
-      S.sess = em;
+      if (row.name) nu.name = row.name;
+      if (row.cur) nu.cur = row.cur;
+      if (Array.isArray(row.secs) && row.secs.length) nu.secs = row.secs;
+      if (row.setup) nu.setup = row.setup;
+      if (row.sec) nu.sec = row.sec;
+      if (row.sec_tools) nu.secTools = row.sec_tools;
+      if (row.tool_order) nu.toolOrder = row.tool_order;
+      if (row.sec_cfg) nu.secCfg = row.sec_cfg;
+      if (row.links) nu.links = row.links;
+      if (row.bizs) nu.bizs = row.bizs;
+      if (row.cur_biz) nu.curBiz = row.cur_biz;
+      if (row.sec9) nu.sec9 = row.sec9;
+      if (row.ref_code) nu.refCode = row.ref_code;
+      nu.plan = nu.plan || 'free';
       var dr = await cl.from('user_data').select('*').eq('user_id', id);
       if (dr && dr.error) throw dr.error;
-      var udAt = {};
-      ((dr && dr.data) || []).forEach(function (r) { S.d[em + (r.bucket || '')] = r.data; udAt[r.bucket || ''] = r.updated_at || ''; });
+      var stagedD = {}, udAt = {};
+      ((dr && dr.data) || []).forEach(function (r) { stagedD[em + (r.bucket || '')] = r.data; udAt[r.bucket || ''] = r.updated_at || ''; });
       // Entity rows (sync_rows) are authoritative per array-field, unless the
       // scalar copy is clearly newer (an older client pushed after the last
       // entity sync — dual-write transition only).
+      var stagedSnap = Object.assign({}, entSnap || {});
       try {
-        if (!entSnap) entSnap = {};
         var erows = await fetchAllRows(cl, 'sync_rows', 'bucket,field,row_id,ord,hash,data,updated_at', [['user_id', id]]);
         var grouped = {};
         erows.forEach(function (r) {
           var b = grouped[r.bucket || ''] = grouped[r.bucket || ''] || { fields: {}, maxAt: '' };
           (b.fields[r.field] = b.fields[r.field] || []).push(r);
-          if (!b.maxAt || String(r.updated_at || '') > b.maxAt) b.maxAt = String(r.updated_at || '');
-        });
+          if (!b.maxAt || String(r.updated_at || '') > b.maxAt) b.maxAt = String(r.updated_at || ''); });
         Object.keys(grouped).forEach(function (suffix) {
           var g = grouped[suffix], key = em + suffix;
+          var base = (key in stagedD) ? stagedD[key] : (S.d[key] || {});
           var scalarNewer = !ENTITY_CUTOVER && udAt[suffix] && g.maxAt && (new Date(udAt[suffix]).getTime() > new Date(g.maxAt).getTime() + 2000);
           if (scalarNewer) {
-            var parts0 = splitBucket(S.d[key] || {});
-            var payload0 = ENTITY_CUTOVER ? strippedScalar(S.d[key] || {}, parts0) : (S.d[key] || {});
-            entSnap[suffix] = { fields: snapFieldsFromSplit(parts0), scalarHash: hash53(canonStr(payload0)) };
+            var parts0 = splitBucket(base || {});
+            var payload0 = ENTITY_CUTOVER ? strippedScalar(base || {}, parts0) : (base || {});
+            stagedSnap[suffix] = { fields: snapFieldsFromSplit(parts0), scalarHash: hash53(canonStr(payload0)) };
             return;
           }
-          var cur = S.d[key] || {};
+          var cur = Object.assign({}, base);
           Object.keys(g.fields).forEach(function (f) {
             cur[f] = g.fields[f].slice().sort(function (a, b) { return (a.ord || 0) - (b.ord || 0); }).map(function (r) { return r.data; });
           });
-          S.d[key] = cur;
+          stagedD[key] = cur;
           var parts1 = splitBucket(cur);
           var payload1 = ENTITY_CUTOVER ? strippedScalar(cur, parts1) : cur;
-          entSnap[suffix] = { fields: snapFieldsFromPulled(g.fields), scalarHash: hash53(canonStr(payload1)) };
+          stagedSnap[suffix] = { fields: snapFieldsFromPulled(g.fields), scalarHash: hash53(canonStr(payload1)) };
         });
       } catch (e) { try { console.warn('[xamiy-cloud] entity pull failed', e); } catch (_) {} throw e; }
-      saveLocal();
       var br = await cl.from('bp_companies').select('*').eq('owner_id', id);
       if (br && br.error) throw br.error;
       var cloudCos = ((br && br.data) || []).map(function (r) { return r.data; }).filter(Boolean);
+      var stagedBP = null, stagedCompSnap = {}, stagedKnown = {};
       if (cloudCos.length) {
         var db = bpDBLocal();
         var byId = {};
         (db.companies || []).forEach(function (c) { byId[String(c.id)] = c; });
         cloudCos.forEach(function (c) { byId[String(c.id)] = c; });
         db.companies = Object.keys(byId).map(function (k) { return byId[k]; });
-        try { localStorage.setItem(BP_KEY, JSON.stringify(db)); } catch (e) {}
-        bpSnapshot = localStorage.getItem(BP_KEY) || '';
-        try { cloudCos.forEach(function (c) { if (c && c.id != null) { bpCompSnap[String(c.id)] = JSON.stringify(c); if (!bpKnown) bpKnown = {}; bpKnown[String(c.id)] = 1; } }); } catch (e) {}
+        stagedBP = db;
+        cloudCos.forEach(function (c) { if (c && c.id != null) { stagedCompSnap[String(c.id)] = JSON.stringify(c); stagedKnown[String(c.id)] = 1; } });
       }
-      try {
-        var mr = await cl.rpc('bp_list_member_companies');
-        if (mr && mr.error) throw mr.error;
-        var memberSnaps = Array.isArray(mr && mr.data) ? mr.data : [];
-        if (memberSnaps.length) {
-          var mdb = bpDBLocal();
-          var mbyId = {};
-          (mdb.companies || []).forEach(function (c) { mbyId[String(c.id)] = c; });
-          memberSnaps.forEach(function (item) {
-            if (!(item && item.company && item.company.id && item.employeeId)) return;
-            var snap = bpSanitizeMember(item.company, item.employeeId);
-            var existingCo = mbyId[String(snap.id)];
-            if (existingCo && existingCo.codeHash) return; // full owner copy wins
-            mbyId[String(snap.id)] = snap;
-          });
-          mdb.companies = Object.keys(mbyId).map(function (k) { return mbyId[k]; });
-          try { localStorage.setItem(BP_KEY, JSON.stringify(mdb)); } catch (e) {}
-          bpSnapshot = localStorage.getItem(BP_KEY) || '';
+      var mr = await cl.rpc('bp_list_member_companies');
+      if (mr && mr.error) throw mr.error;
+      var memberSnaps = Array.isArray(mr && mr.data) ? mr.data : [];
+      if (memberSnaps.length) {
+        var mdb = stagedBP || bpDBLocal();
+        var mbyId = {};
+        (mdb.companies || []).forEach(function (c) { mbyId[String(c.id)] = c; });
+        memberSnaps.forEach(function (item) {
+          if (!(item && item.company && item.company.id && item.employeeId)) return;
+          var snap = bpSanitizeMember(item.company, item.employeeId);
+          var existingCo = mbyId[String(snap.id)];
+          if (existingCo && existingCo.codeHash) return; // full owner copy wins
+          mbyId[String(snap.id)] = snap;
+        });
+        mdb.companies = Object.keys(mbyId).map(function (k) { return mbyId[k]; });
+        stagedBP = mdb;
+      }
+      // ---- phase 2: commit the staged state in one go ----
+      var u = existingU || nu;
+      if (existingU) Object.assign(existingU, nu); else S.users[em] = nu;
+      Object.keys(stagedD).forEach(function (k) { S.d[k] = stagedD[k]; });
+      entSnap = stagedSnap;
+      S.sess = em;
+      try { profSnap = JSON.stringify(Object.assign({}, profBodyOf(u, id, em, ''), { updated_at: '' })); } catch (e) {}
+      saveLocal();
+      if (stagedBP) {
+        try { localStorage.setItem(BP_KEY, JSON.stringify(stagedBP)); } catch (e) {}
+        bpSnapshot = localStorage.getItem(BP_KEY) || '';
+        Object.keys(stagedCompSnap).forEach(function (k) { bpCompSnap[k] = stagedCompSnap[k]; });
+        if (Object.keys(stagedKnown).length) {
+          if (!bpKnown) bpKnown = {};
+          Object.keys(stagedKnown).forEach(function (k) { bpKnown[k] = 1; });
         }
-      } catch (e) { throw e; }
+      }
       markSynced(em, id);
       return true;
     } catch (e) {
