@@ -19,6 +19,8 @@ FILES=(
   supabase/support_tickets.sql
   supabase/profiles_autocreate.sql
   supabase/admin_console.sql
+
+  supabase/storage_receipts.sql
 )
 
 run_psql() { psql -v ON_ERROR_STOP=1 "$@"; }
@@ -27,7 +29,7 @@ echo "== stubs (bare-Postgres Supabase environment) =="
 run_psql -f tests/schema-gate-stubs.sql >/dev/null
 
 for pass in 1 2; do
-  echo "== apply pass $pass (chain order: schema -> support_tickets -> profiles_autocreate -> admin_console) =="
+  echo "== apply pass $pass (chain order: schema -> support_tickets -> profiles_autocreate -> admin_console -> storage_receipts) =="
   for f in "${FILES[@]}"; do
     echo "-- $f"
     run_psql -f "$f" >/dev/null
