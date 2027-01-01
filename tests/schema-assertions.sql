@@ -447,4 +447,117 @@ begin
   end if;
 end $$;
 
+
+-- 18) Batch R (obs 6): referrals guard binds referrer to the code server-side;
+-- forged referrers and bogus codes are rejected (42501) and grant nothing.
+do $$
+declare
+  v_ref uuid := gen_random_uuid();
+  v_me uuid := gen_random_uuid();
+  v_other uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, email) values
+    (v_ref, 'gate-ref@test.dev'), (v_me, 'gate-me@test.dev'), (v_other, 'gate-other@test.dev');
+  update public.profiles set ref_code = 'RTESTCODE1' where id = v_ref;
+  grant usage on schema public, auth, storage to authenticated;
+  grant select, insert on public.referrals to authenticated;
+  grant select, insert, update on public.profiles to authenticated;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_me, 'email', 'gate-me@test.dev', 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    insert into public.referrals (code, referrer_id, referred_id, referred_email)
+    values ('RTESTCODE1', v_other, v_me, 'gate-me@test.dev');
+    raise exception 'schema gate: forged referrer accepted';
+  exception when sqlstate '42501' then null;
+  end;
+  begin
+    insert into public.referrals (code, referrer_id, referred_id, referred_email)
+    values ('NOPECODE99', v_ref, v_me, 'gate-me@test.dev');
+    raise exception 'schema gate: bogus referral code accepted';
+  exception when sqlstate '42501' then null;
+  end;
+  begin
+    insert into public.referrals (code, referrer_id, referred_id, referred_email)
+    values ('RTESTCODE1', v_ref, v_me, 'gate-other@test.dev');
+    raise exception 'schema gate: referred_email mismatch accepted';
+  exception when sqlstate '42501' then null;
+  end;
+  insert into public.referrals (code, referrer_id, referred_id, referred_email)
+  values ('RTESTCODE1', v_ref, v_me, 'gate-me@test.dev');
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{}', true);
+  if exists (select 1 from public.profiles where id = v_other and pro_until is not null) then
+    raise exception 'schema gate: forged referral granted a reward';
+  end if;
+  if not exists (select 1 from public.profiles where id = v_ref and pro_until > now() + interval '6 days') then
+    raise exception 'schema gate: legitimate referral reward missing';
+  end if;
+end $$;
+
+-- 19) Batch R (obs 8): redeem throttle is per-user - 20 wrong guesses with
+-- DIFFERENT codes lock the user (old per-code keys never accumulated).
+do $$
+declare
+  v_me uuid := gen_random_uuid();
+  v_shash text;
+  v_fails int;
+  i int;
+  r jsonb;
+begin
+  insert into auth.users (id, email) values (v_me, 'gate-redeem@test.dev');
+  v_shash := encode(extensions.digest(v_me::text, 'sha256'), 'hex');
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_me, 'email', 'gate-redeem@test.dev', 'role', 'authenticated')::text, true);
+  for i in 1..20 loop
+    r := public.redeem_code('BADGATE' || i);
+    if coalesce((r ->> 'ok')::boolean, false) then
+      raise exception 'schema gate: bogus redeem code accepted';
+    end if;
+  end loop;
+  select fails into v_fails from public.auth_throttle where secret_hash = v_shash;
+  if v_fails is distinct from 20 then
+    raise exception 'schema gate: per-user redeem throttle counter wrong: %', v_fails;
+  end if;
+  r := public.redeem_code('BADGATE99');
+  select fails into v_fails from public.auth_throttle where secret_hash = v_shash;
+  if v_fails is distinct from 20 then
+    raise exception 'schema gate: throttled redeem still increments: %', v_fails;
+  end if;
+  perform set_config('request.jwt.claims', '{}', true);
+end $$;
+
+-- 20) Batch R (obs 9): profiles INSERT guard rejects client-set subscription
+-- dates; the UPDATE branch already did. Plus referral_reward_apply carries
+-- the FOR UPDATE lock (obs 7 structure check; idempotency proven live).
+do $$
+declare
+  v_me uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, email) values (v_me, 'gate-ins@test.dev');
+  delete from public.profiles where id = v_me;
+  grant select, insert on public.profiles to authenticated;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_me, 'email', 'gate-ins@test.dev', 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    insert into public.profiles (id, email, pro_until)
+    values (v_me, 'gate-ins@test.dev', now() + interval '30 days');
+    raise exception 'schema gate: client-set pro_until accepted on INSERT';
+  exception when sqlstate '42501' then null;
+  end;
+  begin
+    insert into public.profiles (id, email, bp_trial_start)
+    values (v_me, 'gate-ins@test.dev', now());
+    raise exception 'schema gate: client-set bp_trial_start accepted on INSERT';
+  exception when sqlstate '42501' then null;
+  end;
+  insert into public.profiles (id, email) values (v_me, 'gate-ins@test.dev');
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{}', true);
+  if position('for update' in pg_get_functiondef('public.referral_reward_apply(uuid,integer,integer)'::regprocedure)) = 0 then
+    raise exception 'schema gate: referral_reward_apply missing FOR UPDATE';
+  end if;
+end $$;
+
 select 'SCHEMA ASSERTIONS PASSED' as result;

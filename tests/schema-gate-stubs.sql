@@ -30,12 +30,30 @@ create table if not exists auth.users (
   updated_at timestamptz not null default now()
 );
 
-create or replace function auth.uid() returns uuid
-language sql stable as $$ select null::uuid $$;
+-- JWT-claims-based auth helpers (Batch R): auth.uid()/jwt()/role() read the
+-- request.jwt.claims GUC exactly like Supabase, so gate assertions can run
+-- under SET LOCAL ROLE with a fabricated caller identity. With no claims
+-- set they return NULL/'{}' as before.
 create or replace function auth.jwt() returns jsonb
-language sql stable as $$ select '{}'::jsonb $$;
+language plpgsql stable as $$
+declare v_claims text := nullif(current_setting('request.jwt.claims', true), '');
+begin
+  if v_claims is null then return '{}'::jsonb; end if;
+  return v_claims::jsonb;
+exception when others then return '{}'::jsonb;
+end;
+$$;
+create or replace function auth.uid() returns uuid
+language plpgsql stable as $$
+declare v_sub text := auth.jwt() ->> 'sub';
+begin
+  if v_sub is null or v_sub = '' then return null; end if;
+  return v_sub::uuid;
+exception when others then return null;
+end;
+$$;
 create or replace function auth.role() returns text
-language sql stable as $$ select null::text $$;
+language sql stable as $$ select auth.jwt() ->> 'role' $$;
 
 -- storage schema (Batch Q): minimal buckets/objects + foldername() so
 -- supabase/storage_receipts.sql can be part of the gate chain.
