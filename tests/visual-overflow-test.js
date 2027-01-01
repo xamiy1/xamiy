@@ -519,6 +519,7 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     browser = null;
   } catch (e) {
     failures.push('harness: ' + e.message);
+    try { fs.appendFileSync(path.join(SHOTS, 'env.txt'), 'failures: ' + JSON.stringify(failures) + '\n'); } catch (_) {}
     console.log('FATAL', e.message);
     console.log('\nVISUAL OVERFLOW TEST FAILED (' + failures.length + ')');
     failures.forEach((f) => console.log('  - ' + f));
@@ -532,6 +533,7 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
   if (uniqPE.length) { fail('zero page errors', uniqPE.slice(0, 3).join(' | ')); }
   else ok('zero page errors');
 
+  try { fs.appendFileSync(path.join(SHOTS, 'env.txt'), 'failures: ' + JSON.stringify(failures) + '\npageErrors: ' + JSON.stringify([...new Set(pageErrors)].slice(0, 5)) + '\n'); } catch (_) {}
   console.log('\n' + (failures.length ? `VISUAL OVERFLOW TEST FAILED (${failures.length}):` : 'VISUAL OVERFLOW TEST ALL PASSED'));
   failures.forEach((f) => console.log('  - ' + f));
   process.exit(failures.length ? 1 : 0);
