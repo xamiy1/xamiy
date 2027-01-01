@@ -7,6 +7,7 @@
 // hashes from before the pepper deploy are accepted until they expire),
 // expire after 10 minutes, allow
 // 5 attempts, one code per 60s per email, max 5 codes/hour/email.
+// Batch N: per-source (20/h) and global (1000/h) send caps gate issuance first.
 // Responses are always 200 with {ok} so the client can read business errors;
 // unknown emails also return {ok:true} (no enumeration from here — the app
 // gates on registration before calling).
@@ -134,6 +135,19 @@ Deno.serve(async (req) => {
     // SHA-256 of a 6-digit code is offline-brute-forceable if the table leaks).
     // Verify still accepts legacy plain hashes until they expire.
     if (!OTP_PEPPER) return jsonRes({ ok: false, text: c.notConfig });
+    // Batch N (obs 55): per-source + global hourly send caps, checked before
+    // any user lookup. Source = last X-Forwarded-For entry (platform-appended
+    // real client IP). Capped requests get the same silent ok:true as unknown
+    // emails. RPC unreachable -> allow (per-email caps still apply downstream).
+    const xffParts = (req.headers.get('x-forwarded-for') || '').split(',');
+    const srcRaw = (xffParts[xffParts.length - 1] || req.headers.get('cf-connecting-ip') || '').trim();
+    const srcKey = srcRaw ? await sha256hex(srcRaw) : '';
+    const srcBump = async (k: string, limit: number): Promise<boolean> => {
+      const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/otp_source_bump', { method: 'POST', headers: H, body: JSON.stringify({ p_src: k, p_limit: limit }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      return r !== false;
+    };
+    if (srcKey && !(await srcBump(srcKey, 20))) return jsonRes({ ok: true });
+    if (!(await srcBump('global', 1000))) return jsonRes({ ok: true });
     // account must exist (silent ok otherwise — no enumeration from here)
     let found = false;
     for (let page = 1; page <= 3 && !found; page++) {
