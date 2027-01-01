@@ -557,3 +557,458 @@ create policy "owner manages members" on public.bp_members
   ) with check (
     exists (select 1 from public.bp_companies c where c.id = company_id and c.owner_id = auth.uid())
   );
+
+-- =====================================================================
+-- Batch D live mirror (2026-12-22) — generated from the live project
+-- inventory (information_schema columns/constraints, pg_policies,
+-- pg_indexes, pg_get_triggerdef) to close audit findings 4/26.
+-- DOCUMENTATION MIRROR: verify against a fresh pg_dump before applying
+-- to a new project. Live-applied migrations remain authoritative:
+-- bp_security_hardening.sql (Batch A), batch_c_security.sql (Batch C).
+-- =====================================================================
+
+-- ---------- ai_usage ----------
+create table if not exists public.ai_usage (
+  user_id uuid not null,
+  day date not null default CURRENT_DATE,
+  n integer not null default 0,
+  primary key (user_id, day)
+);
+alter table public.ai_usage enable row level security;
+drop policy if exists "ai usage own read" on public.ai_usage;
+create policy "ai usage own read" on public.ai_usage for select to authenticated
+  using ((auth.uid() = user_id));
+
+-- ---------- email_reports ----------
+create table if not exists public.email_reports (
+  user_id uuid not null,
+  recipient text not null,
+  freq text not null default 'weekly',
+  active boolean not null default true,
+  updated_at timestamptz not null default now(),
+  primary key (user_id)
+);
+alter table public.email_reports enable row level security;
+drop policy if exists "own email reports" on public.email_reports;
+create policy "own email reports" on public.email_reports for all to authenticated
+  using ((user_id = auth.uid())) with check ((user_id = auth.uid()));
+
+-- ---------- geo_cache ----------
+create table if not exists public.geo_cache (
+  ip_hash text not null,
+  city text not null default '',
+  region text not null default '',
+  country text not null default '',
+  cc text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (ip_hash)
+);
+alter table public.geo_cache enable row level security;
+-- No policies: service_role only (geo-info edge function).
+
+-- ---------- inbox_messages ----------
+create table if not exists public.inbox_messages (
+  id uuid not null default gen_random_uuid(),
+  user_id uuid not null,
+  title text not null default 'XAMİY',
+  body text not null default '',
+  url text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz,
+  primary key (id)
+);
+alter table public.inbox_messages enable row level security;
+drop policy if exists "inbox own read" on public.inbox_messages;
+create policy "inbox own read" on public.inbox_messages for select to authenticated
+  using ((auth.uid() = user_id));
+drop policy if exists "inbox own update" on public.inbox_messages;
+create policy "inbox own update" on public.inbox_messages for update to authenticated
+  using ((auth.uid() = user_id)) with check ((auth.uid() = user_id));
+create index if not exists inbox_user_read_idx on public.inbox_messages using btree (user_id, read_at);
+
+-- ---------- password_reset_codes ----------
+create table if not exists public.password_reset_codes (
+  id bigint not null, -- PK; sequence/identity managed on the live project
+  email text not null,
+  code_hash text not null,
+  attempts integer not null default 0,
+  expires_at timestamptz not null,
+  used boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key (id)
+);
+alter table public.password_reset_codes enable row level security;
+-- No policies: service_role only (password-reset-otp edge function).
+create index if not exists password_reset_codes_email_idx on public.password_reset_codes using btree (email, created_at desc);
+
+-- ---------- push_subscriptions ----------
+create table if not exists public.push_subscriptions (
+  id uuid not null default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  endpoint text not null unique,
+  subscription jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (id)
+);
+alter table public.push_subscriptions enable row level security;
+drop policy if exists "own push subscriptions" on public.push_subscriptions;
+create policy "own push subscriptions" on public.push_subscriptions for all to authenticated
+  using ((auth.uid() = user_id)) with check ((auth.uid() = user_id));
+create index if not exists push_subscriptions_user_idx on public.push_subscriptions using btree (user_id);
+
+-- ---------- redeem_codes ----------
+create table if not exists public.redeem_codes (
+  code text not null,
+  days integer not null default 30 check (days > 0 and days <= 3650),
+  used_by uuid,
+  used_at timestamptz,
+  note text,
+  created_at timestamptz not null default now(),
+  tier text not null default 'premium',
+  primary key (code)
+);
+alter table public.redeem_codes enable row level security;
+drop policy if exists "admins manage redeem codes" on public.redeem_codes;
+create policy "admins manage redeem codes" on public.redeem_codes for all to authenticated
+  using (is_xamiy_admin()) with check (is_xamiy_admin());
+
+-- ---------- referrals ----------
+create table if not exists public.referrals (
+  id uuid not null default gen_random_uuid(),
+  code text not null,
+  referrer_id uuid,
+  referred_id uuid not null unique,
+  referred_email text,
+  created_at timestamptz not null default now(),
+  primary key (id)
+);
+alter table public.referrals enable row level security;
+drop policy if exists "own referrals select" on public.referrals;
+create policy "own referrals select" on public.referrals for select to authenticated
+  using (((referrer_id = auth.uid()) or (referred_id = auth.uid())));
+drop policy if exists "own referrals insert" on public.referrals;
+create policy "own referrals insert" on public.referrals for insert to authenticated
+  with check (((referred_id = auth.uid()) and (referrer_id <> referred_id)));
+
+-- ---------- report_snapshots ----------
+create table if not exists public.report_snapshots (
+  user_id uuid not null,
+  week text not null,
+  summary jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, week)
+);
+alter table public.report_snapshots enable row level security;
+drop policy if exists "own report snapshots" on public.report_snapshots;
+create policy "own report snapshots" on public.report_snapshots for all to authenticated
+  using ((user_id = auth.uid())) with check ((user_id = auth.uid()));
+
+-- ---------- shared_snapshots ----------
+create table if not exists public.shared_snapshots (
+  id uuid not null default gen_random_uuid(),
+  owner_id uuid not null,
+  token text not null unique,
+  title text,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz,
+  primary key (id)
+);
+alter table public.shared_snapshots enable row level security;
+drop policy if exists "shared snapshots owner write" on public.shared_snapshots;
+create policy "shared snapshots owner write" on public.shared_snapshots for all to authenticated
+  using ((owner_id = auth.uid())) with check ((owner_id = auth.uid()));
+
+-- ---------- sync_rows ----------
+create table if not exists public.sync_rows (
+  user_id uuid not null,
+  bucket text not null default '',
+  field text not null,
+  row_id text not null,
+  ord integer not null default 0,
+  hash text not null default '',
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, bucket, field, row_id)
+);
+alter table public.sync_rows enable row level security;
+drop policy if exists "sync_rows own all" on public.sync_rows;
+create policy "sync_rows own all" on public.sync_rows for all to authenticated
+  using ((auth.uid() = user_id)) with check ((auth.uid() = user_id));
+drop policy if exists "sync_rows member read" on public.sync_rows;
+create policy "sync_rows member read" on public.sync_rows for select to authenticated
+  using (exists (select 1 from workspace_members m
+    where ((m.owner_id = sync_rows.user_id) and (m.member_email = (auth.jwt() ->> 'email'::text)))));
+create index if not exists sync_rows_pull_idx on public.sync_rows using btree (user_id, bucket, field, ord);
+
+-- ---------- workspace_members ----------
+create table if not exists public.workspace_members (
+  id uuid not null default gen_random_uuid(),
+  owner_id uuid not null,
+  owner_email text,
+  member_email text not null,
+  role text not null default 'viewer',
+  created_at timestamptz not null default now(),
+  primary key (id)
+);
+alter table public.workspace_members enable row level security;
+drop policy if exists "wm owner all" on public.workspace_members;
+create policy "wm owner all" on public.workspace_members for all to authenticated
+  using ((owner_id = auth.uid())) with check ((owner_id = auth.uid()));
+drop policy if exists "wm member read" on public.workspace_members;
+create policy "wm member read" on public.workspace_members for select to authenticated
+  using ((member_email = (auth.jwt() ->> 'email'::text)));
+
+-- ---------- xamiy_admins ----------
+create table if not exists public.xamiy_admins (
+  email text not null,
+  primary key (email)
+);
+alter table public.xamiy_admins enable row level security;
+-- No policies: read only through is_xamiy_admin() / service_role.
+
+-- ---------- triggers (live, pg_get_triggerdef 2026-12-22) ----------
+create trigger referrals_reward after insert on public.referrals
+  for each row execute function reward_referrer();
+create trigger support_tickets_rate_guard_trg before insert on public.support_tickets
+  for each row execute function support_tickets_rate_guard();
+create trigger trg_bp_companies_touch before update on public.bp_companies
+  for each row execute function touch_updated_at();
+create trigger trg_bp_unique_member_keys before insert or update on public.bp_companies
+  for each row execute function bp_assert_unique_member_keys();
+create trigger trg_profiles_touch before update on public.profiles
+  for each row execute function touch_updated_at();
+create trigger trg_user_data_touch before update on public.user_data
+  for each row execute function touch_updated_at();
+create trigger user_data_webhook after insert or update on public.user_data
+  for each row execute function xamiy_webhook_fire();
+
+-- ---------- functions: live mirror (pg_get_functiondef, 2026-12-22) ----------
+CREATE OR REPLACE FUNCTION public.email_registered(p_email text)
+ RETURNS boolean
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'auth'
+AS $function$
+  select exists(select 1 from auth.users where lower(email) = lower(trim(p_email)));
+$function$;
+
+CREATE OR REPLACE FUNCTION public.is_xamiy_admin()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$ SELECT coalesce(auth.role(),'anon')='service_role' OR EXISTS (SELECT 1 FROM public.xamiy_admins WHERE email=lower(coalesce(auth.jwt()->>'email',''))) $function$;
+
+CREATE OR REPLACE FUNCTION public.rls_auto_enable()
+ RETURNS event_trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+DECLARE
+  cmd record;
+BEGIN
+  FOR cmd IN
+    SELECT *
+    FROM pg_event_trigger_ddl_commands()
+    WHERE command_tag IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+      AND object_type IN ('table','partitioned table')
+  LOOP
+     IF cmd.schema_name IS NOT NULL AND cmd.schema_name IN ('public') AND cmd.schema_name NOT IN ('pg_catalog','information_schema') AND cmd.schema_name NOT LIKE 'pg_toast%' AND cmd.schema_name NOT LIKE 'pg_temp%' THEN
+      BEGIN
+        EXECUTE format('alter table if exists %s enable row level security', cmd.object_identity);
+        RAISE LOG 'rls_auto_enable: enabled RLS on %', cmd.object_identity;
+      EXCEPTION
+        WHEN OTHERS THEN
+          RAISE LOG 'rls_auto_enable: failed to enable RLS on %', cmd.object_identity;
+          RAISE;
+      END;
+     ELSE
+        RAISE LOG 'rls_auto_enable: skip % (either system schema or not in enforced list: %.)', cmd.object_identity, cmd.schema_name;
+     END IF;
+  END LOOP;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.wipe_bp_trial()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$ DECLARE v_uid uuid:=auth.uid(); v record; v_deadline timestamptz; BEGIN IF v_uid IS NULL THEN RETURN jsonb_build_object('ok',false,'error','auth'); END IF; SELECT plan, pro_until, bp_trial_start, bp_trial_wiped INTO v FROM public.profiles WHERE id=v_uid; IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'error','noprofile'); END IF; IF v.bp_trial_start IS NULL THEN RETURN jsonb_build_object('ok',false,'error','notrial'); END IF; IF coalesce(v.bp_trial_wiped,false) THEN RETURN jsonb_build_object('ok',true,'already',true); END IF; v_deadline:=v.bp_trial_start+interval '3 days'+interval '12 hours'; IF now()<=v_deadline THEN RETURN jsonb_build_object('ok',false,'error','stilltrial'); END IF; IF coalesce(v.pro_until,now())>now() AND v.plan IN ('medium','premium') THEN RETURN jsonb_build_object('ok',false,'error','qualified'); END IF; BEGIN DELETE FROM public.bp_members WHERE company_id IN (SELECT id FROM public.bp_companies WHERE owner_id=v_uid); EXCEPTION WHEN OTHERS THEN NULL; END; DELETE FROM public.bp_companies WHERE owner_id=v_uid; UPDATE public.profiles SET bp_trial_wiped=true WHERE id=v_uid; RETURN jsonb_build_object('ok',true,'wiped',true); END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_gen_codes(p_days integer, p_count integer, p_note text DEFAULT ''::text, p_tier text DEFAULT 'premium'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE letters text:='ABCDEFGHJKMNPQRSTUVWXYZ'; digits text:='23456789'; symbols text:='#@%*!';
+  a text[]; v_code text; v_out jsonb:='[]'::jsonb; k int; s int; j int; tries int; tmp text; v_tier text:=lower(coalesce(nullif(p_tier,''),'premium'));
+BEGIN
+  IF NOT public.is_xamiy_admin() THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+  IF p_count<1 OR p_count>100 THEN RAISE EXCEPTION 'count must be 1..100' USING ERRCODE='22023'; END IF;
+  IF p_days<1 OR p_days>3650 THEN RAISE EXCEPTION 'days must be 1..3650' USING ERRCODE='22023'; END IF;
+  IF v_tier NOT IN ('normal','medium','premium') THEN RAISE EXCEPTION 'bad tier' USING ERRCODE='22023'; END IF;
+  FOR k IN 1..p_count LOOP
+    tries:=0;
+    LOOP
+      tries:=tries+1; a:=ARRAY[]::text[];
+      a:=array_append(a, substr(symbols,1+(get_byte(gen_random_bytes(1),0)%length(symbols)),1));
+      FOR s IN 1..2 LOOP a:=array_append(a, substr(digits,1+(get_byte(gen_random_bytes(1),0)%length(digits)),1)); END LOOP;
+      FOR s IN 1..21 LOOP a:=array_append(a, substr(letters,1+(get_byte(gen_random_bytes(1),0)%length(letters)),1)); END LOOP;
+      FOR s IN REVERSE 24..2 LOOP j:=1+(get_byte(gen_random_bytes(1),0)%s); tmp:=a[s]; a[s]:=a[j]; a[j]:=tmp; END LOOP;
+      SELECT string_agg(x,'') INTO v_code FROM unnest(a) AS x;
+      BEGIN
+        INSERT INTO public.redeem_codes(code,days,tier,note) VALUES(v_code,p_days,v_tier,nullif(p_note,''));
+        EXIT;
+      EXCEPTION WHEN unique_violation THEN
+        IF tries>10 THEN RAISE EXCEPTION 'code collision' USING ERRCODE='40000'; END IF;
+      END;
+    END LOOP;
+    v_out:=v_out||jsonb_build_array(v_code);
+  END LOOP;
+  RETURN v_out;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_list_codes()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+DECLARE v jsonb;
+BEGIN
+  IF NOT public.is_xamiy_admin() THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+  SELECT coalesce(jsonb_agg(row_to_json(t) ORDER BY t.created_at DESC),'[]'::jsonb) INTO v FROM (
+    SELECT rc.code, rc.days, rc.tier, rc.note, rc.created_at, rc.used_at, p.email AS used_email,
+      CASE WHEN rc.used_by IS NULL THEN 'free' ELSE 'used' END AS status
+    FROM public.redeem_codes rc LEFT JOIN public.profiles p ON p.id=rc.used_by
+    ORDER BY rc.created_at DESC LIMIT 500) t;
+  RETURN v;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_revoke_code(p_code text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE v_code text:=upper(trim(coalesce(p_code,''))); n int;
+BEGIN
+  IF NOT public.is_xamiy_admin() THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+  DELETE FROM public.redeem_codes WHERE code=v_code AND used_by IS NULL;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n>0 THEN RETURN jsonb_build_object('ok',true); END IF;
+  IF EXISTS (SELECT 1 FROM public.redeem_codes WHERE code=v_code) THEN RETURN jsonb_build_object('ok',false,'error','used'); END IF;
+  RETURN jsonb_build_object('ok',false,'error','invalid');
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_stats()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF NOT public.is_xamiy_admin() THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
+  RETURN jsonb_build_object(
+    'users',(SELECT count(*) FROM public.profiles),
+    'proActive',(SELECT count(*) FROM public.profiles WHERE pro_until>now()),
+    'proExpired',(SELECT count(*) FROM public.profiles WHERE pro_until IS NOT NULL AND pro_until<=now()),
+    'free',(SELECT count(*) FROM public.profiles WHERE pro_until IS NULL),
+    'codesFree',(SELECT count(*) FROM public.redeem_codes WHERE used_by IS NULL),
+    'codesUsed',(SELECT count(*) FROM public.redeem_codes WHERE used_by IS NOT NULL),
+    'new30',(SELECT count(*) FROM auth.users WHERE created_at>now()-interval '30 days'));
+END $function$;
+CREATE OR REPLACE FUNCTION public.admin_cancel_user(p_uid uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$ BEGIN IF NOT public.is_xamiy_admin() THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF; IF p_uid IS NULL THEN RAISE EXCEPTION 'uid required' USING ERRCODE='22023'; END IF; INSERT INTO public.profiles(id, email, plan, pro_until, plan_since) SELECT p_uid, coalesce((SELECT email FROM auth.users WHERE id=p_uid),'xamiy-'||p_uid::text||'@local'), 'free', NULL, NULL ON CONFLICT (id) DO UPDATE SET plan='free', pro_until=NULL, plan_since=NULL; RETURN jsonb_build_object('ok',true); END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_extend_user(p_uid uuid, p_days integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$ DECLARE v_until timestamptz; v_since timestamptz; BEGIN IF NOT public.is_xamiy_admin() THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF; IF p_days<1 OR p_days>3650 THEN RAISE EXCEPTION 'days must be 1..3650' USING ERRCODE='22023'; END IF; INSERT INTO public.profiles(id, email, plan, pro_until, plan_since, bp_trial_start) SELECT p_uid, coalesce((SELECT email FROM auth.users WHERE id=p_uid),'xamiy-'||p_uid::text||'@local'), 'premium', now() + make_interval(days=>p_days), now(), NULL ON CONFLICT (id) DO UPDATE SET pro_until = greatest(now(), coalesce(public.profiles.pro_until, now())) + make_interval(days=>p_days), plan = CASE WHEN public.profiles.plan IN ('normal','medium','premium') THEN public.profiles.plan ELSE 'premium' END, plan_since = CASE WHEN coalesce(public.profiles.pro_until,now())<=now() THEN now() ELSE coalesce(public.profiles.plan_since,now()) END, bp_trial_start = CASE WHEN public.profiles.bp_trial_start IS NOT NULL THEN public.profiles.bp_trial_start WHEN public.profiles.plan='normal' THEN now() ELSE public.profiles.bp_trial_start END RETURNING pro_until, plan_since INTO v_until, v_since; RETURN jsonb_build_object('ok',true,'until',v_until,'since',v_since); END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_list_users(p_q text DEFAULT ''::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$ DECLARE v jsonb; BEGIN IF NOT public.is_xamiy_admin() THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF; SELECT coalesce(jsonb_agg(row_to_json(t) ORDER BY t.joined_at DESC),'[]'::jsonb) INTO v FROM ( SELECT p.id::text AS id, coalesce(p.email,u.email) AS email, p.name, p.plan, p.pro_until, p.plan_since, p.locked, p.bp_trial_start, u.created_at AS joined_at, CASE WHEN p.pro_until IS NULL THEN NULL ELSE floor(extract(epoch FROM (p.pro_until-now()))/86400)::int END AS days_left, (SELECT max(rc.used_at) FROM public.redeem_codes rc WHERE rc.used_by=p.id) AS pro_since, (SELECT count(*) FROM public.redeem_codes rc WHERE rc.used_by=p.id) AS codes_used, (SELECT count(*) FROM public.referrals r WHERE r.referrer_id=p.id) AS refs_signups, (SELECT count(*) FROM public.referrals r WHERE r.referrer_id=p.id AND EXISTS (SELECT 1 FROM public.redeem_codes rc WHERE rc.used_by=r.referred_id)) AS refs_buyers FROM public.profiles p LEFT JOIN auth.users u ON u.id=p.id WHERE coalesce(p_q,'')='' OR coalesce(p.email,u.email,'') ILIKE '%'||p_q||'%' LIMIT 500) t; RETURN v; END $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_lock_user(p_uid uuid, p_locked boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$ DECLARE v_locked boolean; BEGIN IF NOT public.is_xamiy_admin() THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF; IF p_uid IS NULL THEN RAISE EXCEPTION 'uid required' USING ERRCODE='22023'; END IF; INSERT INTO public.profiles(id, email, locked) SELECT p_uid, coalesce((SELECT email FROM auth.users WHERE id=p_uid),'xamiy-'||p_uid::text||'@local'), coalesce(p_locked,true) ON CONFLICT (id) DO UPDATE SET locked=EXCLUDED.locked RETURNING locked INTO v_locked; RETURN jsonb_build_object('ok',true,'locked',v_locked); END $function$;
+CREATE OR REPLACE FUNCTION public.admin_gift_user(p_uid uuid, p_tier text, p_days integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$ DECLARE v_cur record; v_newrank int; v_currank int; v_plan text; v_until timestamptz; v_since timestamptz; v_trial timestamptz; BEGIN IF NOT public.is_xamiy_admin() THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF; IF p_tier NOT IN ('normal','medium','premium') THEN RAISE EXCEPTION 'invalid tier' USING ERRCODE='22023'; END IF; IF p_days<1 OR p_days>3650 THEN RAISE EXCEPTION 'days must be 1..3650' USING ERRCODE='22023'; END IF; v_newrank:=CASE p_tier WHEN 'normal' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END; SELECT * INTO v_cur FROM public.profiles WHERE id=p_uid; v_currank:=0; IF FOUND AND coalesce(v_cur.pro_until,now())>now() THEN v_currank:=CASE WHEN v_cur.plan='normal' THEN 1 WHEN v_cur.plan='medium' THEN 2 WHEN v_cur.plan IN ('premium','pro') THEN 3 ELSE 3 END; END IF; IF v_currank>=v_newrank AND v_currank>0 THEN v_plan:=CASE WHEN v_cur.plan='normal' THEN 'normal' WHEN v_cur.plan='medium' THEN 'medium' ELSE 'premium' END; v_until:=greatest(now(),v_cur.pro_until)+make_interval(days=>p_days); v_since:=coalesce(v_cur.plan_since,now()); ELSE v_plan:=p_tier; v_until:=now()+make_interval(days=>p_days); v_since:=now(); END IF; v_trial:=CASE WHEN v_plan='normal' AND (NOT FOUND OR v_cur.bp_trial_start IS NULL) THEN now() WHEN FOUND THEN v_cur.bp_trial_start ELSE NULL END; INSERT INTO public.profiles(id, email, plan, pro_until, plan_since, bp_trial_start) SELECT p_uid, coalesce((SELECT email FROM auth.users WHERE id=p_uid),'xamiy-'||p_uid::text||'@local'), v_plan, v_until, v_since, v_trial ON CONFLICT (id) DO UPDATE SET plan=v_plan, pro_until=v_until, plan_since=v_since, bp_trial_start=v_trial; RETURN jsonb_build_object('ok',true,'plan',v_plan,'until',v_until,'since',v_since); END $function$;
+
+CREATE OR REPLACE FUNCTION public.my_referral_details()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$ DECLARE v_uid uuid:=auth.uid(); v_s int; v_b int; v_done boolean; v_list jsonb; BEGIN IF v_uid IS NULL THEN RETURN jsonb_build_object('ok',false,'error','auth'); END IF; SELECT count(*) INTO v_s FROM public.referrals WHERE referrer_id=v_uid; SELECT count(DISTINCT r.referred_id) INTO v_b FROM public.referrals r WHERE r.referrer_id=v_uid AND EXISTS (SELECT 1 FROM public.redeem_codes rc WHERE rc.used_by=r.referred_id); SELECT coalesce(ref_reward_done,false) INTO v_done FROM public.profiles WHERE id=v_uid; SELECT coalesce(jsonb_agg(row_to_json(t) ORDER BY t.at DESC),'[]'::jsonb) INTO v_list FROM (SELECT r.referred_email AS email, r.created_at AS at, EXISTS (SELECT 1 FROM public.redeem_codes rc WHERE rc.used_by=r.referred_id) AS bought FROM public.referrals r WHERE r.referrer_id=v_uid ORDER BY r.created_at DESC LIMIT 200) t; RETURN jsonb_build_object('ok',true,'signups',v_s,'buyers',v_b,'rewarded',coalesce(v_done,false),'list',v_list); END $function$;
+
+CREATE OR REPLACE FUNCTION public.redeem_code(p_code text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$ DECLARE v_uid uuid := auth.uid(); v record; v_until timestamptz; v_since timestamptz; v_code text := upper(trim(coalesce(p_code,''))); n int; v_tier text; v_locked boolean; v_ref uuid; v_rw jsonb; v_shash text; v_fails int := 0; BEGIN IF v_uid IS NULL THEN RETURN jsonb_build_object('ok',false,'error','auth'); END IF; IF v_code='' THEN RETURN jsonb_build_object('ok',false,'error','invalid'); END IF; SELECT locked INTO v_locked FROM public.profiles WHERE id=v_uid; IF coalesce(v_locked,false) THEN RETURN jsonb_build_object('ok',false,'error','locked'); END IF; v_shash := encode(extensions.digest(v_uid::text || ':' || v_code, 'sha256'), 'hex'); delete from public.auth_throttle where window_start < now() - interval '2 hours'; select fails into v_fails from public.auth_throttle where secret_hash = v_shash; IF coalesce(v_fails,0) >= 20 THEN perform pg_sleep(2); RETURN jsonb_build_object('ok',false,'error','invalid'); END IF; SELECT * INTO v FROM public.redeem_codes WHERE code=v_code FOR UPDATE; IF NOT FOUND THEN insert into public.auth_throttle(secret_hash, fails, window_start) values (v_shash, 1, now()) on conflict (secret_hash) do update set fails = public.auth_throttle.fails + 1; RETURN jsonb_build_object('ok',false,'error','invalid'); END IF; IF v.used_by IS NOT NULL THEN RETURN jsonb_build_object('ok',false,'error','used'); END IF; UPDATE public.redeem_codes SET used_by=v_uid, used_at=now() WHERE code=v.code AND used_by IS NULL; GET DIAGNOSTICS n=ROW_COUNT; IF n=0 THEN RETURN jsonb_build_object('ok',false,'error','used'); END IF; v_tier:=coalesce(nullif(v.tier,''),'premium'); IF v_tier NOT IN ('normal','medium','premium') THEN v_tier:='premium'; END IF; INSERT INTO public.profiles(id, email, plan, pro_until, plan_since, bp_trial_start) VALUES (v_uid, coalesce(auth.jwt()->>'email','xamiy-'||v_uid::text||'@local'), v_tier, now() + make_interval(days=>v.days), now(), CASE WHEN v_tier='normal' THEN now() ELSE NULL END) ON CONFLICT (id) DO UPDATE SET plan=v_tier, plan_since = CASE WHEN coalesce(public.profiles.pro_until,now())<=now() OR public.profiles.plan IS DISTINCT FROM v_tier THEN now() ELSE coalesce(public.profiles.plan_since,now()) END, bp_trial_start = CASE WHEN public.profiles.bp_trial_start IS NOT NULL THEN public.profiles.bp_trial_start WHEN v_tier='normal' THEN now() ELSE public.profiles.bp_trial_start END, pro_until = greatest(now(), coalesce(public.profiles.pro_until,now())) + make_interval(days=>v.days) RETURNING pro_until, plan_since INTO v_until, v_since; SELECT referrer_id INTO v_ref FROM public.referrals WHERE referred_id=v_uid ORDER BY created_at DESC LIMIT 1; IF v_ref IS NOT NULL THEN SELECT public.referral_reward_apply(v_ref,100,75) INTO v_rw; END IF; delete from public.auth_throttle where secret_hash = v_shash; RETURN jsonb_build_object('ok',true,'days',v.days,'tier',v_tier,'until',v_until,'since',v_since,'refReward',coalesce(v_rw->>'ok','false')); END $function$;
+CREATE OR REPLACE FUNCTION public.referral_referrer(p_code text)
+ RETURNS uuid
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$ select id from public.profiles where ref_code = p_code limit 1 $function$;
+
+CREATE OR REPLACE FUNCTION public.referral_reward_apply(p_referrer uuid, p_need_s integer, p_need_b integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$ DECLARE v_signups int; v_buyers int; v_prof record; v_until timestamptz; BEGIN IF p_referrer IS NULL THEN RETURN jsonb_build_object('ok',false,'error','noreferrer'); END IF; SELECT plan, pro_until, plan_since, ref_reward_done INTO v_prof FROM public.profiles WHERE id=p_referrer; IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'error','noprofile'); END IF; IF coalesce(v_prof.ref_reward_done,false) THEN RETURN jsonb_build_object('ok',false,'error','already'); END IF; SELECT count(*) INTO v_signups FROM public.referrals WHERE referrer_id=p_referrer; IF v_signups < p_need_s THEN RETURN jsonb_build_object('ok',false,'signups',v_signups,'buyers',0); END IF; SELECT count(DISTINCT r.referred_id) INTO v_buyers FROM public.referrals r WHERE r.referrer_id=p_referrer AND EXISTS (SELECT 1 FROM public.redeem_codes rc WHERE rc.used_by=r.referred_id); IF v_buyers < p_need_b THEN RETURN jsonb_build_object('ok',false,'signups',v_signups,'buyers',v_buyers); END IF; UPDATE public.profiles SET ref_reward_done=true, plan='premium', plan_since = CASE WHEN coalesce(pro_until,now())<=now() OR plan IS DISTINCT FROM 'premium' THEN now() ELSE coalesce(plan_since,now()) END, pro_until = greatest(now(), coalesce(pro_until,now())) + interval '365 days' WHERE id=p_referrer RETURNING pro_until INTO v_until; RETURN jsonb_build_object('ok',true,'signups',v_signups,'buyers',v_buyers,'until',v_until); END $function$;
+
+CREATE OR REPLACE FUNCTION public.reward_referrer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$ begin update public.profiles set pro_until = greatest(coalesce(pro_until, now()), now()) + interval '7 days' where id = new.referrer_id; return new; end; $function$;
+
+CREATE OR REPLACE FUNCTION public.xamiy_webhook_fire()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'net'
+AS $function$
+declare p record; payload text; sig text;
+begin
+  begin
+    select webhook_url, webhook_secret into p from public.profiles where id = new.user_id;
+    if p.webhook_url is not null and p.webhook_url <> '' then
+      payload := json_build_object('event', 'user_data.' || TG_OP, 'user_id', new.user_id, 'bucket', new.bucket, 'at', now())::text;
+      sig := case when p.webhook_secret is not null and p.webhook_secret <> '' then encode(hmac(convert_to(payload, 'UTF8'), convert_to(p.webhook_secret, 'UTF8'), 'sha256'), 'hex') else '' end;
+      perform net.http_post(url := p.webhook_url, headers := jsonb_build_object('Content-Type', 'application/json', 'x-xamiy-signature', sig, 'x-xamiy-event', 'user_data.' || TG_OP), body := payload::jsonb);
+    end if;
+  exception when others then
+    null;
+  end;
+  return new;
+end;
+$function$;

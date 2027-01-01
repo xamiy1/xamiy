@@ -75,7 +75,7 @@ $('#menu').innerHTML=ic('menu');const _tmIco=$('#tmThemeIco');if(_tmIco)_tmIco.i
 try{tmFill()}catch(e){}
 $('#pc').innerHTML=curOpts(U()?.cur||'USD');save()}
 function refresh(){applyP();if(!$('#app').hidden){sideR();nav(cur)}if(!ov.hidden)rA()}
-const tl=()=>{S.p.lang=S.p.lang=='ar'?'en':S.p.lang=='en'?'tr':S.p.lang=='tr'?'fr':'ar';refresh()},tth=()=>{S.p.theme=S.p.theme=='dark'?'light':'dark';refresh()};
+const tl=()=>{S.p.lang=S.p.lang=='ar'?'en':'ar';refresh()},tth=()=>{S.p.theme=S.p.theme=='dark'?'light':'dark';refresh()};
 const CUR=(Intl.supportedValuesOf?Intl.supportedValuesOf('currency'):['USD','EUR','TRY','SAR','AED','EGP','GBP','JPY']);
 function curOpts(sel){let dn;try{dn=new Intl.DisplayNames([S.p.lang],{type:'currency'})}catch(e){dn={of:c=>c}}return CUR.map(c=>`<option value="${c}" ${c==sel?'selected':''}>${c} — ${dn.of(c)}</option>`).join('')}
 const chip='<svg class="chip" viewBox="0 0 48 36" aria-hidden="true"><rect width="48" height="36" rx="7" fill="#e8c978"/><path d="M0 12h48M0 24h48M16 0v36M32 0v36" stroke="#a9852f" stroke-width="1.5" fill="none"/></svg>';
