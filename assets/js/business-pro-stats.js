@@ -17,7 +17,7 @@ const since = () => (state.period === '0' ? -Infinity : monthKey(new Date()) - N
 const inPeriod = (date) => { const k = monthKey(date); return k >= since() && k <= monthKey(new Date()); };
 const group = (items, label, amount) => {
   const out = new Map();
-  items.forEach((x) => { const k = label(x); if (k) out.set(k, (out.get(k) || 0) + amount(x)); });
+  items.forEach((x) => { const k = label(x); if (k) out.set(k, (out.get(k) || 0) + (amount(x) || 0)); });
   return [...out].map(([label, v]) => ({ label, v })).sort((a, b) => b.v - a.v);
 };
 // Keep charts readable: the largest entries, the rest folded into "other".
@@ -38,7 +38,7 @@ function real() {
   const company = co(), ledger = C.ledger(company).filter((x) => inPeriod(x.date));
   const rows = allTools().flatMap((t) => t.rows.map((r) => ({ t, r }))).filter((x) => inPeriod(C.rowDate(x.t, x.r)));
   const income = ledger.filter((x) => x.kind === 'in'), spending = ledger.filter((x) => x.kind === 'out');
-  const sum = (list) => list.reduce((s, x) => s + x.amount, 0);
+  const sum = (list) => list.reduce((s, x) => s + (x.amount || 0), 0);
   const first = state.period === '0' ? Math.min(monthKey(new Date()) - 5, ...ledger.map((x) => monthKey(x.date))) : monthKey(new Date()) - Math.max(5, Number(state.period) - 1);
   const months = [];
   for (let k = Math.max(first, monthKey(new Date()) - 23); k <= monthKey(new Date()); k++) {
@@ -47,7 +47,7 @@ function real() {
   }
   const signs = allTools().flatMap((t) => t.rows.flatMap((r) => r.signs || [])).filter((s) => inPeriod(new Date(s.at)));
   return {
-    income: sum(income), spending: sum(spending), operations: income.length + spending.length, sales: income.length, months,
+    income: sum(income), spending: sum(spending), operations: income.length + spending.length, rateMissing: ledger.filter((x) => x.rateMissing).length, sales: income.length, months,
     incomeBy: group(income, (x) => x.tool.name, (x) => x.amount),
     spendingBy: group(spending, (x) => x.tool.name, (x) => x.amount),
     items: group(income, (x) => picked(x, false), (x) => x.amount),
@@ -187,6 +187,7 @@ function plReport() {
     return { inc, sp, ti: sum(inc), ts: sum(sp), net: sum(inc) - sum(sp) };
   };
   const cur = agg(a, b), prev = agg(pa, pb);
+  const missN = led.filter((e) => e.rateMissing && inRange(e, a, b)).length;
   const rows = [];
   const sec = (list, pList) => {
     const pm = Object.fromEntries(pList.map((r) => [r.label, r.v]));
@@ -200,7 +201,7 @@ function plReport() {
   rows.push({ c: [T('المصروفات', 'Expenses'), '', '', ''], num: [] });
   sec(cur.sp, prev.sp);
   rows.push({ c: [T('إجمالي المصروفات', 'Total expenses'), cur.ts, prev.ts, chgStr(cur.ts, prev.ts)], num: [1, 2] });
-  return { title: T('قائمة الأرباح والخسائر', 'Profit and loss statement'), heads: [T('البند', 'Item'), T('الفترة الحالية', 'Current period'), T('الفترة السابقة', 'Previous period'), T('التغير', 'Change')], rows, tots: { c: [T('صافي الربح', 'Net profit'), cur.net, prev.net, chgStr(cur.net, prev.net)], num: [1, 2] }, note: T('الفترة السابقة بنفس طول الفترة الحالية مباشرة قبلها.', 'The previous period is the same length, immediately before.') };
+  return { title: T('قائمة الأرباح والخسائر', 'Profit and loss statement'), heads: [T('البند', 'Item'), T('الفترة الحالية', 'Current period'), T('الفترة السابقة', 'Previous period'), T('التغير', 'Change')], rows, tots: { c: [T('صافي الربح', 'Net profit'), cur.net, prev.net, chgStr(cur.net, prev.net)], num: [1, 2] }, note: T('الفترة السابقة بنفس طول الفترة الحالية مباشرة قبلها.', 'The previous period is the same length, immediately before.') + (missN ? ' ' + T('استُبعد ' + missN + ' سجل من الفترة الحالية لغياب سعر الصرف.', missN + ' records were excluded from the current period for missing exchange rates.') : '') };
 }
 function partyList(kind) {
   const names = new Set();
@@ -216,14 +217,15 @@ function acctReport() {
   let bal = 0;
   const rows = entries.map((x) => {
     const isIn = x.kind === 'in';
-    const debit = kind === 'client' ? (isIn ? x.amount : 0) : (isIn ? x.amount : 0);
-    const credit = kind === 'client' ? (isIn ? 0 : x.amount) : (isIn ? x.amount : 0);
+    const debit = kind === 'client' ? (isIn ? x.amount || 0 : 0) : (isIn ? x.amount || 0 : 0);
+    const credit = kind === 'client' ? (isIn ? 0 : x.amount || 0) : (isIn ? x.amount || 0 : 0);
     bal += kind === 'client' ? debit - credit : credit - debit;
     const label = plain(x.tool, x.row, x.tool.fields[0]) || x.tool.name;
     return { c: [isoOf(x.date), `${label} · ${x.tool.name}`, debit || '', credit || '', bal], num: [2, 3, 4] };
   });
+  const missN = entries.filter((x) => x.rateMissing).length;
   const totD = rows.reduce((s2, r) => s2 + (r.c[2] || 0), 0), totC = rows.reduce((s2, r) => s2 + (r.c[3] || 0), 0);
-  return { title: T('كشف حساب', 'Statement of account') + ' — ' + (kind === 'client' ? T('عميل', 'Client') : T('مورد', 'Supplier')) + ': ' + p, heads: [T('التاريخ', 'Date'), T('البيان', 'Description'), T('مدين', 'Debit'), T('دائن', 'Credit'), T('الرصيد', 'Balance')], rows, tots: { c: [T('الإجمالي', 'Totals'), '', totD, totC, bal], num: [2, 3, 4] }, parties, kind };
+  return { title: T('كشف حساب', 'Statement of account') + ' — ' + (kind === 'client' ? T('عميل', 'Client') : T('مورد', 'Supplier')) + ': ' + p, heads: [T('التاريخ', 'Date'), T('البيان', 'Description'), T('مدين', 'Debit'), T('دائن', 'Credit'), T('الرصيد', 'Balance')], rows, tots: { c: [T('الإجمالي', 'Totals'), '', totD, totC, bal], num: [2, 3, 4] }, parties, kind, note: missN ? T('استُبعد ' + missN + ' سجل لغياب سعر الصرف من الرصيد.', missN + ' records excluded from the balance for missing exchange rates.') : '' };
 }
 function agingReport() {
   const led = C.ledger(co());
@@ -232,29 +234,29 @@ function agingReport() {
   const rows = [];
   const mk = (kind, label) => {
     const by = new Map();
-    led.filter((x) => x.kind === kind).forEach((x) => { const p = partyName(x) || x.tool.name; const arr = by.get(p) || [0, 0, 0, 0]; arr[bucket(x)] += x.amount; by.set(p, arr); });
+    led.filter((x) => x.kind === kind).forEach((x) => { const p = partyName(x) || x.tool.name; const arr = by.get(p) || [0, 0, 0, 0]; arr[bucket(x)] += x.amount || 0; by.set(p, arr); });
     [...by].sort((a2, b2) => b2[1].reduce((s2, v) => s2 + v, 0) - a2[1].reduce((s2, v) => s2 + v, 0)).forEach(([p, arr]) => rows.push({ c: [label, p, arr[0], arr[1], arr[2], arr[3], arr.reduce((s2, v) => s2 + v, 0)], num: [2, 3, 4, 5, 6] }));
   };
   mk('in', T('عميل', 'Client'));
   mk('out', T('مورد', 'Supplier'));
   const tots = { c: [T('الإجمالي', 'Totals'), '', 0, 0, 0, 0, 0], num: [2, 3, 4, 5, 6] };
   rows.forEach((r) => { for (let i = 2; i <= 6; i++) tots.c[i] += r.c[i] || 0; });
-  return { title: T('تقرير أعمار المستحقات والمديونيات', 'Receivables and payables aging'), heads: [T('النوع', 'Type'), T('الطرف', 'Party'), T('0–30 يوم', '0-30 days'), T('31–60', '31-60'), T('61–90', '61-90'), T('أكثر من 90', 'Over 90'), T('الإجمالي', 'Total')], rows, tots, note: T('العمر يُحسب من تاريخ السجل المعتمد حتى اليوم.', 'Age is counted from the approved record date to today.') };
+  return { title: T('تقرير أعمار المستحقات والمديونيات', 'Receivables and payables aging'), heads: [T('النوع', 'Type'), T('الطرف', 'Party'), T('0–30 يوم', '0-30 days'), T('31–60', '31-60'), T('61–90', '61-90'), T('أكثر من 90', 'Over 90'), T('الإجمالي', 'Total')], rows, tots, note: T('العمر يُحسب من تاريخ السجل المعتمد حتى اليوم.', 'Age is counted from the approved record date to today.') + (led.some((x) => x.rateMissing) ? ' ' + T('استُبعد ' + led.filter((x) => x.rateMissing).length + ' سجل بلا سعر صرف من المجموعات.', led.filter((x) => x.rateMissing).length + ' records without an exchange rate were excluded from totals.') : '') };
 }
 function vatReport() {
   const { a, b } = stmtRange();
   const led = C.ledger(co()).filter((x) => inRange(x, a, b) && x.tool.vat > 0);
   const by = new Map();
   led.forEach((x) => {
-    const rate = x.tool.vat, tax = Math.round(x.amount * rate / (100 + rate) * 100) / 100;
+    const rate = x.tool.vat, tax = Math.round((x.amount || 0) * rate / (100 + rate) * 100) / 100;
     const k = x.tool.id + '|' + x.kind;
     const row = by.get(k) || { name: x.tool.name, kind: x.kind === 'in' ? T('مخرجات', 'Output') : T('مدخلات', 'Input'), gross: 0, tax: 0 };
-    row.gross += x.amount; row.tax += tax; by.set(k, row);
+    row.gross += x.amount || 0; row.tax += tax; by.set(k, row);
   });
   const rows = [...by.values()].map((r) => ({ c: [r.name, r.kind, r.gross, r.tax, r.gross - r.tax], num: [2, 3, 4] }));
   const outTax = rows.filter((r) => r.c[1] === T('مخرجات', 'Output')).reduce((s2, r) => s2 + r.c[3], 0);
   const inTax = rows.filter((r) => r.c[1] === T('مدخلات', 'Input')).reduce((s2, r) => s2 + r.c[3], 0);
-  return { title: T('تقرير ضريبة القيمة المضافة', 'VAT report'), heads: [T('الأداة', 'Tool'), T('الاتجاه', 'Direction'), T('المبلغ الإجمالي', 'Gross amount'), T('الضريبة المدمجة', 'Embedded VAT'), T('الصافي', 'Net')], rows, tots: { c: [T('صافي الضريبة المستحقة (المخرجات − المدخلات)', 'Net VAT due (output − input)'), '', '', outTax - inTax, ''], num: [3] }, note: T('الضريبة مدمجة في المبالغ المسجلة: الضريبة = المبلغ × النسبة ÷ (100 + النسبة). المخرجات: ' + fmt(outTax) + ' · المدخلات: ' + fmt(inTax), 'VAT is embedded in recorded amounts: tax = amount × rate ÷ (100 + rate). Output: ' + fmt(outTax) + ' · Input: ' + fmt(inTax)) };
+  return { title: T('تقرير ضريبة القيمة المضافة', 'VAT report'), heads: [T('الأداة', 'Tool'), T('الاتجاه', 'Direction'), T('المبلغ الإجمالي', 'Gross amount'), T('الضريبة المدمجة', 'Embedded VAT'), T('الصافي', 'Net')], rows, tots: { c: [T('صافي الضريبة المستحقة (المخرجات − المدخلات)', 'Net VAT due (output − input)'), '', '', outTax - inTax, ''], num: [3] }, note: T('الضريبة مدمجة في المبالغ المسجلة: الضريبة = المبلغ × النسبة ÷ (100 + النسبة). المخرجات: ' + fmt(outTax) + ' · المدخلات: ' + fmt(inTax) + (led.some((x) => x.rateMissing) ? ' · استُبعد ' + led.filter((x) => x.rateMissing).length + ' سجل بلا سعر صرف' : ''), 'VAT is embedded in recorded amounts: tax = amount × rate ÷ (100 + rate). Output: ' + fmt(outTax) + ' · Input: ' + fmt(inTax) + (led.some((x) => x.rateMissing) ? ' · ' + led.filter((x) => x.rateMissing).length + ' records without an exchange rate excluded' : '')) };
 }
 function tbReport() {
   const tb = C.trialBalance(co());
@@ -333,7 +335,7 @@ function view() {
     + btn(state.demo ? T('العودة لبياناتي', 'Back to my data') : I('eye', 17) + T('مثال توضيحي', 'Sample preview'), 'statDemo', '', state.demo ? 'primary' : ''));
   const filter = `<div class="actions chips">${PERIODS().map(([id, text]) => btn(text, 'statPeriod', id, 'chipbtn ' + (state.period === id ? 'on' : ''), state.demo ? 'disabled' : '')).join('')}</div>`;
   const notice = state.demo ? `<p class="notice demo">${I('eye', 18)}<span>${T('هذه أرقام توضيحية لترى شكل الصفحة، وليست بيانات شركتك.', 'These are sample numbers to show the layout; they are not your company data.')}</span></p>`
-    : !d.operations ? `<p class="notice">${I('chart', 18)}<span>${T('لا توجد عمليات مالية معتمدة في هذه الفترة. سجّل المبيعات والمصاريف، أو اضغط «مثال توضيحي».', 'No approved financial records in this period. Record sales and expenses, or open the sample preview.')}</span></p>` : '';
+    : !d.operations ? `<p class="notice">${I('chart', 18)}<span>${T('لا توجد عمليات مالية معتمدة في هذه الفترة. سجّل المبيعات والمصاريف، أو اضغط «مثال توضيحي».', 'No approved financial records in this period. Record sales and expenses, or open the sample preview.')}</span></p>` : '' + (!state.demo && d.rateMissing ? `<p class="notice">${I('chart', 18)}<span>${T('تنبيه: ' + d.rateMissing + ' سجل بعملة مختلفة بلا سعر صرف — استُبعد من الإجماليات حتى تُحدَّد أسعار صرفها.', 'Heads up: ' + d.rateMissing + ' records in a different currency have no exchange rate — excluded from totals until rates are set.')}</span></p>` : '');
   const flows = [{ key: 'in', label: T('الأرباح الداخلة (الإيرادات)', 'Revenue'), color: '#22c55e' }, { key: 'out', label: T('الإنفاق', 'Spending'), color: '#f97316' }];
   const hasOps = state.demo || d.operations > 0; // v99: zero state shows only the 2x2 primary KPIs
   return head + filter + notice + `
@@ -378,11 +380,12 @@ function view() {
 // Short money summary for the owner's home page.
 function summary() {
   const now = monthKey(new Date()), list = C.ledger(co()).filter((x) => monthKey(x.date) === now);
-  const sum = (kind) => list.filter((x) => x.kind === kind).reduce((s, x) => s + x.amount, 0);
+  const sum = (kind) => list.filter((x) => x.kind === kind).reduce((s, x) => s + (x.amount || 0), 0);
   const inn = sum('in'), out = sum('out');
+  const missN = list.filter((x) => x.rateMissing).length;
   return `<h2 class="section">${T('مالية هذا الشهر', 'This month’s money')}</h2><div class="kpis three">
     ${kpi(T('الإيرادات', 'Revenue'), fmt(inn), 'good')}${kpi(T('الإنفاق', 'Spending'), fmt(out), 'warn')}${kpi(T('صافي الربح', 'Net profit'), fmt(inn - out), inn < out ? 'bad' : 'good')}</div>
-    <div class="actions">${btn(I('chart', 17) + T('كل الإحصائيات والرسوم', 'All statistics and charts'), 'go', 'stats')}</div>`;
+    ${missN ? `<p class="muted">${T('تنبيه: ' + missN + ' سجل بلا سعر صرف هذا الشهر — مستبعد من الأرقام أعلاه.', 'Heads up: ' + missN + ' records this month have no exchange rate — excluded from the figures above.')}</p>` : ''}<div class="actions">${btn(I('chart', 17) + T('كل الإحصائيات والرسوم', 'All statistics and charts'), 'go', 'stats')}</div>`;
 }
 
 function sources() {

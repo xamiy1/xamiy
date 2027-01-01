@@ -4,8 +4,9 @@
   "version": "1.0.0",
   "description": "XAMİY — bilingual Arabic/English personal and business finance PWA",
   "scripts": {
-    "test": "node tests/smoke-test.js && node tests/toast-test.js && node tests/business-pro-test.js && node tests/ux-contrast-test.js",
+    "test": "node tests/smoke-test.js && node tests/cloud-sync-test.js && node tests/toast-test.js && node tests/business-pro-test.js && node tests/ux-contrast-test.js",
     "test:smoke": "node tests/smoke-test.js",
+ "test:sync": "node tests/cloud-sync-test.js",
     "test:toast": "node tests/toast-test.js && node tests/business-pro-test.js",
     "test:workflows": "node tests/workflow-scenarios.js --personal 15 --business 15 --advanced 15",
     "test:visual": "node tests/visual-overflow-test.js"
