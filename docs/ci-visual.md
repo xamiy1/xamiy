@@ -49,3 +49,21 @@ Settings → Branches → the `protect-main` ruleset → Required status checks 
 Evidence channel for the next failure: download the run's
 `visual-shots-<run_id>` artifact — screenshots + `env.txt` pinpoint whether it
 is timing, fonts, or a genuine overflow (in which case fix the CSS, not the test).
+
+## Resolution (2027-01-01, same day)
+
+The failure list dumped into the artifact `env.txt` named exactly one failing
+check: `Premium swap without secs membership opens BP directly (v107)` — every
+overflow assert passed in CI too; fonts were `loaded`, zero page errors.
+
+Root cause in that step: fixed sleeps after `page.reload()` (2.2s + 0.4s + 2s)
+raced the slower CI runner boot, so the dots-menu click / swap-item click could
+land before the app was ready; and the step edited `localStorage` directly,
+which a racing in-memory `save()` could overwrite before the reload.
+
+Fix (assertions unchanged): mutate the live app state (`S.users[S.sess]`) and
+`save()`, then wait on conditions — app ready after reload, swap item visible,
+`location.pathname` contains `/business-pro/` — instead of fixed sleeps.
+Verified locally, then confirmed by a green CI run; see the PR that carries
+this fix. With CI green, `Visual overflow (real Chromium)` can be promoted to
+a required check in the `protect-main` ruleset (owner action, Rulesets UI).

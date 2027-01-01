@@ -280,23 +280,33 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     await page.click('#topMenuBtn');
     await sleep(250);
 
-    /* v107: entitled (Premium) user whose secs lack businesspro swaps straight to BP — no VIP list */
+    /* v107: entitled (Premium) user whose secs lack businesspro swaps straight to BP — no VIP list.
+       CI diagnosis (obs 36): this was the sole CI failure — fixed sleeps after reload
+       raced slow runner boot, and the localStorage-only edit could be overwritten by
+       a save() from in-memory state. Mutate live state + save(), then wait on
+       conditions (app ready, swap item visible, pathname landed). */
     await ev(() => {
       try {
         localStorage.removeItem('xamiy-intent-sec'); localStorage.removeItem('xamiy-open-bp');
-        const d = JSON.parse(localStorage.getItem('xamiy') || '{}');
-        const u = d.users && d.sess && d.users[d.sess]; if (!u) return;
+        const u = S.sess && S.users[S.sess]; if (!u) return;
         u.plan = 'premium'; u.proUntil = new Date(Date.now() + 30 * 864e5).toISOString(); u.planSince = new Date().toISOString();
         u.secs = ['personal']; u.setup = 1;
-        localStorage.setItem('xamiy', JSON.stringify(d));
+        save();
       } catch (e) {}
     });
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await sleep(2200);
+    await waitFor(page, () => {
+      const v = document.getElementById('xVeil');
+      const a = document.getElementById('app');
+      return (!v || v.hidden) && a && !a.hidden && document.getElementById('topMenuBtn');
+    }, 'app ready after reload (v107)', 25000);
     await ev(() => { const b = document.getElementById('topMenuBtn'); if (b) b.click(); });
-    await sleep(400);
-    await ev(() => { const s = document.querySelector('#topMenu [onclick*="__secSwap"]'); if (s) s.click(); });
-    await sleep(2000);
+    const swapShown = await waitFor(page, () => {
+      const m = document.getElementById('topMenu');
+      return m && !m.hidden && document.querySelector('#topMenu [onclick*="__secSwap"]');
+    }, 'secSwap item visible (v107)', 10000);
+    if (swapShown) await ev(() => { const s = document.querySelector('#topMenu [onclick*="__secSwap"]'); if (s) s.click(); });
+    await waitFor(page, () => location.pathname.includes('/business-pro/'), 'landed in BP (v107)', 15000);
     const landed = await ev(() => location.pathname);
     if (landed.includes('/business-pro/')) ok('Premium swap without secs membership opens BP directly (v107)');
     else fail('Premium swap without secs membership opens BP directly (v107)', landed);
