@@ -1,26 +1,39 @@
-# حماية فرع main — خطوات المالك (Batch D / obs 9)
+# حماية فرع main — الحالة والمرجع (Batch D / obs 9)
 
-> الحالة عند الفحص (22 ديسمبر 2026): لا توجد قواعد حماية على `main`، وواجهة GitHub البرمجية لا تملك صلاحية إدارية لتفعيلها من البيئة الآلية (HTTP 403). التفعيل التالي بيد مالك المستودع حصرًا.
+## الحالة الحالية (موثقة عبر GitHub API في 22 ديسمبر 2026)
 
-## الخطوات (GitHub → Settings)
+القاعدة **منشأة ومفعّلة** على فرع `main`:
+
+| الحقل | القيمة |
+|---|---|
+| الاسم | `protect-main` |
+| المعرّف (id) | `31028821` |
+| حالة الإنفاذ | `active` |
+| الهدف | `refs/heads/main` |
+| القواعد | منع الحذف، منع الدفع القسري، طلب Pull Request قبل الدمج، فحص حالة إلزامي |
+| فحص الحالة المطلوب | `Workflow fuzzer` (integration_id ‏15368) |
+| مراجعات مطلوبة | 0 (لا اشتراط اعتماد بشري؛ طرق الدمج المسموحة: merge/squash/rebase) |
+| سياسة صارمة (فرع محدّث) | غير مفعّلة — لا يُشترط أن يكون الفرع محدّثًا قبل الدمج |
+
+أُنشئت القاعدة يدويًا من إعدادات المستودع لأن واجهة GitHub البرمجية المتاحة للبيئة الآلية لا تملك صلاحية Administration (إنشاء القاعدة عبر API أعاد 403 ‏«Resource not accessible by integration» رغم نجاح القراءة).
+
+## كيفية إنشائها (مرجع لإعادة الإنشاء عند الحاجة)
 
 1. افتح https://github.com/xamiy1/xamiy/settings/rules
-2. اضغط **New ruleset** ← اختر **New branch ruleset**.
-3. الاسم: `protect-main`، و**Enforcement status**: Active.
-4. في **Target branches**: اضغط **Add target** ← **Include by pattern** واكتب `main`.
-5. فعّل القواعد التالية:
-   - **Require a pull request before merging** (لا دمج مباشر إلى main).
-   - **Require status checks to pass before merging** ← أضف فحص **`Workflow fuzzer`** (من سير عمل QA). ملاحظة: فحص Visual يعمل الآن على PRs أيضًا لكنه أبطأ؛ أضِفه فقط إن رغبت ببوابة بصرية كاملة.
-   - **Block force pushes** (مدمج افتراضيًا في القواعد؛ تأكد من عدم تعطيله).
-   - **Restrict deletions** إن ظهر خيارها.
-6. **لا** تفعّل «Include administrators» في البداية حتى لا تُقفل على نفسك مسار الطوارئ، ثم راجعه لاحقًا إن رغبت.
-7. اضغط **Create**.
+2. **New ruleset ← New branch ruleset**، الاسم: `protect-main`، حالة الإنفاذ: **Active**.
+3. **Target branches:** أضف هدفًا بنمط `main`.
+4. فعّل: **Restrict deletions**، **Block force pushes**، **Require a pull request before merging**.
+5. فعّل **Require status checks to pass before merging** ثم أضف الفحص **`Workflow fuzzer`** من صندوق «Required status checks» بزر **Add checks** (انتبه: **Add tool** السفلي خاص بأدوات الفحص الأمني CodeQL ولا يُستخدم هنا).
+6. **لا** تشترط نتائج Code scanning ما لم يكن CodeQL مفعّلًا في المستودع فعلًا (اشتراط أداة لا تعمل يجمّد الدمج).
+7. اترك قائمة التجاوز (Bypass list) فارغة، ثم **Create**.
 
-## تحقق بعد التفعيل
+## التحقق
 
-- محاولة دمج PR بدون نجاح فحص `Workflow fuzzer` يجب أن تُحظر.
-- الدفع المباشر إلى `main` يجب أن يُرفض من GitHub.
+```bash
+gh api repos/xamiy1/xamiy/rulesets            # listing: protect-main, active
+gh api repos/xamiy1/xamiy/rulesets/<id>       # تفاصيل القواعد والفحوصات
+```
 
 ## التراجع
 
-احذف قاعدة `protect-main` من نفس الصفحة (Rulesets ← اسم القاعدة ← Delete)؛ لا يؤثر ذلك بأي بيانات.
+احذف قاعدة `protect-main` من https://github.com/xamiy1/xamiy/settings/rules (اسم القاعدة ← Delete)؛ لا يؤثر الحذف بأي بيانات.
