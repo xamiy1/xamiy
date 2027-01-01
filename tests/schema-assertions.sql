@@ -168,4 +168,21 @@ begin
   end if;
 end $$;
 
+-- 10) Batch M: client roles must not execute the locked-down RPCs.
+do $$
+begin
+  if has_function_privilege('anon', 'public.email_registered(text)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.email_registered(text)', 'EXECUTE') then
+    raise exception 'schema gate: email_registered executable by a client role';
+  end if;
+  if has_function_privilege('anon', 'public.referral_reward_apply(uuid, integer, integer)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.referral_reward_apply(uuid, integer, integer)', 'EXECUTE') then
+    raise exception 'schema gate: referral_reward_apply executable by a client role';
+  end if;
+  if not has_function_privilege('service_role', 'public.email_registered(text)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.referral_reward_apply(uuid, integer, integer)', 'EXECUTE') then
+    raise exception 'schema gate: a locked-down RPC lost service_role EXECUTE';
+  end if;
+end $$;
+
 select 'SCHEMA ASSERTIONS PASSED' as result;

@@ -92,6 +92,59 @@ drop trigger if exists trg_bp_companies_touch on public.bp_companies;
 create trigger trg_bp_companies_touch before update on public.bp_companies
   for each row execute function public.touch_updated_at();
 
+-- Batch M (obs 51): subscription/lock/reward fields are server-managed.
+create or replace function public.profiles_guard_sensitive()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $function$
+declare
+  v_priv boolean;
+begin
+  v_priv := current_user in ('postgres', 'service_role')
+         or coalesce(auth.role(), '') = 'service_role';
+  if not v_priv then
+    begin
+      v_priv := public.is_xamiy_admin();
+    exception when others then
+      v_priv := false;
+    end;
+  end if;
+  if v_priv then return new; end if;
+  if TG_OP = 'INSERT' then
+    if new.plan is distinct from 'free'
+       or coalesce(new.locked, false)
+       or coalesce(new.ref_reward_done, false)
+       or coalesce(new.bp_trial_wiped, false) then
+      raise exception 'profiles: subscription fields are server-managed' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if new.plan is distinct from old.plan
+     or new.pro_until is distinct from old.pro_until
+     or new.plan_since is distinct from old.plan_since
+     or new.locked is distinct from old.locked
+     or new.bp_trial_start is distinct from old.bp_trial_start
+     or new.bp_trial_wiped is distinct from old.bp_trial_wiped
+     or new.ref_reward_done is distinct from old.ref_reward_done
+     or new.webhook_secret is distinct from old.webhook_secret then
+    raise exception 'profiles: subscription fields are server-managed' using errcode = '42501';
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists profiles_guard_sensitive_ins on public.profiles;
+create trigger profiles_guard_sensitive_ins
+  before insert on public.profiles
+  for each row execute function public.profiles_guard_sensitive();
+drop trigger if exists profiles_guard_sensitive_upd on public.profiles;
+create trigger profiles_guard_sensitive_upd
+  before update of plan, pro_until, plan_since, locked, bp_trial_start, bp_trial_wiped, ref_reward_done, webhook_secret on public.profiles
+  for each row execute function public.profiles_guard_sensitive();
+
+revoke all on function public.profiles_guard_sensitive() from public, anon, authenticated;
+
 -- ---------- BP members Phase 3: key-based cloud member access ----------
 -- Employees sign in with their access key (bp_login_with_key). The server returns a
 -- sanitized snapshot (no owner codeHash, no integration secrets
@@ -1025,8 +1078,15 @@ alter table public.bp_companies enable row level security;
 alter table public.bp_members enable row level security;
 
 drop policy if exists "own profile" on public.profiles;
-create policy "own profile" on public.profiles
-  for all using (id = auth.uid()) with check (id = auth.uid());
+drop policy if exists "own profile select" on public.profiles;
+drop policy if exists "own profile insert" on public.profiles;
+drop policy if exists "own profile update" on public.profiles;
+create policy "own profile select" on public.profiles
+  for select using (id = auth.uid());
+create policy "own profile insert" on public.profiles
+  for insert with check (id = auth.uid());
+create policy "own profile update" on public.profiles
+  for update using (id = auth.uid()) with check (id = auth.uid());
 
 drop policy if exists "own data" on public.user_data;
 create policy "own data" on public.user_data
@@ -1312,6 +1372,9 @@ AS $function$
   select exists(select 1 from auth.users where lower(email) = lower(trim(p_email)));
 $function$;
 
+revoke all on function public.email_registered(text) from public, anon, authenticated;
+grant execute on function public.email_registered(text) to service_role;
+
 CREATE OR REPLACE FUNCTION public.rls_auto_enable()
  RETURNS event_trigger
  LANGUAGE plpgsql
@@ -1488,12 +1551,44 @@ CREATE OR REPLACE FUNCTION public.referral_referrer(p_code text)
  SET search_path TO 'public'
 AS $function$ select id from public.profiles where ref_code = p_code limit 1 $function$;
 
-CREATE OR REPLACE FUNCTION public.referral_reward_apply(p_referrer uuid, p_need_s integer, p_need_b integer)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'extensions'
-AS $function$ DECLARE v_signups int; v_buyers int; v_prof record; v_until timestamptz; BEGIN IF p_referrer IS NULL THEN RETURN jsonb_build_object('ok',false,'error','noreferrer'); END IF; SELECT plan, pro_until, plan_since, ref_reward_done INTO v_prof FROM public.profiles WHERE id=p_referrer; IF NOT FOUND THEN RETURN jsonb_build_object('ok',false,'error','noprofile'); END IF; IF coalesce(v_prof.ref_reward_done,false) THEN RETURN jsonb_build_object('ok',false,'error','already'); END IF; SELECT count(*) INTO v_signups FROM public.referrals WHERE referrer_id=p_referrer; IF v_signups < p_need_s THEN RETURN jsonb_build_object('ok',false,'signups',v_signups,'buyers',0); END IF; SELECT count(DISTINCT r.referred_id) INTO v_buyers FROM public.referrals r WHERE r.referrer_id=p_referrer AND EXISTS (SELECT 1 FROM public.redeem_codes rc WHERE rc.used_by=r.referred_id); IF v_buyers < p_need_b THEN RETURN jsonb_build_object('ok',false,'signups',v_signups,'buyers',v_buyers); END IF; UPDATE public.profiles SET ref_reward_done=true, plan='premium', plan_since = CASE WHEN coalesce(pro_until,now())<=now() OR plan IS DISTINCT FROM 'premium' THEN now() ELSE coalesce(plan_since,now()) END, pro_until = greatest(now(), coalesce(pro_until,now())) + interval '365 days' WHERE id=p_referrer RETURNING pro_until INTO v_until; RETURN jsonb_build_object('ok',true,'signups',v_signups,'buyers',v_buyers,'until',v_until); END $function$;
+create or replace function public.referral_reward_apply(p_referrer uuid, p_need_s integer, p_need_b integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public', 'extensions'
+as $function$
+declare
+  v_signups int;
+  v_buyers int;
+  v_prof record;
+  v_until timestamptz;
+  v_need_s int := 100;
+  v_need_b int := 75;
+begin
+  if p_referrer is null then return jsonb_build_object('ok', false, 'error', 'noreferrer'); end if;
+  select plan, pro_until, plan_since, ref_reward_done into v_prof from public.profiles where id = p_referrer;
+  if not found then return jsonb_build_object('ok', false, 'error', 'noprofile'); end if;
+  if coalesce(v_prof.ref_reward_done, false) then return jsonb_build_object('ok', false, 'error', 'already'); end if;
+  select count(*) into v_signups from public.referrals where referrer_id = p_referrer;
+  if v_signups < v_need_s then return jsonb_build_object('ok', false, 'signups', v_signups, 'buyers', 0); end if;
+  select count(distinct r.referred_id) into v_buyers
+    from public.referrals r
+   where r.referrer_id = p_referrer
+     and exists (select 1 from public.redeem_codes rc where rc.used_by = r.referred_id);
+  if v_buyers < v_need_b then return jsonb_build_object('ok', false, 'signups', v_signups, 'buyers', v_buyers); end if;
+  update public.profiles
+     set ref_reward_done = true,
+         plan = 'premium',
+         plan_since = case when coalesce(pro_until, now()) <= now() or plan is distinct from 'premium' then now() else coalesce(plan_since, now()) end,
+         pro_until = greatest(now(), coalesce(pro_until, now())) + interval '365 days'
+   where id = p_referrer
+   returning pro_until into v_until;
+  return jsonb_build_object('ok', true, 'signups', v_signups, 'buyers', v_buyers, 'until', v_until);
+end;
+$function$;
+
+revoke all on function public.referral_reward_apply(uuid, integer, integer) from public, anon, authenticated;
+grant execute on function public.referral_reward_apply(uuid, integer, integer) to service_role;
 
 CREATE OR REPLACE FUNCTION public.reward_referrer()
  RETURNS trigger
