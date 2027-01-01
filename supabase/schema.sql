@@ -768,21 +768,11 @@ create table if not exists public.xamiy_admins (
 alter table public.xamiy_admins enable row level security;
 -- No policies: read only through is_xamiy_admin() / service_role.
 
--- ---------- triggers (live, pg_get_triggerdef 2026-12-22) ----------
-create trigger referrals_reward after insert on public.referrals
-  for each row execute function reward_referrer();
-create trigger support_tickets_rate_guard_trg before insert on public.support_tickets
-  for each row execute function support_tickets_rate_guard();
-create trigger trg_bp_companies_touch before update on public.bp_companies
-  for each row execute function touch_updated_at();
-create trigger trg_bp_unique_member_keys before insert or update on public.bp_companies
-  for each row execute function bp_assert_unique_member_keys();
-create trigger trg_profiles_touch before update on public.profiles
-  for each row execute function touch_updated_at();
-create trigger trg_user_data_touch before update on public.user_data
-  for each row execute function touch_updated_at();
-create trigger user_data_webhook after insert or update on public.user_data
-  for each row execute function xamiy_webhook_fire();
+-- NOTE (Batch E): touch/unique-key triggers are created once earlier in this
+-- file (DROP-guarded). support_tickets_rate_guard_trg is created by
+-- supabase/support_tickets.sql, which owns the support_tickets table.
+-- referrals_reward + user_data_webhook are created at the end of this file,
+-- after their functions are defined (fresh-bootstrap order).
 
 -- ---------- functions: live mirror (pg_get_functiondef, 2026-12-22) ----------
 CREATE OR REPLACE FUNCTION public.email_registered(p_email text)
@@ -1012,3 +1002,47 @@ begin
   return new;
 end;
 $function$;
+
+-- ---------- atomic counters (Batch C live defs; included here so schema.sql
+-- alone defines every RPC the edge functions call) ----------
+create or replace function public.otp_bump_attempt(p_id bigint)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_attempts int;
+begin
+  update public.password_reset_codes
+     set attempts = attempts + 1
+   where id = p_id and used = false
+  returning attempts into v_attempts;
+  if v_attempts is null then
+    select attempts into v_attempts from public.password_reset_codes where id = p_id;
+  end if;
+  return coalesce(v_attempts, 0);
+end;
+$$;
+
+revoke all on function public.otp_bump_attempt(bigint) from public, anon, authenticated;
+grant execute on function public.otp_bump_attempt(bigint) to service_role;
+
+create or replace function public.ai_bump_usage(p_user uuid, p_day date)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_n int;
+begin
+  insert into public.ai_usage(user_id, day, n) values (p_user, p_day, 1)
+  on conflict (user_id, day) do update set n = public.ai_usage.n + 1
+  returning n into v_n;
+  return v_n;
+end;
+$$;
+
+revoke all on function public.ai_bump_usage(uuid, date) from public, anon, authenticated;
+grant execute on function public.ai_bump_usage(uuid, date) to service_role;
+
+-- ---------- triggers depending on mirror functions (created last) ----------
+drop trigger if exists referrals_reward on public.referrals;
+create trigger referrals_reward after insert on public.referrals
+  for each row execute function reward_referrer();
+drop trigger if exists user_data_webhook on public.user_data;
+create trigger user_data_webhook after insert or update on public.user_data
+  for each row execute function xamiy_webhook_fire();

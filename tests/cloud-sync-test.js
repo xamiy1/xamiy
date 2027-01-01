@@ -41,6 +41,8 @@ const tables = {
   bp_members: [],
 };
 
+let failTables = new Set();
+let failRpc = false;
 function makeBuilder(table) {
   const b = { _filters: [], _op: 'select', _payload: null, _oc: null, _single: false, _maybe: false, _range: null, _p: null };
   const match = (r) => b._filters.every((f) => (f[0] === '__in' ? f[2].includes(r[f[1]]) : f[0] === '__neq' ? r[f[1]] !== f[2] : r[f[0]] === f[1]));
@@ -48,6 +50,7 @@ function makeBuilder(table) {
     if (!b._p) b._p = (async () => {
       const rows = tables[table] || (tables[table] = []);
       if (b._op === 'select') {
+        if (failTables.has(table)) return { data: null, error: { message: 'fake read failure', code: 'FAKE_ERR' } };
         let out = rows.filter(match).map((r) => ({ ...r }));
         if (b._range) out = out.slice(b._range[0], b._range[1] + 1);
         if (b._single) return out.length ? { data: out[0], error: null } : { data: null, error: { message: 'no rows' } };
@@ -90,7 +93,7 @@ function makeBuilder(table) {
 
 const fakeClient = {
   from: (t) => makeBuilder(t),
-  rpc: async (fn) => ({ data: fn === 'bp_list_member_companies' ? [] : null, error: null }),
+  rpc: async (fn) => (failRpc ? { data: null, error: { message: 'fake rpc failure', code: 'FAKE_ERR' } } : { data: fn === 'bp_list_member_companies' ? [] : null, error: null }),
   auth: {
     signInWithPassword: async ({ email: em }) => ({ data: { user: { id: UID, email: em, identities: [{ provider: 'email' }], app_metadata: { providers: ['email'] } }, session: { access_token: 't' } }, error: null }),
     signUp: async ({ email: em }) => ({ data: { user: { id: UID, email: em }, session: { access_token: 't' } }, error: null }),
@@ -191,6 +194,34 @@ const fakeClient = {
   assert(!tables.user_data.some((x) => x.bucket === ':cloudonly'), 'synced push deletes an intentionally removed bucket');
   assert(!tables.sync_rows.some((x) => x.bucket === ':cloudonly'), 'synced push deletes its entity rows');
   console.log('  ok  synced push still deletes intentionally removed buckets');
+
+  // Scenario 4-8 (obs 32): ANY core read error must fail the pull — no synced
+  // flag, no pushAll (hence no delete loops), login still enters locally.
+  async function errScenario(name, setup, localCoId) {
+    tables.user_data.push({ user_id: UID, bucket: ':err-' + name, data: { secret: 'keep-' + name }, updated_at: NOW });
+    tables.sync_rows.push({ user_id: UID, bucket: ':err-' + name, field: 'items', row_id: '1', ord: 0, hash: 'h1', data: { id: 1 }, updated_at: NOW });
+    const beforeUD = tables.user_data.length, beforeSR = tables.sync_rows.length;
+    w.localStorage.removeItem('xamiy-cloud-synced-' + EM);
+    S.d[EM] = { tag: 'local-partial' };
+    delete S.d[EM + ':err-' + name];
+    const bp = JSON.parse(w.localStorage.getItem('xamiy-business-pro-v1') || '{"companies":[]}');
+    bp.companies.push({ id: localCoId, name: 'LocalErr', codeHash: 'ch', ownerEmail: EM, email: EM, employees: [] });
+    w.localStorage.setItem('xamiy-business-pro-v1', JSON.stringify(bp));
+    setup();
+    const rr = await w.XCloud.tryAuth('login', EM, 'Password1!');
+    failTables.clear(); failRpc = false;
+    assert(rr && rr.action === 'enter', name + ': login still enters locally');
+    assert(tables.user_data.length === beforeUD && tables.user_data.some((x) => x.bucket === ':err-' + name), name + ': no cloud bucket deleted on failed pull');
+    assert(tables.sync_rows.length === beforeSR, name + ': no entity rows deleted on failed pull');
+    assert(!tables.bp_companies.some((x) => x.id === localCoId), name + ': pushAll skipped after failed pull');
+    assert(!w.localStorage.getItem('xamiy-cloud-synced-' + EM), name + ': device not marked synced after failed pull');
+    console.log('  ok  failed pull (' + name + ') blocks push + synced flag (obs 32)');
+  }
+  await errScenario('profiles', () => failTables.add('profiles'), 'co-err-profiles');
+  await errScenario('userdata', () => failTables.add('user_data'), 'co-err-userdata');
+  await errScenario('syncrows', () => failTables.add('sync_rows'), 'co-err-syncrows');
+  await errScenario('bpcompanies', () => failTables.add('bp_companies'), 'co-err-bpco');
+  await errScenario('memberrpc', () => { failRpc = true; }, 'co-err-memberrpc');
 
   if (pageErrors.length) console.log('  (page errors ignored: ' + pageErrors.slice(0, 3).join(' | ') + ')');
   console.log('CLOUD SYNC TEST ALL PASSED');

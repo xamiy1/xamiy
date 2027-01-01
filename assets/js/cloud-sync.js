@@ -397,6 +397,7 @@
     try { noteUid(id); } catch (e) {}
     try {
       var pr = await cl.from('profiles').select('*').eq('id', id).maybeSingle();
+      if (pr && pr.error) throw pr.error;
       var row = pr && pr.data;
       var u = S.users[em];
       if (!u) {
@@ -425,6 +426,7 @@
       try { profSnap = JSON.stringify(Object.assign({}, profBodyOf(u, id, em, ''), { updated_at: '' })); } catch (e) {}
       S.sess = em;
       var dr = await cl.from('user_data').select('*').eq('user_id', id);
+      if (dr && dr.error) throw dr.error;
       var udAt = {};
       ((dr && dr.data) || []).forEach(function (r) { S.d[em + (r.bucket || '')] = r.data; udAt[r.bucket || ''] = r.updated_at || ''; });
       // Entity rows (sync_rows) are authoritative per array-field, unless the
@@ -457,9 +459,10 @@
           var payload1 = ENTITY_CUTOVER ? strippedScalar(cur, parts1) : cur;
           entSnap[suffix] = { fields: snapFieldsFromPulled(g.fields), scalarHash: hash53(canonStr(payload1)) };
         });
-      } catch (e) { try { console.warn('[xamiy-cloud] entity pull failed', e); } catch (_) {} }
+      } catch (e) { try { console.warn('[xamiy-cloud] entity pull failed', e); } catch (_) {} throw e; }
       saveLocal();
       var br = await cl.from('bp_companies').select('*').eq('owner_id', id);
+      if (br && br.error) throw br.error;
       var cloudCos = ((br && br.data) || []).map(function (r) { return r.data; }).filter(Boolean);
       if (cloudCos.length) {
         var db = bpDBLocal();
@@ -473,6 +476,7 @@
       }
       try {
         var mr = await cl.rpc('bp_list_member_companies');
+        if (mr && mr.error) throw mr.error;
         var memberSnaps = Array.isArray(mr && mr.data) ? mr.data : [];
         if (memberSnaps.length) {
           var mdb = bpDBLocal();
@@ -489,7 +493,7 @@
           try { localStorage.setItem(BP_KEY, JSON.stringify(mdb)); } catch (e) {}
           bpSnapshot = localStorage.getItem(BP_KEY) || '';
         }
-      } catch (e) {}
+      } catch (e) { throw e; }
       markSynced(em, id);
       return true;
     } catch (e) {
@@ -585,13 +589,15 @@
         // pushAll additionally gates its delete loops on isSynced().
         if (H2) local.pw = H2;
         saveLocal();
-        await pullAll(uid, em, H2);
-        await pushAll(uid, em);
+        var pulledOk = await pullAll(uid, em, H2);
+        if (pulledOk) await pushAll(uid, em);
+        else { try { toast(t('cloudFail'), true); } catch (e) {} }
         hideLoginLoading(true);
         toastOk();
         return { action: 'enter' };
       }
-      await pullAll(uid, em, H2);
+      var pulledOk2 = await pullAll(uid, em, H2);
+      if (!pulledOk2) { try { toast(t('cloudFail'), true); } catch (e) {} }
       hideLoginLoading(true);
       toastOk();
       return { action: 'enter' };
@@ -734,7 +740,8 @@
     S.sess = em;
     saveLocal();
     try { var lq2 = await cl.from('profiles').select('locked').eq('id', uid).single(); if (lq2 && lq2.data) { var lu8 = S.users[em]; if (lu8) lu8.locked = !!lq2.data.locked; if (lq2.data.locked) { try { await cl.auth.signOut(); } catch (e) {} uid = null; S.sess = null; try { saveLocal(); } catch (e) {} try { hideLoginLoading(false); } catch (e) {} try { toast(t('accLocked'), true); } catch (e) {} return false; } } } catch (e) {}
-    await pullAll(uid, em, '');
+    var pulledOk3 = await pullAll(uid, em, '');
+    if (!pulledOk3) { try { toast(t('cloudFail'), true); } catch (e) {} }
     hideLoginLoading(true);
     toastOk();
     // Route into the app exactly like password login does (enter -> afterEnter
