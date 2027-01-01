@@ -7,7 +7,9 @@ const CORS = {
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Content-Type': 'application/json',
 };
-const SECRET_KEYS = new Set(['apiTokenHash', 'whSecret', 'codeHash', 'salt', 'sealed', 'keyHashFast', 'keyHashGlobal']);
+// Batch O (obs 56): keyHash (legacy PBKDF2 verifier, business-pro-core) must
+// never leave through this API either — every verifier/hash field is stripped.
+const SECRET_KEYS = new Set(['apiTokenHash', 'whSecret', 'codeHash', 'salt', 'sealed', 'keyHashFast', 'keyHashGlobal', 'keyHash']);
 function sanitize(v) {
   if (Array.isArray(v)) return v.map(sanitize);
   if (v && typeof v === 'object') {
