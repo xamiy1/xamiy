@@ -20,15 +20,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
       - name: Install test dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Run automated tests
         run: npm test
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Prepare static site artifact
         run: |
@@ -50,21 +50,21 @@ jobs:
           cp -r assets icons personal business advanced pos inventory invoices payroll budgets reports business-pro privacy faq about security apps support invoice shared shop tools pricing _site/
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
       - name: Minify JS and CSS
         run: |
-          npm install --no-save --no-audit --no-fund terser@5 clean-css-cli@5
+          npm install --no-save --no-audit --no-fund terser@5.51.4 clean-css-cli@5.6.3
           find _site/assets -name '*.js' ! -path '*/vendor/*' -print0 | while IFS= read -r -d '' f; do npx terser "$f" -o "$f.min.js" --compress --mangle && mv "$f.min.js" "$f"; done
           find _site/assets -name '*.css' -print0 | while IFS= read -r -d '' f; do npx cleancss -o "$f.min.css" "$f" && mv "$f.min.css" "$f"; done
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
       - name: Upload static site
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: _site
 
@@ -77,4 +77,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
