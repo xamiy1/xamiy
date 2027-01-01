@@ -38,7 +38,7 @@ Dashboard ← **Authentication ← Providers ← Email**: أوقف **Confirm ema
 1. انسخ من **Settings ← API**: ‏Project URL وanon public key، وضعهما في `assets/js/supabase-config.js`، ثم commit وpush كالمعتاد (يُنشر عبر GitHub Pages تلقائيًا).
 2. الدوال الحافة موجودة في `supabase/functions/` (12 دالة: `api`, `assistant`, `bp-api`, `geo-info`, `invoice-og`, `password-reset-otp`, `reminders`, `admin-notify`, `send-push`, `shared-view`, `support-reply`, `email-report`) وتُنشر عبر أداة Supabase. المتغيرات البيئية التلقائية (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) متوفرة داخل الدوال.
 3. متغيرات اختيارية/مطلوبة إضافية (تُضبط من لوحة Supabase ← Edge Functions ← Secrets، **دون كتابة قيمها هنا**):
-   - `OTP_PEPPER` — سرّ بصمة رموز استعادة كلمة المرور (HMAC). بدونه تعمل الدالة بالبصمة القديمة.
+   - `OTP_PEPPER` — سرّ بصمة رموز استعادة كلمة المرور (HMAC). **مطلوب**: بدونه ترفض الدالة إصدار رموز جديدة (التحقق من الرموز القديمة بالبصمة العادية يبقى حتى انتهائها).
    - `RESEND_API_KEY` (+ اختياري `MAIL_FROM`) — إرسال بريد الاستعادة والتقارير.
    - `OPENAI_API_KEY` (+ اختياري `AI_MODEL`) — المساعد الذكي؛ بدونه يجيب التطبيق محليًا.
 

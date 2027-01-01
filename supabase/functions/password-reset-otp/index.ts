@@ -130,6 +130,10 @@ Deno.serve(async (req) => {
 
   if (payload.action === "send") {
     if (!RESEND_KEY) return jsonRes({ ok: false, text: c.notConfig });
+    // Batch J (obs 48): never issue new codes without the HMAC pepper (plain
+    // SHA-256 of a 6-digit code is offline-brute-forceable if the table leaks).
+    // Verify still accepts legacy plain hashes until they expire.
+    if (!OTP_PEPPER) return jsonRes({ ok: false, text: c.notConfig });
     // account must exist (silent ok otherwise — no enumeration from here)
     let found = false;
     for (let page = 1; page <= 3 && !found; page++) {

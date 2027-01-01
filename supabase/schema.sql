@@ -204,21 +204,25 @@ declare
   v_fails int := 0;
   v_src_hash text;
   v_src_fails int := 0;
-  v_glob_fails int := 0;
   v_headers jsonb;
   v_src text;
+  v_xff text[];
 begin
   if v_key !~ '^X[A-Z2-9]{15}$' then
     return null;
   end if;
   v_shash := encode(extensions.digest(v_key, 'sha256'), 'hex');
-  -- Batch F (obs 31): source + global throttles independent of candidate key
+  -- Batch F (obs 31): per-key + per-source throttles independent of candidate key.
+  -- Batch J (obs 44): the __global__ counter is removed (anyone could drain it
+  -- and lock out every employee) and pg_sleep is gone; the source is the LAST
+  -- X-Forwarded-For entry (platform-appended real client IP, per geo-info).
   begin
     v_headers := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::jsonb;
   exception when others then
     v_headers := '{}'::jsonb;
   end;
-  v_src := nullif(split_part(coalesce(v_headers ->> 'x-forwarded-for', v_headers ->> 'cf-connecting-ip', ''), ',', 1), '');
+  v_xff := string_to_array(coalesce(v_headers ->> 'x-forwarded-for', v_headers ->> 'cf-connecting-ip', ''), ',');
+  v_src := nullif(trim(v_xff[coalesce(array_length(v_xff, 1), 0)]), '');
   if v_src is not null then
     v_src_hash := 'src:' || encode(extensions.digest(v_src, 'sha256'), 'hex');
   end if;
@@ -227,9 +231,7 @@ begin
   if v_src_hash is not null then
     select fails into v_src_fails from public.auth_throttle where secret_hash = v_src_hash;
   end if;
-  select fails into v_glob_fails from public.auth_throttle where secret_hash = '__global__';
-  if coalesce(v_fails, 0) >= 20 or coalesce(v_src_fails, 0) >= 30 or coalesce(v_glob_fails, 0) >= 600 then
-    perform pg_sleep(2);
+  if coalesce(v_fails, 0) >= 20 or coalesce(v_src_fails, 0) >= 30 then
     return null;
   end if;
   for c in select * from public.bp_companies order by updated_at desc loop
@@ -259,8 +261,6 @@ begin
       insert into public.auth_throttle(secret_hash, fails, window_start) values (v_src_hash, 1, now())
       on conflict (secret_hash) do update set fails = public.auth_throttle.fails + 1;
     end if;
-    insert into public.auth_throttle(secret_hash, fails, window_start) values ('__global__', 1, now())
-    on conflict (secret_hash) do update set fails = public.auth_throttle.fails + 1;
     return null;
   end if;
   delete from public.auth_throttle where secret_hash = v_shash;
@@ -442,12 +442,7 @@ begin
         ) then
           lvl := 1;
         end if;
-        v_tool_lvls := jsonb_set(v_tool_lvls, array[v_tid], to_jsonb(lvl), true);
-        new_rows := null;
-        if lvl >= 2 and tool_cli ? 'rows' then
-          new_rows := '[]'::jsonb;
-          for row_cli in select value from jsonb_array_elements(coalesce(tool_cli -> 'rows', '[]'::jsonb)) loop
-            row_srv := null;
+     rv := null;
             select value into row_srv
             from jsonb_array_elements(coalesce(tool_srv -> 'rows', '[]'::jsonb)) value
             where value ->> 'id' = row_cli ->> 'id'
@@ -1131,6 +1126,35 @@ drop policy if exists "own push subscriptions" on public.push_subscriptions;
 create policy "own push subscriptions" on public.push_subscriptions for all to authenticated
   using ((auth.uid() = user_id)) with check ((auth.uid() = user_id));
 create index if not exists push_subscriptions_user_idx on public.push_subscriptions using btree (user_id);
+-- Batch J (obs 45): only trusted Web Push services over HTTPS; max 10 per user.
+alter table public.push_subscriptions drop constraint if exists push_endpoint_chk;
+alter table public.push_subscriptions add constraint push_endpoint_chk
+  check (endpoint ~ '^https://(fcm\.googleapis\.com/|updates\.push\.services\.mozilla\.com/|web\.push\.apple\.com/|wn\.push\.apple\.com/|[^/]+\.notify\.windows\.com/)');
+
+create or replace function public.push_subscriptions_cap_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_count int;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('push-cap:' || new.user_id::text, 0));
+  select count(*) into v_count from public.push_subscriptions where user_id = new.user_id;
+  if v_count >= 10 then
+    raise exception 'push subscription limit exceeded for this user' using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists push_subscriptions_cap_trg on public.push_subscriptions;
+create trigger push_subscriptions_cap_trg
+  before insert on public.push_subscriptions
+  for each row execute function public.push_subscriptions_cap_guard();
+
+revoke all on function public.push_subscriptions_cap_guard() from public, anon, authenticated;
 
 -- ---------- redeem_codes ----------
 create table if not exists public.redeem_codes (
@@ -1597,8 +1621,42 @@ $$;
 revoke all on function public.ai_bump_usage(uuid, date) from public, anon, authenticated;
 grant execute on function public.ai_bump_usage(uuid, date) to service_role;
 
+-- Batch J (obs 47): per-user daily email-send counter for email-report.
+create table if not exists public.email_sends (
+  user_id uuid not null,
+  day date not null default current_date,
+  n int not null default 0,
+  primary key (user_id, day)
+);
+alter table public.email_sends enable row level security;
+
+create or replace function public.email_bump(p_user uuid)
+returns int
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_n int;
+begin
+  insert into public.email_sends(user_id, day, n) values (p_user, current_date, 1)
+  on conflict (user_id, day) do update set n = public.email_sends.n + 1
+  returning n into v_n;
+  return v_n;
+end;
+$function$;
+
+revoke all on function public.email_bump(uuid) from public, anon, authenticated;
+grant execute on function public.email_bump(uuid) to service_role;
+
 -- ---------- triggers depending on mirror functions (created last) ----------
 drop trigger if exists referrals_reward on public.referrals;
+create trigger referrals_reward after insert on public.referrals
+  for each row execute function reward_referrer();
+drop trigger if exists user_data_webhook on public.user_data;
+create trigger user_data_webhook after insert or update on public.user_data
+  for each row execute function xamiy_webhook_fire();
+rals;
 create trigger referrals_reward after insert on public.referrals
   for each row execute function reward_referrer();
 drop trigger if exists user_data_webhook on public.user_data;
