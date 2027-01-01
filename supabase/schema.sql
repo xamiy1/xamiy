@@ -19,7 +19,22 @@ create table if not exists public.profiles (
   links jsonb,
   bizs jsonb,
   cur_biz text,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  -- Columns below added live over time; synced into this mirror by the
+  -- Batch L schema gate (they were missing here, breaking fresh bootstrap).
+  sec9 text,
+  pro_until timestamptz,
+  plan text not null default 'free',
+  ref_code text,
+  api_token text,
+  webhook_url text,
+  webhook_secret text,
+  plan_since timestamptz,
+  locked boolean not null default false,
+  bp_trial_start timestamptz,
+  bp_trial_wiped boolean not null default false,
+  ref_reward_done boolean not null default false,
+  api_token_hash text
 );
 
 -- ---------- user_data: section buckets, mirrors S.d keys (bucket '' = personal root) ----------
@@ -442,7 +457,12 @@ begin
         ) then
           lvl := 1;
         end if;
-     rv := null;
+        v_tool_lvls := jsonb_set(v_tool_lvls, array[v_tid], to_jsonb(lvl), true);
+        new_rows := null;
+        if lvl >= 2 and tool_cli ? 'rows' then
+          new_rows := '[]'::jsonb;
+          for row_cli in select value from jsonb_array_elements(coalesce(tool_cli -> 'rows', '[]'::jsonb)) loop
+            row_srv := null;
             select value into row_srv
             from jsonb_array_elements(coalesce(tool_srv -> 'rows', '[]'::jsonb)) value
             where value ->> 'id' = row_cli ->> 'id'
@@ -1098,7 +1118,7 @@ create index if not exists inbox_user_read_idx on public.inbox_messages using bt
 
 -- ---------- password_reset_codes ----------
 create table if not exists public.password_reset_codes (
-  id bigint not null, -- PK; sequence/identity managed on the live project
+  id bigint generated always as identity not null, -- matches live identity column
   email text not null,
   code_hash text not null,
   attempts integer not null default 0,
@@ -1168,6 +1188,22 @@ create table if not exists public.redeem_codes (
   primary key (code)
 );
 alter table public.redeem_codes enable row level security;
+-- xamiy_admins + is_xamiy_admin are defined here (before the first policy
+-- that uses them) so a fresh top-to-bottom bootstrap applies cleanly.
+create table if not exists public.xamiy_admins (
+  email text not null,
+  primary key (email)
+);
+alter table public.xamiy_admins enable row level security;
+-- No policies: read only through is_xamiy_admin() / service_role.
+
+CREATE OR REPLACE FUNCTION public.is_xamiy_admin()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$ SELECT coalesce(auth.role(),'anon')='service_role' OR EXISTS (SELECT 1 FROM public.xamiy_admins WHERE email=lower(coalesce(auth.jwt()->>'email',''))) $function$;
+
 drop policy if exists "admins manage redeem codes" on public.redeem_codes;
 create policy "admins manage redeem codes" on public.redeem_codes for all to authenticated
   using (is_xamiy_admin()) with check (is_xamiy_admin());
@@ -1232,15 +1268,6 @@ create table if not exists public.sync_rows (
   primary key (user_id, bucket, field, row_id)
 );
 alter table public.sync_rows enable row level security;
-drop policy if exists "sync_rows own all" on public.sync_rows;
-create policy "sync_rows own all" on public.sync_rows for all to authenticated
-  using ((auth.uid() = user_id)) with check ((auth.uid() = user_id));
-drop policy if exists "sync_rows member read" on public.sync_rows;
-create policy "sync_rows member read" on public.sync_rows for select to authenticated
-  using (exists (select 1 from workspace_members m
-    where ((m.owner_id = sync_rows.user_id) and (m.member_email = (auth.jwt() ->> 'email'::text)))));
-create index if not exists sync_rows_pull_idx on public.sync_rows using btree (user_id, bucket, field, ord);
-
 -- ---------- workspace_members ----------
 create table if not exists public.workspace_members (
   id uuid not null default gen_random_uuid(),
@@ -1252,20 +1279,22 @@ create table if not exists public.workspace_members (
   primary key (id)
 );
 alter table public.workspace_members enable row level security;
+
+drop policy if exists "sync_rows own all" on public.sync_rows;
+create policy "sync_rows own all" on public.sync_rows for all to authenticated
+  using ((auth.uid() = user_id)) with check ((auth.uid() = user_id));
+drop policy if exists "sync_rows member read" on public.sync_rows;
+create policy "sync_rows member read" on public.sync_rows for select to authenticated
+  using (exists (select 1 from workspace_members m
+    where ((m.owner_id = sync_rows.user_id) and (m.member_email = (auth.jwt() ->> 'email'::text)))));
+create index if not exists sync_rows_pull_idx on public.sync_rows using btree (user_id, bucket, field, ord);
+
 drop policy if exists "wm owner all" on public.workspace_members;
 create policy "wm owner all" on public.workspace_members for all to authenticated
   using ((owner_id = auth.uid())) with check ((owner_id = auth.uid()));
 drop policy if exists "wm member read" on public.workspace_members;
 create policy "wm member read" on public.workspace_members for select to authenticated
   using ((member_email = (auth.jwt() ->> 'email'::text)));
-
--- ---------- xamiy_admins ----------
-create table if not exists public.xamiy_admins (
-  email text not null,
-  primary key (email)
-);
-alter table public.xamiy_admins enable row level security;
--- No policies: read only through is_xamiy_admin() / service_role.
 
 -- NOTE (Batch E): touch/unique-key triggers are created once earlier in this
 -- file (DROP-guarded). support_tickets_rate_guard_trg is created by
@@ -1282,13 +1311,6 @@ CREATE OR REPLACE FUNCTION public.email_registered(p_email text)
 AS $function$
   select exists(select 1 from auth.users where lower(email) = lower(trim(p_email)));
 $function$;
-
-CREATE OR REPLACE FUNCTION public.is_xamiy_admin()
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$ SELECT coalesce(auth.role(),'anon')='service_role' OR EXISTS (SELECT 1 FROM public.xamiy_admins WHERE email=lower(coalesce(auth.jwt()->>'email',''))) $function$;
 
 CREATE OR REPLACE FUNCTION public.rls_auto_enable()
  RETURNS event_trigger
@@ -1651,12 +1673,6 @@ grant execute on function public.email_bump(uuid) to service_role;
 
 -- ---------- triggers depending on mirror functions (created last) ----------
 drop trigger if exists referrals_reward on public.referrals;
-create trigger referrals_reward after insert on public.referrals
-  for each row execute function reward_referrer();
-drop trigger if exists user_data_webhook on public.user_data;
-create trigger user_data_webhook after insert or update on public.user_data
-  for each row execute function xamiy_webhook_fire();
-rals;
 create trigger referrals_reward after insert on public.referrals
   for each row execute function reward_referrer();
 drop trigger if exists user_data_webhook on public.user_data;
