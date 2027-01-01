@@ -199,17 +199,62 @@ returns jsonb language plpgsql stable as $$
 declare
   v_company jsonb := coalesce(p_company, '{}'::jsonb);
   v_employees jsonb;
+  v_depts jsonb := '[]'::jsonb;
+  v_self jsonb;
+  v_perms jsonb := '{}'::jsonb;
+  v_dept jsonb;
+  v_tool jsonb;
+  v_tools jsonb;
+  v_lvl int;
 begin
   v_company := v_company - 'codeHash';
+  select value into v_self
+    from jsonb_array_elements(coalesce(v_company -> 'employees', '[]'::jsonb)) value
+   where value ->> 'id' = p_employee_id
+   limit 1;
+  if v_self is not null then
+    v_perms := coalesce(v_self -> 'perms', '{}'::jsonb);
+  end if;
+  -- Batch P (obs 1): other employees lose salary/room/perms/email (the
+  -- member UI only needs id+name+active for signer steps); the caller keeps
+  -- their own record minus every verifier (keyHash included, previously
+  -- leaked to self in place of the fast/global hashes).
   select coalesce(jsonb_agg(
     case
-      when e ->> 'id' = p_employee_id then e - 'sealed' - 'keyHashFast' - 'keyHashGlobal'
-      else e - 'sealed' - 'keyHash' - 'keyHashFast' - 'keyHashGlobal' - 'email'
+      when e ->> 'id' = p_employee_id then e - 'sealed' - 'keyHash' - 'keyHashFast' - 'keyHashGlobal'
+      else e - 'sealed' - 'keyHash' - 'keyHashFast' - 'keyHashGlobal' - 'email' - 'salary' - 'room' - 'perms'
     end
     order by ord), '[]'::jsonb)
   into v_employees
   from jsonb_array_elements(coalesce(v_company -> 'employees', '[]'::jsonb)) with ordinality as t(e, ord);
-  return public.bp_strip_secrets(jsonb_set(v_company, '{employees}', v_employees, true));
+  -- Batch P (obs 1): server-side tool filtering with the same level rule as
+  -- the core merge and the client UI (numeric perm >= 1, or the employee is
+  -- an authorized signer in the tool flow). Unauthorized tools never leave
+  -- the server instead of merely being hidden by the client.
+  for v_dept in select value from jsonb_array_elements(coalesce(v_company -> 'depts', '[]'::jsonb)) loop
+    v_tools := '[]'::jsonb;
+    for v_tool in select value from jsonb_array_elements(coalesce(v_dept -> 'tools', '[]'::jsonb)) loop
+      v_lvl := 0;
+      if (v_perms ->> (v_tool ->> 'id')) ~ '^\d+$' then
+        v_lvl := (v_perms ->> (v_tool ->> 'id'))::int;
+      end if;
+      if v_lvl < 1 and exists (
+           select 1 from jsonb_array_elements(coalesce(v_tool -> 'flow', '[]'::jsonb)) st
+           where coalesce(st -> 'who', '[]'::jsonb) @> jsonb_build_array(p_employee_id)
+         ) then
+        v_lvl := 1;
+      end if;
+      if v_lvl >= 1 then
+        v_tools := v_tools || jsonb_build_array(v_tool);
+      end if;
+    end loop;
+    if jsonb_array_length(v_tools) > 0 then
+      v_depts := v_depts || jsonb_build_array(jsonb_set(v_dept, '{tools}', v_tools, true));
+    end if;
+  end loop;
+  v_company := jsonb_set(v_company, '{employees}', v_employees, true);
+  v_company := jsonb_set(v_company, '{depts}', v_depts, true);
+  return public.bp_strip_secrets(v_company);
 end;
 $$;
 
@@ -521,6 +566,19 @@ begin
             where value ->> 'id' = row_cli ->> 'id'
             limit 1;
             mrow := row_cli - 'voided';
+            -- Batch P (obs 2): internal stock markers are server state, never
+            -- client input. Strip any client-sent copies and restore the
+            -- server row's markers (deltas/allocations are recomputed below
+            -- from server rows, so a tampered _stockDelta can no longer be
+            -- banked into the stored row and read back as authoritative).
+            mrow := mrow - '_stockApplied' - '_stockDelta' - '_batchAlloc' - '_serialAlloc';
+            if row_srv is not null then
+              foreach fkey in array array['_stockApplied', '_stockDelta', '_batchAlloc', '_serialAlloc'] loop
+                if row_srv ? fkey then
+                  mrow := jsonb_set(mrow, array[fkey], row_srv -> fkey, true);
+                end if;
+              end loop;
+            end if;
             if row_srv is not null and row_srv ? 'voided' then
               mrow := jsonb_set(mrow, '{voided}', row_srv -> 'voided', true);
             end if;
@@ -637,13 +695,23 @@ begin
                  ) then
                 mrow := jsonb_set(mrow, '{done}', 'true'::jsonb, true);
               end if;
-              foreach fkey in array array['_stockApplied', '_stockDelta', '_batchAlloc', '_serialAlloc', 'rejected'] loop
-                if row_cli ? fkey then
-                  mrow := jsonb_set(mrow, array[fkey], row_cli -> fkey, true);
+              -- Batch P (obs 2): lvl1 signers may no longer import internal
+              -- stock markers at all (mrow already carries the server row's,
+              -- and a client-omitted key must not delete server state).
+              -- 'rejected' is honored only from a caller authorized for a
+              -- flow step of this tool; otherwise the server row's rejected
+              -- state stands. The reversal delta always comes from the
+              -- server row (v_sr), never from the merged client row.
+              if exists (
+                   select 1 from jsonb_array_elements(coalesce(tool_srv -> 'flow', '[]'::jsonb)) st
+                   where coalesce(st -> 'who', '[]'::jsonb) @> jsonb_build_array(p_employee_id)
+                 ) then
+                if row_cli ? 'rejected' then
+                  mrow := jsonb_set(mrow, '{rejected}', row_cli -> 'rejected', true);
                 else
-                  mrow := mrow - fkey;
+                  mrow := mrow - 'rejected';
                 end if;
-              end loop;
+              end if;
             end if;
             new_rows := new_rows || jsonb_build_array(mrow);
           end loop;
@@ -892,8 +960,38 @@ declare
   c record;
   e jsonb;
   v_hash text;
+  v_shash text;
+  v_fails int := 0;
+  v_src_hash text;
+  v_src_fails int := 0;
+  v_headers jsonb;
+  v_src text;
+  v_xff text[];
 begin
   if v_key !~ '^X[A-Z2-9]{15}$' then
+    return jsonb_build_object('ok', false, 'event', 'invalid');
+  end if;
+  -- Batch P (obs 5): the key-sync path now carries the same attempt throttle
+  -- as bp_login_with_key (per-candidate-key >=20, per-source >=30 per 2h,
+  -- source = last X-Forwarded-For hop). Without it this endpoint was an
+  -- unthrottled key-verification oracle next to the throttled login.
+  v_shash := encode(extensions.digest(v_key, 'sha256'), 'hex');
+  begin
+    v_headers := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::jsonb;
+  exception when others then
+    v_headers := '{}'::jsonb;
+  end;
+  v_xff := string_to_array(coalesce(v_headers ->> 'x-forwarded-for', v_headers ->> 'cf-connecting-ip', ''), ',');
+  v_src := nullif(trim(v_xff[coalesce(array_length(v_xff, 1), 0)]), '');
+  if v_src is not null then
+    v_src_hash := 'src:' || encode(extensions.digest(v_src, 'sha256'), 'hex');
+  end if;
+  delete from public.auth_throttle where window_start < now() - interval '2 hours';
+  select fails into v_fails from public.auth_throttle where secret_hash = v_shash;
+  if v_src_hash is not null then
+    select fails into v_src_fails from public.auth_throttle where secret_hash = v_src_hash;
+  end if;
+  if coalesce(v_fails, 0) >= 20 or coalesce(v_src_fails, 0) >= 30 then
     return jsonb_build_object('ok', false, 'event', 'invalid');
   end if;
   select * into c from public.bp_companies where id = p_company_id;
@@ -905,9 +1003,19 @@ begin
     if coalesce((e ->> 'active')::boolean, false)
        and not coalesce((e ->> 'noKey')::boolean, false)
        and e ->> 'keyHashFast' = v_hash then
+      delete from public.auth_throttle where secret_hash = v_shash;
+      if v_src_hash is not null then
+        delete from public.auth_throttle where secret_hash = v_src_hash;
+      end if;
       return public.bp_sync_member_company_core(p_company_id, e ->> 'id', p_data, p_base_updated_at);
     end if;
   end loop;
+  insert into public.auth_throttle(secret_hash, fails, window_start) values (v_shash, 1, now())
+  on conflict (secret_hash) do update set fails = public.auth_throttle.fails + 1;
+  if v_src_hash is not null then
+    insert into public.auth_throttle(secret_hash, fails, window_start) values (v_src_hash, 1, now())
+    on conflict (secret_hash) do update set fails = public.auth_throttle.fails + 1;
+  end if;
   return jsonb_build_object('ok', false, 'event', 'invalid');
 end;
 $$;
