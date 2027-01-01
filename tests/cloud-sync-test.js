@@ -223,6 +223,30 @@ const fakeClient = {
   await errScenario('bpcompanies', () => failTables.add('bp_companies'), 'co-err-bpco');
   await errScenario('memberrpc', () => { failRpc = true; }, 'co-err-memberrpc');
 
+  // Scenarios 9-11 (obs 46): pullAll is two-phase atomic — any fetch failure
+  // must leave local state (profile fields, buckets, BP storage) completely
+  // untouched, never a torn mix of freshly pulled buckets + stale companies.
+  async function atomicScenario(name, setup) {
+    tables.user_data.push({ user_id: UID, bucket: ':atom-' + name, data: { secret: 'atom-' + name }, updated_at: NOW });
+    S.d[EM] = { tag: 'local-atom' };
+    delete S.d[EM + ':atom-' + name];
+    S.users[EM].name = 'LocalAtomic';
+    const bpBefore = w.localStorage.getItem('xamiy-business-pro-v1');
+    w.localStorage.removeItem('xamiy-cloud-synced-' + EM);
+    setup();
+    const rr = await w.XCloud.tryAuth('login', EM, 'Password1!');
+    failTables.clear(); failRpc = false;
+    assert(rr && rr.action === 'enter', name + ': login still enters locally');
+    assert(S.users[EM].name === 'LocalAtomic', name + ': profile fields not applied on failed pull');
+    assert(!S.d[EM + ':atom-' + name], name + ': scalar bucket not applied on failed pull');
+    assert(S.d[EM] && S.d[EM].tag === 'local-atom', name + ': local bucket untouched on failed pull');
+    assert(w.localStorage.getItem('xamiy-business-pro-v1') === bpBefore, name + ': BP storage untouched on failed pull');
+    console.log('  ok  failed pull leaves local state untouched (' + name + ') (obs 46)');
+  }
+  await atomicScenario('syncrows', () => failTables.add('sync_rows'));
+  await atomicScenario('bpcompanies', () => failTables.add('bp_companies'));
+  await atomicScenario('memberrpc', () => { failRpc = true; });
+
   if (pageErrors.length) console.log('  (page errors ignored: ' + pageErrors.slice(0, 3).join(' | ') + ')');
   console.log('CLOUD SYNC TEST ALL PASSED');
   process.exit(0);
