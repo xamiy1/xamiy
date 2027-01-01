@@ -371,4 +371,80 @@ begin
   perform set_config('request.headers', '{}', true);
 end $$;
 
+
+-- 16) Batch Q (obs 3): webhook URL validator accepts public https endpoints
+-- and rejects every SSRF-flavored destination class.
+do $$
+declare
+  v_good text[] := array[
+    'https://hooks.zapier.com/hooks/catch/123/abc/',
+    'https://discord.com/api/webhooks/123456789/abcdef?wait=true',
+    'https://8.8.8.8/hook',
+    'https://172.32.0.9/hook',
+    'https://sub.example.co.uk:443/x?y=1',
+    'https://example.com./x'
+  ];
+  v_bad text[] := array[
+    'http://hooks.example.com/x',
+    'https://127.0.0.1/admin',
+    'https://127.1/x',
+    'https://10.0.0.5/x',
+    'https://192.168.1.1/x',
+    'https://172.16.0.9/x',
+    'https://172.31.255.255/x',
+    'https://169.254.169.254/latest/meta-data/',
+    'https://[::1]/x',
+    'https://[2606:4700:4700::1111]/x',
+    'https://localhost/x',
+    'https://foo.local/x',
+    'https://metadata.google.internal/x',
+    'https://user:pass@example.com/x',
+    'https://example.com:8080/x',
+    'https://example.com:8443/x',
+    'https://intranet/x',
+    'https://2130706433/x',
+    'https://0x7f000001/x',
+    'https://0177.0.0.1/x',
+    'https://0.0.0.0/x',
+    'https://100.64.1.1/x',
+    'https://.example.com/x',
+    'https://example..com/x',
+    'ftp://example.com/x',
+    'https://exa mple.com/x',
+    'https://-bad.com/x',
+    'https://bad-.com/x',
+    'https://ho_st.example.com/x',
+    'https://example.com/' || chr(92) || 'evil.com/x'
+  ];
+  v_u text;
+begin
+  foreach v_u in array v_good loop
+    if not public.bp_webhook_url_ok(v_u) then
+      raise exception 'schema gate: good webhook URL rejected: %', v_u;
+    end if;
+  end loop;
+  foreach v_u in array v_bad loop
+    if public.bp_webhook_url_ok(v_u) then
+      raise exception 'schema gate: bad webhook URL accepted: %', v_u;
+    end if;
+  end loop;
+  if public.bp_webhook_url_ok(null) or public.bp_webhook_url_ok('') then
+    raise exception 'schema gate: empty webhook URL accepted';
+  end if;
+end $$;
+
+-- 17) Batch Q (obs 18): receipts bucket is private with 4 owner policies
+-- after the codified storage file is applied (twice, via chain passes).
+do $$
+begin
+  if not exists (select 1 from storage.buckets where id = 'receipts' and not public) then
+    raise exception 'schema gate: receipts bucket missing or public';
+  end if;
+  if (select count(*) from pg_policies
+       where schemaname = 'storage' and tablename = 'objects'
+         and policyname like 'receipts%') <> 4 then
+    raise exception 'schema gate: receipts policies incomplete';
+  end if;
+end $$;
+
 select 'SCHEMA ASSERTIONS PASSED' as result;
