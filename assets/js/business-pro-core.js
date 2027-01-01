@@ -210,13 +210,13 @@ function rowDate(t, row) {
   const d = new Date(f ? row.values[f.k] + 'T12:00:00' : row.at);
   return Number.isNaN(d.getTime()) ? new Date(row.at || 0) : d;
 }
-function rateToBase(company, t) { if (!t.cur || !company.cur || t.cur === company.cur) return 1; const r = num(t.rate); return r > 0 ? r : 1; }
+function rateToBase(company, t) { if (!t.cur || !company.cur || t.cur === company.cur) return 1; const r = num(t.rate); return r > 0 ? r : null; } // audit 20: missing rate must never silently count as 1
 function ledger(company) {
   return allTools(company).flatMap((t) => {
     const kind = financeKind(company, t);
     if (kind === 'none') return [];
     const f = moneyField(company, t);
-    return doneRows(t).filter((r) => !r.rejected).map((r) => ({ kind, tool: t, row: r, amount: num(value(company, t, r, f)) * rateToBase(company, t), date: rowDate(t, r) }));
+    return doneRows(t).filter((r) => !r.rejected).map((r) => { const rate = rateToBase(company, t); return { kind, tool: t, row: r, amount: rate == null ? null : num(value(company, t, r, f)) * rate, rateMissing: rate == null, date: rowDate(t, r) }; });
   });
 }
 

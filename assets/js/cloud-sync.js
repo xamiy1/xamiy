@@ -314,6 +314,7 @@
     try {
       noteUid(id);
       var u = S.users[em]; if (!u) return false;
+      var mayDelete = isSynced(em, id); // audit 17: only a device with known-synced state may delete cloud rows
       var now = new Date().toISOString();
       var profBody = profBodyOf(u, id, em, now);
       var profSer = JSON.stringify(Object.assign({}, profBody, { updated_at: '' }));
@@ -347,7 +348,7 @@
         entSnap[suffix] = newSnap;
         udKnown[suffix] = 1;
       }
-      for (var bs in udKnown) {
+      if (mayDelete) for (var bs in udKnown) {
         if (!suffixes[bs]) {
           await cl.from('user_data').delete().eq('user_id', id).eq('bucket', bs);
           await cl.from('sync_rows').delete().eq('user_id', id).eq('bucket', bs);
@@ -374,7 +375,7 @@
       }
       var myIds = {};
       owned.forEach(function (c) { myIds[String(c.id)] = 1; });
-      for (var cid in bpKnown) {
+      if (mayDelete) for (var cid in bpKnown) {
         if (!myIds[cid]) {
           await cl.from('bp_companies').delete().eq('id', cid).eq('owner_id', id);
           delete bpKnown[cid];
@@ -578,9 +579,13 @@
       var local = S.users[em];
       showLoginLoading();
       if (local && !isSynced(em, uid)) {
+        // First contact from this device: pull+merge cloud state BEFORE pushing,
+        // so pushAll can never delete cloud buckets/companies this device has
+        // not seen yet (audit 17). pullAll marks synced only on success;
+        // pushAll additionally gates its delete loops on isSynced().
         if (H2) local.pw = H2;
-        markSynced(em, uid);
         saveLocal();
+        await pullAll(uid, em, H2);
         await pushAll(uid, em);
         hideLoginLoading(true);
         toastOk();

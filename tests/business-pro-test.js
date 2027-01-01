@@ -363,6 +363,26 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   const books = w.BPCore.ledger(comp());
   assert(books.some((x) => x.kind === 'in' && x.amount > 0), 'revenue from approved records');
   assert(main().includes(books.filter((x) => x.kind === 'in').reduce((n, x) => n + x.amount, 0).toLocaleString('en-US')));
+  // audit batch B / obs 20: a missing FX rate must never silently count as 1.
+  assert(w.BPCore.rateToBase({ cur: 'USD' }, { cur: 'EUR' }) === null, 'obs20: missing rate is null, not 1');
+  assert(w.BPCore.rateToBase({ cur: 'EUR' }, { cur: 'EUR' }) === 1, 'obs20: same currency stays 1');
+  assert(w.BPCore.rateToBase({ cur: 'USD' }, { cur: 'EUR', rate: 1.2 }) === 1.2, 'obs20: present rate is used');
+  {
+    const c20 = comp();
+    const bt = books.find((x) => x.kind === 'in' && x.amount > 0);
+    const t20 = bt && c20.depts.flatMap((d2) => d2.tools).find((t) => t.id === bt.tool.id);
+    assert(t20, 'obs20: found the revenue tool');
+    const oldCur = t20.cur, oldRate = t20.rate, oldCoCur = c20.cur;
+    c20.cur = 'USD'; t20.cur = 'EUR'; delete t20.rate;
+    const l20 = w.BPCore.ledger(c20).filter((x) => x.tool === t20);
+    assert(l20.length && l20.every((x) => x.amount === null && x.rateMissing === true), 'obs20: ledger excludes missing-rate rows');
+    t20.rate = 2;
+    const l21 = w.BPCore.ledger(c20).filter((x) => x.tool === t20);
+    assert(l21.length && l21.every((x) => x.amount !== null && !x.rateMissing), 'obs20: ledger converts rows when a rate exists');
+    if (oldCur == null) delete t20.cur; else t20.cur = oldCur;
+    if (oldRate == null) delete t20.rate; else t20.rate = oldRate;
+    if (oldCoCur == null) delete c20.cur; else c20.cur = oldCoCur;
+  }
   click('statSources'); submit({ [books[0].tool.id]: 'none' });
   await until(() => tools().find((t) => t.id === books[0].tool.id).money === 'none', 'money source choice');
   click('statSources'); submit({ [books[0].tool.id]: 'in' });

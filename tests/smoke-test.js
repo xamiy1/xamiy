@@ -459,6 +459,114 @@ const assert = (cond, msg) => {
     assert($('#main').innerHTML.length > 400, 'dashboard renders after sale');
   });
 
+  // Audit batch B (obs 18/19): POS money correctness.
+  let auditOrigPlan = null, auditOrigProUntil = null;
+  const auditPremium = () => { const u = T.U(); if (!u) return; if (auditOrigPlan === null) { auditOrigPlan = u.plan; auditOrigProUntil = u.proUntil; } u.plan = 'premium'; u.proUntil = new Date(Date.now() + 30 * 864e5).toISOString(); T.save(); };
+  const auditRestorePlan = () => { const u = T.U(); if (u && auditOrigPlan !== null) { u.plan = auditOrigPlan; if (auditOrigProUntil == null) delete u.proUntil; else u.proUntil = auditOrigProUntil; T.save(); } auditOrigPlan = null; auditOrigProUntil = null; };
+
+  await step('POS audit B: loyalty redeem recomputes change (obs 18)', () => {
+    auditPremium();
+    const x = T.Dt();
+    x.inventory = x.inventory || [];
+    if (!x.inventory.some((q) => q.id === 'audit-prod')) x.inventory.push({ id: 'audit-prod', name: 'AuditProd', sku: 'AP1', barcode: '', price: 10, cost: 4, qty: 100, archived: false });
+    x.customers = [{ id: 'ac1', name: 'Sami', phone: '', balance: 0, points: 1500, payments: [] }];
+    x.posCart = []; x.posSales = x.posSales || [];
+    w.nav('pos');
+    setVal('#posProduct', 'audit-prod'); setVal('#posAddQty', '2'); w.posAddItem();
+    setVal('#posCustomer', 'Sami');
+    const rd = $('#posRedeem'); assert(rd, 'redeem checkbox rendered');
+    rd.checked = true;
+    setVal('#posReceived', '20');
+    w.posRefreshTotals();
+    const ch = Number(String($('#posChangeValue').textContent).replace(/[^\d.]/g, '')) || 0;
+    assert(Math.abs(ch - 15) < 0.001, 'preview change accounts for points (want 15), got ' + ch);
+    const before = x.posSales.length;
+    w.posCompleteSale();
+    assert(x.posSales.length === before + 1, 'sale recorded with redeem');
+    const s = x.posSales[x.posSales.length - 1];
+    assert(s.total === 5, 'redeemed total is 5, got ' + s.total);
+    assert(s.change === 15, 'recorded change is 15, got ' + s.change);
+    assert(s.redeemed === 15 && s.pointsUsed === 1500, 'redeem recorded on sale');
+    const cu = x.customers.find((c) => c.id === 'ac1');
+    assert(cu.points === 5, 'points 1500-1500+5 earned = 5, got ' + cu.points);
+  });
+
+  await step('POS audit B: exact post-redeem amount passes validation (obs 18)', () => {
+    auditPremium();
+    const x = T.Dt();
+    const cu = x.customers.find((c) => c.id === 'ac1');
+    cu.points = 500; cu.balance = 0;
+    x.posCart = [];
+    w.nav('pos');
+    setVal('#posProduct', 'audit-prod'); setVal('#posAddQty', '2'); w.posAddItem();
+    setVal('#posCustomer', 'Sami');
+    $('#posRedeem').checked = true;
+    setVal('#posReceived', '15'); // due after 5.00 of points on a 20.00 sale
+    const before = x.posSales.length;
+    w.posCompleteSale();
+    assert(x.posSales.length === before + 1, 'sale accepted at post-redeem due amount');
+    const s = x.posSales[x.posSales.length - 1];
+    assert(s.total === 15 && s.change === 0, 'total 15 change 0, got ' + s.total + '/' + s.change);
+  });
+
+  await step('POS audit B: overpaying a customer balance is rejected (obs 19)', () => {
+    const x = T.Dt();
+    const cu = x.customers.find((c) => c.id === 'ac1');
+    cu.balance = 30; cu.payments = [];
+    const txN = x.tx.length;
+    let answer = '50';
+    try { Object.defineProperty(w, 'prompt', { value: () => answer, configurable: true }); } catch (e) { w.prompt = () => answer; }
+    w.posCustPay('ac1');
+    assert(cu.balance === 30, 'overpay rejected, balance unchanged, got ' + cu.balance);
+    assert((cu.payments || []).length === 0, 'no payment recorded on overpay');
+    assert(x.tx.length === txN, 'no income transaction on overpay');
+    answer = '20';
+    w.posCustPay('ac1');
+    assert(cu.balance === 10, 'partial payment applied, got ' + cu.balance);
+    assert(cu.payments.length === 1 && cu.payments[0].amount === 20, 'payment recorded at applied amount');
+    assert(x.tx.length === txN + 1 && x.tx[x.tx.length - 1].a === 20, 'income transaction matches applied amount');
+  });
+
+  await step('POS audit B: credit needs a customer; credit return reverses balance, cash return books expense (obs 19)', () => {
+    auditPremium();
+    try {
+      const x = T.Dt();
+      const cu = x.customers.find((c) => c.id === 'ac1');
+      cu.balance = 0; cu.points = 0;
+      const prod = () => x.inventory.find((q) => q.id === 'audit-prod');
+      // credit without a customer must be rejected
+      x.posCart = []; w.nav('pos');
+      setVal('#posProduct', 'audit-prod'); setVal('#posAddQty', '1'); w.posAddItem();
+      setVal('#posMethod', 'credit'); w.posRefreshPayment();
+      setVal('#posCustomer', '');
+      let n = x.posSales.length;
+      w.posCompleteSale();
+      assert(x.posSales.length === n, 'credit sale without customer rejected');
+      // credit sale with a customer adds to the balance
+      setVal('#posCustomer', 'Sami');
+      w.posCompleteSale();
+      assert(x.posSales.length === n + 1, 'credit sale recorded');
+      const s = x.posSales[x.posSales.length - 1];
+      assert(s.paymentMethod === 'credit' && cu.balance === s.total, 'credit sale adds to balance');
+      const txN = x.tx.length, stock1 = prod().qty;
+      w.posReturnSale(s.id);
+      assert(s.returned === true, 'sale marked returned');
+      assert(cu.balance === 0, 'credit return reverses balance, got ' + cu.balance);
+      assert(x.tx.length === txN, 'credit return books no expense');
+      assert(prod().qty === stock1 + 1, 'stock restored on credit return');
+      // cash return books a refund expense
+      x.posCart = []; w.nav('pos');
+      setVal('#posProduct', 'audit-prod'); setVal('#posAddQty', '1'); w.posAddItem();
+      setVal('#posMethod', 'cash'); w.posRefreshPayment();
+      setVal('#posCustomer', ''); setVal('#posReceived', '10');
+      w.posCompleteSale();
+      const s2 = x.posSales[x.posSales.length - 1];
+      const txN2 = x.tx.length;
+      w.posReturnSale(s2.id);
+      assert(x.tx.length === txN2 + 1 && x.tx[x.tx.length - 1].t === 'e', 'cash return books refund expense');
+    } finally { auditRestorePlan(); }
+  });
+
   await step('settings: all sub-pages render (incl. work + notifications)', () => {
     w.nav('set');
     for (const page of ['gen', 'app', 'pers', 'adv', 'mot', 'notifications', 'work', 'charts', 'layout']) {
