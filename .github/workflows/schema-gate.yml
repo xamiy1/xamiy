@@ -1,0 +1,38 @@
+name: Schema gate (PostgreSQL 16)
+
+# Audit obs 49: the canonical setup chain (schema.sql -> support_tickets.sql
+# -> profiles_autocreate.sql -> admin_console.sql) must apply cleanly on a
+# fresh Postgres 16, be re-runnable (idempotent), and pass behavioral RPC
+# assertions. Runs in an ephemeral postgres:16 container; no live DB contact.
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'tests/schema-gate*'
+      - 'tests/schema-assertions.sql'
+      - '.github/workflows/schema-gate.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'supabase/**'
+      - 'tests/schema-gate*'
+      - 'tests/schema-assertions.sql'
+      - '.github/workflows/schema-gate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schema-gate:
+    name: Schema gate (PG16 chain + idempotency + RPC assertions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Apply setup chain twice + run assertions (postgres:16)
+        run: bash tests/schema-gate.sh --docker
