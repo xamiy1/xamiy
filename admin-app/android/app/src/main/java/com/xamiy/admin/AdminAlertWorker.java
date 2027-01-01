@@ -80,10 +80,14 @@ public class AdminAlertWorker extends Worker {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String base = trimSlash(p.getString("url", ""));
         String anon = p.getString("anon_key", "");
-        String refresh = p.getString("refresh_token", "");
+        // Unified encrypted credential store (obs 39); legacy alerts-plaintext
+        // token is only a one-time migration fallback.
+        SharedPreferences session = ctx.getSharedPreferences("admin_session", Context.MODE_PRIVATE);
+        String refresh = SecureTokenStore.decryptOrLegacy(session.getString("refresh", ""));
+        if (refresh.isEmpty()) refresh = p.getString("refresh_token", "");
         if (base.isEmpty() || anon.isEmpty() || refresh.isEmpty()) return Result.success();
 
-        String token = refreshAccessToken(p, base, anon, refresh);
+        String token = refreshAccessToken(ctx, p, base, anon, refresh);
         if (token == null || token.isEmpty()) return Result.success();
 
         try {
@@ -133,7 +137,7 @@ public class AdminAlertWorker extends Worker {
         }
     }
 
-    private String refreshAccessToken(SharedPreferences p, String base, String anon, String refresh) {
+    private String refreshAccessToken(Context ctx, SharedPreferences alerts, String base, String anon, String refresh) {
         try {
             HttpResult r = http("POST", base + "/auth/v1/token?grant_type=refresh_token",
                     anon, null, "{\"refresh_token\":" + JSONObject.quote(refresh) + "}");
@@ -142,7 +146,11 @@ public class AdminAlertWorker extends Worker {
             String access = o.optString("access_token", "");
             String newRefresh = o.optString("refresh_token", "");
             if (!newRefresh.isEmpty() && !newRefresh.equals(refresh)) {
-                p.edit().putString("refresh_token", newRefresh).apply();
+                // Persist rotated token encrypted in the unified store and
+                // purge any legacy plaintext copy from the alerts prefs.
+                ctx.getSharedPreferences("admin_session", Context.MODE_PRIVATE).edit()
+                        .putString("refresh", SecureTokenStore.encrypt(newRefresh)).apply();
+                alerts.edit().remove("refresh_token").apply();
             }
             return access;
         } catch (Exception e) {

@@ -133,7 +133,7 @@ const assert = (cond, msg) => {
   const bridge = document.createElement('script');
   bridge.textContent =
     'window.__T={get D(){return D},get S(){return S},get SEC(){return SEC},Dt,ym,localDateISO,tl,tth,' +
-    'get cur(){return cur},get settingsPage(){return settingsPage},set settingsPage(v){settingsPage=v},get U(){return U},mySecs,sec,secData,bizList,links,save,secToolsList,openSection,bpDB,bpOwned};';
+    'get cur(){return cur},get settingsPage(){return settingsPage},set settingsPage(v){settingsPage=v},get U(){return U},mySecs,sec,secData,bizList,links,save,secToolsList,openSection,bpDB,bpOwned,convertAmt,unifiedNetWorth,fxCardHTML,applyP};';
   document.body.appendChild(bridge);
 
   const w = window;
@@ -294,6 +294,39 @@ const assert = (cond, msg) => {
     assert(document.documentElement.dataset.theme === 'light', 'theme light');
     T.tth();
     assert(document.documentElement.dataset.theme === 'dark', 'theme dark');
+  });
+
+  await step('fx: missing rate excludes accounts + warns (obs 38)', () => {
+    const d = T.Dt();
+    const keepAcc = d.acc;
+    d.acc = [{ v: 100, cur: 'USD', k: 'a' }, { v: 500, cur: 'ZZZ', k: 'a' }, { v: 50, cur: 'ZZZ', k: 'b' }];
+    const u0 = T.U(); const keepCur = u0.cur; u0.cur = 'USD';
+    assert(T.convertAmt(100, 'USD', 'EUR') > 0, 'known rates convert');
+    assert(T.convertAmt(500, 'ZZZ', 'USD') === null, 'missing from-rate -> null (no fallback 1)');
+    assert(T.convertAmt(500, 'USD', 'ZZZ') === null, 'missing to-rate -> null');
+    assert(T.convertAmt(7, 'ZZZ', 'ZZZ') === 7, 'same-currency bypasses rates');
+    const u = T.unifiedNetWorth();
+    assert(u.net === 100 && u.a === 100 && u.b === 0, 'missing-rate accounts excluded from totals, got net=' + u.net);
+    assert(u.missing.includes('ZZZ'), 'missing currencies reported');
+    const html = T.fxCardHTML();
+    assert(html.includes('ZZZ') && html.includes('⚠'), 'fx card shows visible missing-rate warning');
+    d.acc = keepAcc; u0.cur = keepCur;
+  });
+
+  await step('language: stored tr/fr normalize to en, chips restricted (obs 37)', () => {
+    T.S.p.lang = 'tr';
+    T.applyP();
+    assert(T.S.p.lang === 'en', 'stored tr normalized to en on apply');
+    T.S.p.lang = 'fr';
+    T.applyP();
+    assert(T.S.p.lang === 'en', 'stored fr normalized to en on apply');
+    T.settingsPage = 'gen';
+    w.nav('set');
+    assert(!document.body.innerHTML.includes("sp('lang','tr')"), 'no tr chip in settings');
+    assert(!document.body.innerHTML.includes("sp('lang','fr')"), 'no fr chip in settings');
+    assert(document.body.innerHTML.includes("sp('lang','ar')"), 'ar chip remains');
+    T.S.p.lang = 'ar';
+    T.applyP();
   });
 
   await step('transactions: add + search filter works', () => {
