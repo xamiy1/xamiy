@@ -1,6 +1,6 @@
 # XAMİY
 
-XAMİY is a bilingual Arabic/English platform for personal and business finance management.
+XAMİY is a bilingual Arabic/English company-management platform: one system for companies and stores — employees, attendance, payroll, taxes, invoices, inventory, POS and reports — under a single owner account with secure cloud sync.
 
 - **Official website:** https://xamiy.com/
 - **Repository:** https://github.com/xamiy1/xamiy
@@ -8,7 +8,7 @@ XAMİY is a bilingual Arabic/English platform for personal and business finance 
 
 ## Overview
 
-The application combines personal, shop, and business finance tools in a responsive interface. Features include transaction tracking, budgets, goals, reports, calculators, account preferences, recurring transactions, inventory with barcode intake, a point-of-sale flow, staff/attendance/payroll tools, data backup/restore, and an installable offline-capable PWA shell.
+The site root is a marketing landing page that hands off to the Business Pro workspace (`/business-pro/`). The workspace covers company structure and departments, employees with access keys and granular permissions, attendance/shifts/leave, payroll and taxes, professional invoices and point of sale, inventory and purchasing, tasks, reports and chained digital-signature approval flows — in an installable, offline-capable PWA shell with cloud sync under the owner's account.
 
 Arabic uses right-to-left (RTL) layout; English uses left-to-right (LTR). Existing visual identity, navigation, and application behavior are maintained as project requirements.
 
@@ -16,33 +16,36 @@ Arabic uses right-to-left (RTL) layout; English uses left-to-right (LTR). Existi
 
 ```text
 .
-├── index.html              # Single-page application shell + SEO/PWA metadata
-├── manifest.webmanifest    # PWA manifest (installable app)
-├── sw.js                   # Service worker (offline shell + asset caching)
-├── 404.html                # Not-found page that redirects to the root
+├── index.html               # Marketing landing page (root): feature showcase, hands off to Business Pro
+├── business-pro/index.html  # Business Pro workspace shell (the company-management app)
+├── manifest.webmanifest     # PWA manifest (installable app)
+├── sw.js                    # Service worker (offline shell + asset caching)
+├── 404.html                 # Not-found page that redirects to the root
 ├── favicon.svg
-├── icons/                  # PNG app icons (192, 512, maskable)
+├── icons/                   # PNG app icons (192, 512, maskable)
 ├── README.md
 ├── robots.txt
 ├── sitemap.xml
-├── CNAME                   # Custom domain for GitHub Pages
-├── .github/workflows/deploy.yml
-└── assets/
-    ├── css/
-    │   ├── app.css            # Core theme, landing page, sections, settings, POS
-    │   └── dashboard-v2.css   # Dashboard and chart presentation
-    ├── js/
-    │   ├── app.js                  # Core app: state, auth, sections, settings, game, recurring, backup
-    │   ├── inventory-foundation.js # Enhanced inventory: products, movements, archive
-    │   ├── pos.js                  # Point of sale: cart, checkout, receipts
-    │   ├── inventory-pos-workflow.js # Barcode intake (camera/USB) + quick-sale modal
-    │   └── dashboard-v2.js         # Dashboard charts, chart settings, account backup embed
-    └── vendor/
-        ├── zxing.min.js            # ZXing barcode decoder (lazy-loaded camera fallback)
-        └── zxing-LICENSE.txt       # Apache-2.0 license for the vendored ZXing library
+├── CNAME                    # Custom domain for GitHub Pages
+├── .github/workflows/       # deploy.yml, qa.yml (fuzzer + visual), schema-gate.yml
+├── assets/
+│   ├── css/
+│   │   ├── landing.css          # Landing page styles
+│   │   ├── business-pro.css     # Business Pro theme
+│   │   ├── ux-v99.css           # Shared UX layer (touch targets, menus, toasts)
+│   │   └── site-pages.css       # Static site pages (about, faq, support, ...)
+│   └── js/
+│       ├── landing.js           # Landing: SW registration + AR/EN toggle
+│       ├── business-pro.js      # Workspace UI: auth screens, wizard, tools, forms
+│       ├── business-pro-core.js # Catalog/state/sync core shared by BP modules
+│       ├── business-pro-*.js    # Editor, stats, office 2D, presentations, contact, templates, scene
+│       ├── tips.js / tips-data.js
+│       ├── idb-store.js         # IndexedDB-backed local storage layer
+│       └── supabase-config.js   # Public Supabase project config (anon key only)
+└── supabase/                # schema.sql mirror + migration/rollback files (see SUPABASE_SETUP.md)
 ```
 
-Script order matters: `app.js` defines the shared globals (`S`, `P`, `t`, `Dt`, …) and the later files extend it.
+The root landing is a static page (no app code); all application logic lives in the Business Pro workspace under `/business-pro/`, which loads its modules in the order listed in its shell.
 
 ## Development
 
@@ -57,45 +60,29 @@ npm install
 npm test
 ```
 
-You can also run them individually (`npm run test:smoke`, `npm run test:toast`).
+You can also run them individually (`npm run test:smoke`).
 
-To run the workflow scenario fuzzer — 1000 seeded simulated user journeys per account type (personal, business, advanced) driven by fake data pools (names, amounts, dates, barcodes) to discover crashes, state corruption and silent validation failures:
+To run the workflow scenario fuzzer — seeded simulated Business Pro journeys (company registration through the real wizard, then randomized navigation, tool forms and owner re-logins) driven by fake data pools to discover crashes, state corruption and silent validation failures:
 
 ```bash
-node tests/workflow-scenarios.js                      # 1000 × 3 groups
-node tests/workflow-scenarios.js --personal 50        # smaller pilot
-node tests/workflow-scenarios.js --only business:42   # replay one scenario
+node tests/workflow-scenarios.js --advanced 50        # 50 seeded journeys
+node tests/workflow-scenarios.js --advanced 1 --only advanced:42   # replay one scenario
 ```
 
 Each scenario derives its seed from `--seed`, the group, and its index, so failures replay deterministically. The run writes a markdown report to `tests/reports/` listing every discovered issue with a repro command.
 
-To verify the toast layer (success/failure variants stacked above every modal, enter/exit animation, auto-hide):
-
-```bash
-node tests/toast-test.js
-```
-
 ## Progressive web app
 
-The app is installable: `manifest.webmanifest` plus the icons in `icons/` enable the in-app **Install XAMİY** action, and `sw.js` provides an offline shell with stale-while-revalidate caching for first-party assets. Bump the cache `VERSION` inside `sw.js` when shipping asset changes that must invalidate cached copies immediately.
-
-## Camera barcode scanning
-
-The inventory barcode camera uses the browser-native `BarcodeDetector` when available (Chrome/Edge) and lazily loads the vendored ZXing decoder (`assets/vendor/zxing.min.js`) on other browsers (Safari, Firefox) or when the native API fails. The vendor file is loaded only on first camera use, so it does not affect initial page load.
+The app is installable: `manifest.webmanifest` plus the icons in `icons/` make XAMİY installable from the browser, and `sw.js` provides an offline shell with stale-while-revalidate caching for first-party assets. Bump the cache `VERSION` inside `sw.js` when shipping asset changes that must invalidate cached copies immediately.
 
 ## Third-party components
 
-- **ZXing** (`assets/vendor/zxing.min.js`) — barcode decoding library, © the ZXing authors, licensed under the Apache License 2.0. See `assets/vendor/zxing-LICENSE.txt`.
 
 ## Data and privacy
 
 The current implementation uses browser local storage for application data. Export a backup before clearing browser data or changing devices. Do not commit real user records, passwords, access tokens, or API secrets.
 
 Test backup restoration with disposable sample data before relying on it for important records.
-
-## Recurring transactions
-
-Recurring schedules support daily, weekly, monthly, and yearly frequencies. Generation is handled by the client when the app is opened or active; it is not a server-side scheduler.
 
 ## Search engine optimization
 
