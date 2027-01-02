@@ -190,9 +190,43 @@ function doRedo() {
 }
 const lateTasks = () => (((co() || {}).tasks) || []).filter((t) => !t.done && t.due && t.due < today());
 /* ---------- unified XAMİY account (main site) ---------- */
-function mainAccount() { try { const d = JSON.parse(localStorage.getItem('xamiy')); if (d && d.sess && d.users && d.users[d.sess]) return { email: d.sess, user: d.users[d.sess] }; } catch (e) {} return null; }
+/* Unified XAMİY account (Batch U2): Supabase session first (cached in
+   'xamiy-main-cache' by bpRefreshMain), legacy SPA local record as fallback
+   so pre-existing browsers keep working offline/locally. */
+let _bpMainCache = null;
+function mainAccount() {
+  try {
+    if (_bpMainCache && _bpMainCache.email) return _bpMainCache;
+    const c = JSON.parse(localStorage.getItem('xamiy-main-cache') || 'null');
+    if (c && c.email && c.user) return { email: c.email, user: c.user };
+    const d = JSON.parse(localStorage.getItem('xamiy'));
+    if (d && d.sess && d.users && d.users[d.sess]) return { email: d.sess, user: d.users[d.sess] };
+  } catch (e) {}
+  return null;
+}
+async function bpRefreshMain() {
+  const cl = bpSupabase(); if (!cl) return null;
+  try {
+    const { data } = await cl.auth.getSession();
+    const u = data && data.session && data.session.user;
+    if (!u) return null;
+    const { data: p } = await cl.from('profiles').select('email,name,plan,pro_until,plan_since,bp_trial_start,created_at').eq('id', u.id).maybeSingle();
+    _bpMainCache = { email: (p && p.email) || u.email, user: p ? { name: p.name, email: p.email, plan: p.plan, proUntil: p.pro_until, planSince: p.plan_since, bpTrialStart: p.bp_trial_start, createdAt: p.created_at } : {} };
+    try { localStorage.setItem('xamiy-main-cache', JSON.stringify({ email: _bpMainCache.email, user: _bpMainCache.user })); } catch (e) {}
+    return _bpMainCache;
+  } catch (e) { return null; }
+}
+function bpAuthErr(error) {
+  const m = String((error && (error.message || error.code)) || '').toLowerCase();
+  if (m.includes('already') || m.includes('registered') || m.includes('exists')) return T('الحساب موجود مسبقًا — سجّل الدخول بدلًا من إنشاء حساب جديد.', 'This account already exists — log in instead of signing up again.');
+  if (m.includes('invalid login') || m.includes('invalid_credentials')) return T('البريد أو كلمة المرور غير صحيحة.', 'Wrong email or password.');
+  if (m.includes('confirm') && m.includes('email')) return T('أكّد بريدك الإلكتروني أولًا من رابط التأكيد المُرسل إليك.', 'Please confirm your email first via the link we sent you.');
+  if (m.includes('password')) return T('كلمة المرور لا تستوفي الشروط.', 'The password does not meet the requirements.');
+  if (m.includes('network') || m.includes('fetch')) return T('تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مجددًا.', 'Could not reach the server. Check your connection and try again.');
+  return T('تعذّر إتمام العملية. حاول مجددًا.', 'Could not complete the operation. Please try again.');
+}
 function bpRankOf(u) { try { if (!u || !u.proUntil || new Date(u.proUntil) <= new Date()) return 0; const p = u.plan || ''; if (p === 'normal') return 1; if (p === 'medium') return 2; return 3; } catch (e) { return 0; } }
-function bpTrialOk(u) { try { if (!u) return false; const r = bpRankOf(u); if (r >= 2) return true; if (r !== 1) return false; const st = u.bpTrialStart ? new Date(u.bpTrialStart) : (u.planSince ? new Date(u.planSince) : null); if (!st || isNaN(st)) return false; return Date.now() < st.getTime() + 3 * 864e5 + 12 * 36e5; } catch (e) { return false; } }
+function bpTrialOk(u) { try { if (!u) return false; const r = bpRankOf(u); if (r >= 2) return true; const st = u.bpTrialStart ? new Date(u.bpTrialStart) : (u.planSince ? new Date(u.planSince) : (u.createdAt ? new Date(u.createdAt) : null)); if (!st || isNaN(st)) return false; return Date.now() < st.getTime() + 3 * 864e5 + 12 * 36e5; } catch (e) { return false; } }
 function entitledMain(u) {
   if (!u) return false;
   if (bpTrialOk(u)) return true; // same rule as the main app's entitled(): Medium+ full, Normal 3-day trial + 12h grace
@@ -206,7 +240,7 @@ function bpSubModal() {
   const planName = rank >= 3 ? T('المميزة', 'Premium') : rank == 2 ? T('المتوسطة', 'Medium') : rank == 1 ? T('العادية', 'Normal') : T('مجاني', 'Free');
   const money = (v) => '$' + (v % 1 ? v.toFixed(2).replace(/0$/, '') : v);
   let status = '';
-  if (!u) status = `<p class="wide">${T('سجّل الدخول بحساب XAMİY في الموقع الرئيسي لعرض اشتراكك.', 'Sign in with your XAMİY account on the main site to see your subscription.')}</p>`;
+  if (!u) status = `<p class="wide">${T('سجّل الدخول بحساب XAMİY هنا لعرض اشتراكك وتفعيل خطتك.', 'Sign in with your XAMİY account here to view your subscription and activate your plan.')}</p><div class="wide actions">${btn(T('تسجيل الدخول بحساب XAMİY', 'Log in with XAMİY account'), 'accountLoginGo', '', 'primary block')}</div>`;
   else {
     const days = u.proUntil && new Date(u.proUntil) > new Date() ? Math.ceil((new Date(u.proUntil) - Date.now()) / 864e5) : 0;
     const until = days ? new Date(u.proUntil).toLocaleDateString(LANG == 'ar' ? 'ar' : 'en-GB') : '';
@@ -214,7 +248,7 @@ function bpSubModal() {
     status = `<section class="panel wide"><h3>${I('crown', 18)} ${esc(planName)}${days ? ` · ${T('نشطة حتى', 'active until')} ${esc(until)} (${fmt(days)} ${T('يوم', 'days')})` : ''}</h3><p class="muted">${bpAccess}</p></section>`;
   }
   const card = (nm, price, feat, need) => `<section class="panel"><h3>${nm}</h3><b>${money(price)}</b><small> ${T('شهريًا', 'per month')}</small><p class="muted">${feat}</p><p class="small muted">${T('3 أشهر', '3 months')}: ${money(Math.round(price * 2.75 * 100) / 100)} · ${T('سنوي', 'yearly')}: ${money(Math.round(price * 9.25 * 100) / 100)}</p>${rank == need ? `<button type="button" class="btn" disabled>${T('خطتك الحالية', 'Current plan')}</button>` : rank > need ? `<button type="button" class="btn" disabled>${T('مشمولة في خطتك', 'Included in your plan')}</button>` : btn(T('ترقية / شراء', 'Upgrade / buy'), 'bpsubGo', '', 'primary block')}</section>`;
-  modal(T('الاشتراك', 'Subscription'), status + card(T('العادية', 'Normal'), 15, T('تجربة Business Pro مجانية لمدة 3 أيام.', 'Free 3-day Business Pro trial.'), 1) + card(T('المتوسطة', 'Medium'), 30, T('Business Pro كاملًا مع كل مزايا العادية.', 'Full Business Pro access with everything in Normal.'), 2) + card(T('المميزة', 'Premium'), 50, T('أعلى الحدود وكل مزايا المتوسطة.', 'Highest limits and everything in Medium.'), 3));
+  modal(T('الاشتراك', 'Subscription'), status + (u ? `<div class="wide actions">${btn(T('استرداد رمز خطة', 'Redeem a plan code'), 'redeemOpen', '', 'primary block')}</div>` : '') + card(T('العادية', 'Normal'), 15, T('تجربة Business Pro مجانية لمدة 3 أيام.', 'Free 3-day Business Pro trial.'), 1) + card(T('المتوسطة', 'Medium'), 30, T('Business Pro كاملًا مع كل مزايا العادية.', 'Full Business Pro access with everything in Normal.'), 2) + card(T('المميزة', 'Premium'), 50, T('أعلى الحدود وكل مزايا المتوسطة.', 'Highest limits and everything in Medium.'), 3));
 }
 function ownedCompanies(email) { const em = String(email || '').toLowerCase(); return DB.companies.filter((c) => (c.ownerEmail || '').toLowerCase() === em || (c.email || '').toLowerCase() === em); }
 const me = () => co()?.employees.find((e) => e.id === session?.employee);
@@ -710,7 +744,7 @@ const publicHeader = (right) => `<header class="top">${brand}<div class="actions
 function bpQuickBlock() {
   if (session) return '';
   const ma = mainAccount();
-  if (!ma) return `<section class="panel gate"><h3>${T('حساب XAMİY أولاً', 'XAMİY account first')}</h3><p>${T('أنشئ حسابك في الموقع الرئيسي مجاناً ثم فعّل قسم Business Pro، وبعدها تدخل هنا مباشرة — ويمكنك امتلاك أكثر من شركة ومتجر تحت الحساب نفسه.', 'Create your free account on the main site, enable the Business Pro section, then come straight here — you can own several companies and stores under one account.')}</p><div class="actions center"><a class="btn primary" href="/?auth=signup&go=bp&sec=businesspro">${T('إنشاء حساب XAMİY مجاناً', 'Create a free XAMİY account')}</a></div></section>`;
+  if (!ma) return `<section class="panel gate"><h3>${T('حساب XAMİY أولاً', 'XAMİY account first')}</h3><p>${T('أنشئ حسابك مجاناً هنا ثم فعّل قسم Business Pro، وبعدها تدخل هنا مباشرة — ويمكنك امتلاك أكثر من شركة ومتجر تحت الحساب نفسه.', 'Create your free account here, enable the Business Pro section, then come straight here — you can own several companies and stores under one account.')}</p><div class="actions center">${btn(T('إنشاء حساب XAMİY مجاناً', 'Create a free XAMİY account'), 'go', 'account', 'primary')}</div></section>`;
   if (!entitledMain(ma.user)) return `<section class="panel gate"><p>${T('قسم Business Pro يتطلب خطة مناسبة: متوسطة أو بريميوم للدخول الكامل، أو تجربة 3 أيام مع الخطة العادية. فعّل خطتك من حسابك ثم عد إلى هنا.', 'The Business Pro section requires a suitable plan: Medium or Premium for full access, or a 3-day trial with the Normal plan. Activate your plan from your account, then come back here.')}</p><div class="actions center"><a class="btn primary" href="/">${T('فتح حسابي في XAMİY', 'Open my XAMİY account')}</a></div></section>`;
   const owned = ownedCompanies(ma.email);
   if (!owned.length) return `<section class="doors"><button class="door" data-a="go" data-id="quick">${I('building', 28)}<span><b>${T('أنشئ شركتك أو متجرك الأول', 'Create your first company or store')}</b><small>${T('بحساب XAMİY نفسه', 'With your XAMİY account')}</small></span>${I('arrow', 18)}</button></section>`;
@@ -722,10 +756,11 @@ function home() {
   <section class="hero"><span class="eyebrow">${T('نظام إدارة الشركات', 'Company operating system')}</span>
     <h1>${T('شركتك كلها في نظام واحد', 'Your whole company in one system')}</h1>
     <p>${T('ابنِ الأقسام، اربط الأدوات، وحدّد من يوقّع على كل عملية قبل اعتمادها.', 'Build departments, link tools and decide who signs each operation before it counts.')}</p>
-    <div class="actions center">${btn(T('إنشاء شركة', 'Create a company') + I('arrow', 18), 'go', 'register', 'light lg')}</div>
+    <div class="actions center">${btn(T('إنشاء شركة', 'Create a company') + I('arrow', 18), 'go', 'register', 'light lg')}${btn(T('إنشاء حساب XAMİY', 'Create XAMİY account'), 'go', 'account', 'lg')}</div>
     <div class="stats"><div><b>${fmt(CAT.templates.length)}</b><span>${T('قالب أداة', 'tool templates')}</span></div><div><b>${CAT.industries.length - 1}</b><span>${T('مجال عمل', 'industries')}</span></div><div><b>${CAT.variants.length}</b><span>${T('طرق استخدام', 'ways to use')}</span></div></div></section>
   ${bpQuickBlock()}
   <section class="doors">
+    <button class="door" data-a="go" data-id="accountLogin">${I('userAcc', 28)}<span><b>${T('دخول بحساب XAMİY', 'Log in with XAMİY account')}</b><small>${T('بالبريد وكلمة المرور', 'Email and password')}</small></span>${I('arrow', 18)}</button>
     <button class="door" data-a="go" data-id="owner">${I('building', 28)}<span><b>${T('دخول المالك', 'Owner login')}</b><small>${T('بالبريد ورمز الأمان', 'Email and security code')}</small></span>${I('arrow', 18)}</button>
     <button class="door" data-a="go" data-id="employee">${I('key', 28)}<span><b>${T('دخول الموظف', 'Employee login')}</b><small>${T('بمفتاح المرور', 'With your access key')}</small></span>${I('arrow', 18)}</button>
   </section>
@@ -740,7 +775,8 @@ function home() {
 function login() {
   const door = (kind, icon, title, sub) => `<button class="door" data-a="go" data-id="${kind}">${I(icon, 28)}<span><b>${title}</b><small>${sub}</small></span>${I('arrow', 18)}</button>`;
   return publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><h2 class="center">${T('تسجيل الدخول', 'Log in')}</h2>
-    <section class="doors">${door('owner', 'building', T('دخول المالك', 'Owner login'), T('بالبريد ورمز الأمان', 'Email and security code'))}${door('employee', 'key', T('دخول الموظف', 'Employee login'), T('بمفتاح المرور', 'With your access key'))}</section></main>`;
+    <section class="doors">${door('accountLogin', 'userAcc', T('دخول بحساب XAMİY', 'Log in with XAMİY account'), T('بالبريد وكلمة المرور', 'Email and password'))}${door('owner', 'building', T('دخول المالك', 'Owner login'), T('بالبريد ورمز الأمان', 'Email and security code'))}${door('employee', 'key', T('دخول الموظف', 'Employee login'), T('بمفتاح المرور', 'With your access key'))}</section>
+    <div class="actions center">${btn(T('إنشاء حساب شركتك', 'Create your company account'), 'go', 'account', 'primary')}</div></main>`;
 }
 
 function authScreen(kind) {
@@ -750,6 +786,27 @@ function authScreen(kind) {
     <div class="stack">${owner ? field(T('بريد الشركة', 'Company email'), 'email', 'type="email" required dir="ltr" autocomplete="username"') + field(T('رمز الأمان', 'Security code'), 'code', 'type="password" required dir="ltr" autocomplete="current-password"')
       : field(T('مفتاح المرور', 'Access key'), 'key', 'required dir="ltr" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX"') + `<p class="muted">${T('لا تملك مفتاحاً؟ اطلبه من مالك الشركة.', 'No key? Ask the company owner.')}</p>`}</div>
     <p class="err" role="alert"></p><button class="btn primary block lg">${T('دخول', 'Log in')}</button></form></main>`;
+}
+
+function accountScreen() {
+  return publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><form class="panel authform" data-f="account">
+    <span class="bigicon">${I('building', 30)}</span><h2>${T('إنشاء حساب XAMİY', 'Create your XAMİY account')}</h2>
+    <p class="muted">${T('الاسم الكامل والبريد وكلمة المرور. بيانات الشركة اختيارية — أضفها الآن أو لاحقًا من داخل النظام.', 'Full name, email and password. Company details are optional — add them now or later inside the system.')}</p>
+    <div class="stack">${field(T('الاسم الكامل', 'Full name'), 'fullName', 'required maxlength="80" autocomplete="name"') + field(T('البريد الإلكتروني', 'Email'), 'email', 'type="email" required dir="ltr" autocomplete="username"') + field(T('كلمة المرور', 'Password'), 'password', 'type="password" required dir="ltr" autocomplete="new-password"')}
+    <p class="muted">${T('بيانات الشركة (اختياري)', 'Company details (optional)')}</p>
+    ${field(T('اسم الشركة', 'Company name'), 'coName', 'maxlength="80"') + field(T('عنوان الشركة', 'Company address'), 'coAddress', 'maxlength="160"') + field(T('بريد الشركة', 'Company email'), 'coEmail', 'type="email" dir="ltr"') + select(T('التخصص / مجال العمل', 'Specialty / industry'), 'coIndustry', industryOptions(), 'retail')}</div>
+    <p class="err" role="alert"></p><button class="btn primary block lg">${T('إنشاء الحساب', 'Create account')}</button>
+    <p class="center muted">${T('لديك حساب بالفعل؟', 'Already have an account?')} <a href="#accountLogin" data-a="go" data-id="accountLogin"><b>${T('تسجيل الدخول', 'Log in')}</b></a></p></form></main>`;
+}
+function accountLoginScreen() {
+  return publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><form class="panel authform" data-f="accountLogin">
+    <span class="bigicon">${I('userAcc', 30)}</span><h2>${T('دخول بحساب XAMİY', 'Log in with XAMİY account')}</h2>
+    <div class="stack">${field(T('البريد الإلكتروني', 'Email'), 'email', 'type="email" required dir="ltr" autocomplete="username"') + field(T('كلمة المرور', 'Password'), 'password', 'type="password" required dir="ltr" autocomplete="current-password"')}</div>
+    <p class="err" role="alert"></p><button class="btn primary block lg">${T('دخول', 'Log in')}</button>
+    <p class="center muted">${T('ليس لديك حساب بعد؟', 'No account yet?')} <a href="#account" data-a="go" data-id="account"><b>${T('أنشئ حساب شركتك', 'Create your company account')}</b></a></p></form></main>`;
+}
+function accountDoneScreen() {
+  return publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('mail', 30)}</span><h2>${T('تحقق من بريدك الإلكتروني', 'Check your email')}</h2><p>${T('أرسلنا رابط تأكيد إلى بريدك. فعّل حسابك من الرابط، ثم سجّل الدخول هنا لإكمال إعداد شركتك.', 'We sent a confirmation link to your email. Activate your account from it, then log in here to finish setting up your company.')}</p><div class="actions center">${btn(T('تسجيل الدخول', 'Log in'), 'go', 'accountLogin', 'primary')}</div></section></main>`;
 }
 
 const industryOptions = () => CAT.industries.map((i) => [i.id, L(i)]);
@@ -772,8 +829,8 @@ function quickCreate() {
 function register() {
   const ma = mainAccount();
   const gatePanel = (title, text, href, cta) => publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('user', 30)}</span><h2>${title}</h2><p>${text}</p><div class="actions center"><a class="btn primary" href="${href}">${cta}</a><a class="btn ghost" href="/">${T('الموقع الرئيسي', 'Main site')}</a></div></section></main>`;
-  if (!ma) return gatePanel(T('أنشئ حساب XAMİY أولاً', 'Create a XAMİY account first'), T('يجب إنشاء حساب في الموقع الرئيسي وتفعيل قسم Business Pro قبل إنشاء شركة أو متجر، ليبقى كل شيء تحت حساب واحد ويمكنك امتلاك أكثر من نشاط.', 'Create an account on the main site and enable the Business Pro section before creating a company or store, so everything stays under one account and you can own several businesses.'), '/', T('إنشاء حسابي المجاني', 'Create my free account'));
-  if (!entitledMain(ma.user)) return gatePanel(T('فعّل Business Pro في حسابك', 'Enable Business Pro in your account'), T('قسم Business Pro يتطلب خطة مناسبة: متوسطة أو بريميوم للدخول الكامل، أو تجربة 3 أيام مع الخطة العادية. فعّله من خطط حسابك ثم عد هنا لإنشاء شركتك أو متجرك.', 'The Business Pro section requires a suitable plan: Medium or Premium for full access, or a 3-day trial with the Normal plan. Activate it from your account plans, then come back to create your company or store.'), '/', T('فتح حسابي وتفعيل Business Pro', 'Open my account and enable Business Pro'));
+  if (!ma) return gatePanel(T('أنشئ حساب XAMİY أولاً', 'Create a XAMİY account first'), T('أنشئ حسابك مجانًا هنا (الاسم الكامل والبريد وكلمة المرور — وبيانات شركتك اختيارية) ثم أنشئ شركتك أو متجرك، ليبقى كل شيء تحت حساب واحد ويمكنك امتلاك أكثر من نشاط.', 'Create your free account here (full name, email and password — company details optional), then create your company or store, so everything stays under one account and you can own several businesses.'), '#account', T('إنشاء حسابي المجاني', 'Create my free account'));
+  if (!entitledMain(ma.user)) return publicHeader(backBtn('go', 'home')) + `<main class="wrap narrow"><section class="panel center"><span class="bigicon">${I('crown', 30)}</span><h2>${T('فعّل Business Pro في حسابك', 'Enable Business Pro in your account')}</h2><p>${T('قسم Business Pro يتطلب خطة مناسبة: متوسطة أو بريميوم للدخول الكامل، أو تجربة 3 أيام مع الخطة العادية. فعّل خطتك من نافذة الاشتراك أو باسترداد رمز، ثم عد هنا لإنشاء شركتك أو متجرك.', 'The Business Pro section requires a suitable plan: Medium or Premium for full access, or a 3-day trial with the Normal plan. Activate your plan from the subscription dialog or by redeeming a code, then come back to create your company or store.')}</p><div class="actions center">${btn(T('خطط الاشتراك', 'Subscription plans'), 'bpsub', '', 'primary')}${btn(T('تسجيل الدخول بحساب آخر', 'Log in with another account'), 'go', 'accountLogin', 'ghost')}</div></section></main>`;
   const step = view.step || 1;
   const steps = [T('الشركة', 'Company'), T('التواصل', 'Contact'), T('المالك والأمان', 'Owner & security')];
   const groups = [companyFields(draft), contactFields(draft),
@@ -833,7 +890,7 @@ function shell(body) {
     <div class="scrim" data-a="drawer"></div>
     <div class="content"><header class="bar">${ibtn('menu', T('القائمة', 'Menu'), 'drawer', '', 'only-mobile')}${ibtn('panel', T('طي القائمة الجانبية أو فتحها (Ctrl+B)', 'Collapse or expand the sidebar (Ctrl+B)'), 'sideToggle', '', 'only-desktop', `aria-expanded="${!mini}"`)}
       ${brand}<span class="grow"></span>
-      <span class="topmenu-wrap"><button type="button" class="ib topmenu-btn" id="topMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-label="${T('قائمة إضافية', 'More menu')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div class="topmenu" id="topMenu" role="menu" hidden><button type="button" class="topmenu-item" role="menuitem" data-a="lang">${I('globe', 18)}<span>${T('اللغة', 'Language')}</span><span class="tm-cur">${LANG === 'ar' ? 'العربية' : 'English'}</span></button><button type="button" class="topmenu-item tm-theme-item" role="menuitem" data-a="ui" data-key="theme" data-id="${_light ? 'dark' : 'light'}"><span class="tm-ico">${I(_light ? 'moon' : 'sun', 18)}</span><span data-tm-lbl>${_light ? T('الوضع الليلي', 'Dark mode') : T('الوضع النهاري', 'Light mode')}</span><span class="tm-switch${_light ? '' : ' on'}"></span></button><button type="button" class="topmenu-item" role="menuitem" data-a="notifs">${I('bell', 18)}<span>${T('الإشعارات', 'Notifications')}</span>${notifCount() ? `<span class="tm-badge">${notifCount()}</span>` : ''}</button><button type="button" class="topmenu-item" role="menuitem" onclick="location.href='/#ref'">${I('users', 18)}<span>${T('الإحالات', 'Referrals')}</span></button><button type="button" class="topmenu-item" role="menuitem" onclick="try{localStorage.setItem('xamiy-intent-sec','personal')}catch(e){}location.href='/'">${I('swap', 18)}<span>${T('التبديل بين الشخصي والمتقدم', 'Switch personal / advanced')}</span></button><button type="button" class="topmenu-item" role="menuitem" data-a="bpsub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.6-9.2L14 13l-2-6.2L10 13l-5.4-4.2z"/></svg><span>${T('حالة الاشتراك', 'Subscription status')}</span></button><a class="topmenu-item" role="menuitem" href="/support/" style="text-decoration:none">${I('headset', 18)}<span>${T('خدمة العملاء', 'Customer service')}</span></a><div class="topmenu-sep" aria-hidden="true"></div><button type="button" class="topmenu-item" role="menuitem" data-a="go" data-id="profile">${I('userAcc', 18)}<span>${T('حسابي', 'My account')}</span></button><button type="button" class="topmenu-item danger" role="menuitem" data-a="logout">${I('logout', 18)}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div></span></header>
+      <span class="topmenu-wrap"><button type="button" class="ib topmenu-btn" id="topMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-label="${T('قائمة إضافية', 'More menu')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div class="topmenu" id="topMenu" role="menu" hidden><button type="button" class="topmenu-item" role="menuitem" data-a="lang">${I('globe', 18)}<span>${T('اللغة', 'Language')}</span><span class="tm-cur">${LANG === 'ar' ? 'العربية' : 'English'}</span></button><button type="button" class="topmenu-item tm-theme-item" role="menuitem" data-a="ui" data-key="theme" data-id="${_light ? 'dark' : 'light'}"><span class="tm-ico">${I(_light ? 'moon' : 'sun', 18)}</span><span data-tm-lbl>${_light ? T('الوضع الليلي', 'Dark mode') : T('الوضع النهاري', 'Light mode')}</span><span class="tm-switch${_light ? '' : ' on'}"></span></button><button type="button" class="topmenu-item" role="menuitem" data-a="notifs">${I('bell', 18)}<span>${T('الإشعارات', 'Notifications')}</span>${notifCount() ? `<span class="tm-badge">${notifCount()}</span>` : ''}</button><button type="button" class="topmenu-item" role="menuitem" data-a="bpsub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.6-9.2L14 13l-2-6.2L10 13l-5.4-4.2z"/></svg><span>${T('حالة الاشتراك', 'Subscription status')}</span></button><a class="topmenu-item" role="menuitem" href="/support/" style="text-decoration:none">${I('headset', 18)}<span>${T('خدمة العملاء', 'Customer service')}</span></a><div class="topmenu-sep" aria-hidden="true"></div><button type="button" class="topmenu-item" role="menuitem" data-a="go" data-id="profile">${I('userAcc', 18)}<span>${T('حسابي', 'My account')}</span></button><button type="button" class="topmenu-item danger" role="menuitem" data-a="logout">${I('logout', 18)}<span>${T('تسجيل الخروج', 'Log out')}</span></button></div></span></header>
       <main>${body}</main></div></div>`;
 }
 
@@ -2010,7 +2067,7 @@ function render() {
   if (view.name !== 'office') office.leavePage();
   // In full screen the video frame must stay in the page, so only its overlay is rebuilt.
   else if (office.isFull()) { office.sync(); contact.check(); return; }
-  const screens = { home, login, stats: () => shell(stats.view()), acct: () => shell(acctView()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, gsearch: gsearchView, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, tasks: () => shell(tasksView()), settings };
+  const screens = { home, login, stats: () => shell(stats.view()), acct: () => shell(acctView()), office: () => shell(office.view()), contact: () => shell(contact.view()), presentations: () => shell(pres.view()), owner: () => authScreen('owner'), employee: () => authScreen('employee'), account: accountScreen, accountLogin: accountLoginScreen, accountDone: accountDoneScreen, register, quick: quickCreate, welcome, dash, dept: deptView, tool: toolView, inbox, gsearch: gsearchView, builder: () => { view.tool = editor.selected(); return shell(editor.view()); }, templates: () => shell(editor.gallery()), flows, staff: staffView, profile: profileView, tasks: () => shell(tasksView()), settings };
   const __sy = window.scrollY || 0, __sideEl = document.querySelector('.side');
   const __ssy = __sideEl ? __sideEl.scrollTop : 0;
   app.innerHTML = screens[view.name]();
@@ -2035,6 +2092,36 @@ function welcome() {
     <p>${T('هذا مفتاح مرور أول موظف. أعطه لموظف واحد، ثم حدّد صلاحياته من صفحة «الموظفون».', 'This is your first employee’s access key. Give it to one employee, then set permissions on the Employees page.')}</p>
     <code class="key">${esc(view.key)}</code><div class="actions center">${btn(T('نسخ', 'Copy'), 'copy', view.key)}${btn(I('grid', 17) + T('اختيار قالب جاهز', 'Choose a template'), 'go', 'templates', 'primary') + btn(T('متابعة إلى النظام', 'Continue'), 'go', 'dash')}</div>
     <p class="muted">${T('يمكنك إظهاره لاحقاً برمز الأمان.', 'You can reveal it again with your security code.')}</p></section></main>`;
+}
+
+/* ---------- Batch U2: plan redemption + shared company finalizer ---------- */
+function bpRedeemModal() {
+  modal(T('استرداد رمز الخطة', 'Redeem plan code'),
+    field(T('رمز الاسترداد', 'Redemption code'), 'code', 'required maxlength="40" dir="ltr" autocomplete="off"'),
+    async (form) => {
+      const cl = bpSupabase(); if (!cl) return fail(form, T('المزامنة السحابية غير مهيأة على هذا الجهاز بعد.', 'Cloud sync is not configured on this device yet.'));
+      const code = String(data(form).code || '').trim().toUpperCase();
+      if (!code) return fail(form, T('أدخل رمز الاسترداد.', 'Enter the redemption code.'));
+      const { data: res, error } = await cl.rpc('redeem_code', { p_code: code });
+      if (error) return fail(form, bpAuthErr(error));
+      if (!res || res.ok !== true) {
+        const e = res && res.error;
+        return fail(form, e === 'used' ? T('هذا الرمز مستخدم بالفعل.', 'This code was already used.') : e === 'locked' ? T('الحساب مقفل. تواصل مع الدعم.', 'Account locked. Please contact support.') : T('الرمز غير صحيح.', 'Invalid code.'));
+      }
+      await bpRefreshMain();
+      closeModal();
+      toast(T('تم تفعيل خطتك بنجاح', 'Your plan was activated'));
+      bpSubModal();
+    }, T('تفعيل', 'Activate'));
+}
+async function bpFinalizeCompany(profile, codeUpper) {
+  const c = Object.assign(profile, { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, ownerEmail: (mainAccount() || {}).email || '', created: today() });
+  c.codeHash = await C.derive(codeUpper, c.salt);
+  const { e: firstEmp, key } = await addEmployee(c, T('الموظف الأول', 'First employee'), '', codeUpper);
+  DB = C.load(); DB.companies.push(c);
+  if (!save()) return undefined;
+  setSession({ company: c.id, role: 'owner' });
+  return await bpEnsureKeySynced(c, firstEmp, codeUpper, key);
 }
 
 /* ---------- forms ---------- */
@@ -2110,13 +2197,58 @@ const forms = {
     }
     fail(form, T('مفتاح المرور غير صحيح أو موقوف', 'The access key is wrong or disabled'));
   },
+  async account(form) {
+    const d = data(form);
+    const cl = bpSupabase(); if (!cl) return fail(form, T('المزامنة السحابية غير مهيأة على هذا الجهاز بعد.', 'Cloud sync is not configured on this device yet.'));
+    const fullName = String(d.fullName || '').trim();
+    if (fullName.length < 2) return fail(form, T('أدخل الاسم الكامل.', 'Please enter your full name.'));
+    const email = String(d.email || '').trim().toLowerCase();
+    if (!C.validCode(d.password)) return fail(form, T('كلمة المرور: 9 أحرف على الأقل، مع حرف كبير وحرف صغير ورمز.', 'Password: at least 9 characters with an uppercase, a lowercase and a symbol.'));
+    const { data: res, error } = await cl.auth.signUp({ email, password: d.password, options: { data: { name: fullName } } });
+    if (error) return fail(form, bpAuthErr(error));
+    const comp = { name: String(d.coName || '').trim(), address: String(d.coAddress || '').trim(), email: String(d.coEmail || '').trim().toLowerCase() || email, industry: d.coIndustry || 'retail' };
+    if (res && res.session) {
+      await bpRefreshMain();
+      if (comp.name) {
+        const key = await bpFinalizeCompany({ name: comp.name, kind: 'company', industry: comp.industry, address: comp.address, size: '1', phone: '', email: comp.email, web: '', about: '' }, String(d.password).toUpperCase());
+        if (key !== undefined) return go('welcome', { key });
+      }
+      return go('register');
+    }
+    try { localStorage.setItem('xamiy-pending-account', JSON.stringify({ email, fullName, company: comp.name ? comp : null })); } catch (e) {}
+    return go('accountDone');
+  },
+  async accountLogin(form) {
+    const d = data(form);
+    const cl = bpSupabase(); if (!cl) return fail(form, T('المزامنة السحابية غير مهيأة على هذا الجهاز بعد.', 'Cloud sync is not configured on this device yet.'));
+    const email = String(d.email || '').trim().toLowerCase();
+    const { error } = await cl.auth.signInWithPassword({ email, password: d.password });
+    if (error) return fail(form, bpAuthErr(error));
+    await bpRefreshMain();
+    try {
+      const p = JSON.parse(localStorage.getItem('xamiy-pending-account') || 'null');
+      if (p && p.email === email) {
+        localStorage.removeItem('xamiy-pending-account');
+        if (p.company && p.company.name) Object.assign(draft, { name: p.company.name, kind: 'company', industry: p.company.industry || 'retail', address: p.company.address || '', size: '1', phone: '', email: p.company.email || email, web: '', about: '' });
+      }
+    } catch (e) {}
+    DB = C.load();
+    return go(DB.companies.length ? 'login' : 'register');
+  },
   async quick(form) {
     const d = data(form), ma = mainAccount();
     if (!ma || !entitledMain(ma.user)) return fail(form, T('خطتك الحالية لا تتيح قسم Business Pro بعد', 'Your current plan does not include Business Pro yet'));
     if (!C.validCode(d.pass)) return fail(form, T('كلمة مرور الحساب لا تستوفي متطلبات رمز الأمان (٩ أحرف مع كبير وصغير ورمز)', 'Your account password does not meet the security-code policy (9+ chars with upper, lower and symbol)'));
-    let ph;
-    try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(d.pass)); ph = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return fail(form, T('تعذر التحقق، حاول مجدداً', 'Verification failed, try again')); }
-    if (!ma.user.pw || ph !== ma.user.pw) return fail(form, T('كلمة مرور الحساب غير صحيحة', 'Wrong account password'));
+    const _cl = bpSupabase();
+    if (_cl) {
+      const { error } = await _cl.auth.signInWithPassword({ email: ma.email, password: d.pass });
+      if (error) return fail(form, T('كلمة مرور الحساب غير صحيحة', 'Wrong account password'));
+      await bpRefreshMain();
+    } else {
+      let ph;
+      try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(d.pass)); ph = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return fail(form, T('تعذر التحقق، حاول مجدداً', 'Verification failed, try again')); }
+      if (!ma.user.pw || ph !== ma.user.pw) return fail(form, T('كلمة مرور الحساب غير صحيحة', 'Wrong account password'));
+    }
     const code = d.pass.toUpperCase();
     DB = C.load();
     const c = { id: uid(), salt: uid() + uid(), depts: [], employees: [], prefs: {}, ownerEmail: ma.email, email: ma.email, name: d.name, kind: d.kind || 'company', industry: d.industry || 'retail', address: '', size: '1', phone: '', web: '', about: '', created: today() };
@@ -2190,7 +2322,9 @@ const memberActions = {
   coreg: () => { if (!isOwner()) return; closeModal(); setSession(null); go('register'); },
   sideToggle: () => toggleSide(),
   bpsub: () => bpSubModal(),
-  bpsubGo: () => { location.href = '/#vip'; },
+  bpsubGo: () => { closeModal(); bpSubModal(); },
+  accountLoginGo: () => { closeModal(); go('accountLogin'); },
+  redeemOpen: () => { bpRedeemModal(); },
   sgroup: (gid) => { sideClosed[gid] = !sideClosed[gid]; try { localStorage.setItem(SIDE_GKEY, JSON.stringify(sideClosed)); } catch (e) {} document.querySelectorAll('[data-g="' + gid + '"]').forEach((n) => n.classList.toggle('closed', !!sideClosed[gid])); document.querySelectorAll('[data-a="sgroup"][data-id="' + gid + '"]').forEach((n) => n.setAttribute('aria-expanded', String(!sideClosed[gid]))); },
   drawer: () => { drawer = !drawer; app.querySelector('.shell')?.classList.toggle('open', drawer); document.body.style.overflow = drawer && innerWidth <= 900 ? 'hidden' : ''; },
   logout: () => { if (!isOwner()) office.leave(session.employee); bpSetMemberKey(''); setSession(null); try { sessionStorage.removeItem(BP_VIEW_KEY); } catch (e) {} closeModal(); contact.clear(); stats.reset(); go('home'); },
@@ -2436,7 +2570,7 @@ window.addEventListener('storage', (e) => {
 
 if (!window.crypto?.subtle) app.innerHTML = '<p class="notice">Web Crypto غير متاح. افتح الموقع عبر HTTPS.</p>';
 else {
-  const wanted = { '#register': 'register', '#login': 'login', '#quick': 'quick' }[location.hash];
+  const wanted = { '#register': 'register', '#login': 'login', '#quick': 'quick', '#account': 'account', '#accountLogin': 'accountLogin', '#account-login': 'accountLogin' }[location.hash];
   if (wanted) { view = { name: wanted }; history.replaceState(null, '', location.pathname); }
   else bpLoadView();
   if (view.name === 'tool' && view.tool) bpFiltersApply(view.tool);
@@ -2444,6 +2578,7 @@ else {
   else render();
   bpPullMemberCompanies();
   queueBpSync();
+  bpRefreshMain().then((m) => { if (m) { try { render(); } catch (e) {} } }).catch(() => {});
 }
 /* v101: ⋮ overflow menu (replaces bell + shell chips in the top bar) */
 document.addEventListener('click', (e) => {
