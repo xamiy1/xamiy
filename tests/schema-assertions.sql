@@ -560,4 +560,19 @@ begin
   end if;
 end $$;
 
+
+-- 21) Batch S (obs 13): otp_source_bump opportunistically deletes stale
+-- otp_rate rows (window older than 2h) on every call.
+do $$
+begin
+  insert into public.otp_rate (src_key, window_start, n)
+  values ('gate-stale-src', now() - interval '3 hours', 7);
+  if not public.otp_source_bump('gate-cleanup-src', 5) then
+    raise exception 'schema gate: otp_source_bump cleanup probe failed';
+  end if;
+  if exists (select 1 from public.otp_rate where src_key = 'gate-stale-src') then
+    raise exception 'schema gate: stale otp_rate row not cleaned';
+  end if;
+end $$;
+
 select 'SCHEMA ASSERTIONS PASSED' as result;
