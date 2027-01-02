@@ -247,6 +247,24 @@ const fakeClient = {
   await atomicScenario('bpcompanies', () => failTables.add('bp_companies'));
   await atomicScenario('memberrpc', () => { failRpc = true; });
 
+  // Scenario 12 (obs 10): a MISSING profile row must not short-circuit into
+  // pushAll - the full pull still runs so cloud buckets/entities are fetched
+  // and staged before anything is ever pushed back.
+  {
+    tables.profiles = [];
+    tables.user_data.push({ user_id: UID, bucket: ':noprof', data: { secret: 'keep-noprof' }, updated_at: NOW });
+    tables.sync_rows.push({ user_id: UID, bucket: ':noprof', field: 'items', row_id: '1', ord: 0, hash: 'h1', data: { id: 1, label: 'noprof-item' }, updated_at: NOW });
+    S.d[EM] = { tag: 'local-noprof' };
+    delete S.d[EM + ':noprof'];
+    w.localStorage.removeItem('xamiy-cloud-synced-' + EM);
+    const rr = await w.XCloud.tryAuth('login', EM, 'Password1!');
+    assert(rr && rr.action === 'enter', 'noprof: login still enters');
+    assert(S.d[EM + ':noprof'] && S.d[EM + ':noprof'].secret === 'keep-noprof', 'noprof: cloud bucket pulled despite missing profile');
+    assert(S.d[EM + ':noprof'].items && S.d[EM + ':noprof'].items[0].label === 'noprof-item', 'noprof: cloud entity rows pulled despite missing profile');
+    assert(tables.user_data.some((x) => x.bucket === ':noprof'), 'noprof: cloud bucket not deleted');
+    console.log('  ok  missing profile still pulls everything before any push (obs 10)');
+  }
+
   if (pageErrors.length) console.log('  (page errors ignored: ' + pageErrors.slice(0, 3).join(' | ') + ')');
   console.log('CLOUD SYNC TEST ALL PASSED');
   process.exit(0);

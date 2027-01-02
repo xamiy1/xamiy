@@ -94,10 +94,15 @@ Deno.serve(async (req) => {
   if (!recipient) return jsonRes({ error: "no recipient" }, 400);
   if (!RESEND_KEY) return jsonRes({ configured: false });
   // Batch J (obs 47): per-user daily send cap via atomic DB counter.
+  // Batch S (obs 12): fail closed - if the counter cannot be reached or its
+  // answer is not a number, nothing is sent (503). A broken limiter must
+  // never degrade to unlimited sending.
   if (!isService && userId) {
     const bumpRes = await fetch(SUPABASE_URL + "/rest/v1/rpc/email_bump", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_user: userId }) }).catch(() => null);
-    const n = bumpRes && bumpRes.ok ? await bumpRes.json().catch(() => 0) : 0;
-    if (typeof n === "number" && n > 20) return jsonRes({ error: "daily email limit exceeded" }, 429);
+    if (!bumpRes || !bumpRes.ok) return jsonRes({ error: "email rate limit unavailable" }, 503);
+    const n = await bumpRes.json().catch(() => null);
+    if (typeof n !== "number") return jsonRes({ error: "email rate limit unavailable" }, 503);
+    if (n > 20) return jsonRes({ error: "daily email limit exceeded" }, 429);
   }
   const isBackup = payload.type === "backup";
   const subject = String(payload.subject || (isBackup ? "XAMİY Backup" : "XAMİY Report"));

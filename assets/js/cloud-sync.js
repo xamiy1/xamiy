@@ -407,10 +407,13 @@
       var nu = existingU ? Object.assign({}, existingU) : { pw: pwHash || '', name: em.split('@')[0], plan: 'free', cur: 'USD', secs: ['personal'], setup: 1, sec: 'personal' };
       if (pwHash) nu.pw = pwHash;
       if (!row) {
+        // Batch S (obs 10): a missing profile row no longer short-circuits
+        // into pushAll. The full pull below still runs (user_data,
+        // sync_rows, companies) so cloud state is fetched and staged before
+        // anything is ever pushed back; local-only state must never become
+        // the deletion reference for cloud data we have not fetched yet.
+        row = {};
         if (!nu.setup) { nu.setup = 1; nu.secs = nu.secs && nu.secs.length ? nu.secs : ['personal']; }
-        if (existingU) Object.assign(existingU, nu); else S.users[em] = nu;
-        saveLocal();
-        return pushAll(id, em);
       }
       if (row.name) nu.name = row.name;
       if (row.cur) nu.cur = row.cur;
