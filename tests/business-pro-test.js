@@ -71,6 +71,23 @@ async function loginOwner() { click('go', 'owner'); submit({ email: 'A@B.co', co
   assert(cat.templates.every((t) => { const f = t.build(); return new Set(f.map((x) => x.k)).size === f.length; }));
   ok(cat.templates.length + ' templates');
   noEmoji();
+  /* Batch U2: in-BP Supabase account screens (no supabase-js in jsdom ->
+     bpSupabase() is null -> forms must fail gracefully with a field error) */
+  assert(d.querySelector('[data-id="accountLogin"]'), 'home doors include XAMİY account login');
+  click('go', 'accountLogin');
+  await until(() => $('form[data-f="accountLogin"]'), 'account login form');
+  submit({ email: 'a@b.co', password: 'Secret123!' });
+  await sleep(300);
+  assert(($('form[data-f="accountLogin"] .err') || {}).textContent?.length, 'account login shows graceful error without supabase client');
+  click('go', 'account');
+  await until(() => $('form[data-f="account"]'), 'account register form');
+  for (const f of ['fullName', 'email', 'password', 'coName', 'coAddress', 'coEmail', 'coIndustry']) assert($(`form[data-f="account"] [name="${f}"]`), 'account form field ' + f);
+  submit({ fullName: 'QA User', email: 'qa@xamiy.test', password: 'Secret123!', coName: 'شركة الاختبار', coIndustry: 'retail' });
+  await sleep(300);
+  assert(($('form[data-f="account"] .err') || {}).textContent?.length, 'account register shows graceful error without supabase client');
+  ok('batch U2 account screens render + graceful no-client failures');
+  click('go', 'home'); await sleep(150);
+  w.eval("history.replaceState(null, '', location.pathname)"); await sleep(50); /* footer anchors set location.hash; boot would honor it over the saved view on reboot */
 
   click('go', 'register');
   submit({ name: '<img src=x>شركة', industry: 'retail', address: 'إسطنبول', size: '5' });

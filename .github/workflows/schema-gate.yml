@@ -7,11 +7,6 @@ name: Schema gate (PostgreSQL 16)
 
 on:
   pull_request:
-    paths:
-      - 'supabase/**'
-      - 'tests/schema-gate*'
-      - 'tests/schema-assertions.sql'
-      - '.github/workflows/schema-gate.yml'
   push:
     branches:
       - main

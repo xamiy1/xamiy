@@ -43,14 +43,15 @@ begin
   end if;
 end $$;
 
--- 3) auth.users insert auto-creates a profile (profiles_autocreate trigger).
+-- 3) auth.users insert auto-creates a profile (profiles_autocreate trigger;
+-- Batch U2: fresh signups start on Normal with the BP trial — see block 24).
 insert into auth.users (id, email)
 values ('aaaaaaaa-0000-0000-0000-000000000001', 'gate@test.dev');
 do $$
 begin
   if not exists (select 1 from public.profiles
-                  where id = 'aaaaaaaa-0000-0000-0000-000000000001' and plan = 'free') then
-    raise exception 'schema gate: handle_new_user trigger did not create profile';
+                  where id = 'aaaaaaaa-0000-0000-0000-000000000001' and plan = 'normal') then
+    raise exception 'schema gate: handle_new_user trigger did not create profile (normal plan)';
   end if;
 end $$;
 
@@ -653,6 +654,32 @@ begin
   delete from public.user_data where user_id in (v_a, v_b);
   delete from public.profiles where id in (v_a, v_b);
   delete from auth.users where id in (v_a, v_b);
+end $$;
+
+
+-- 24) Batch U2: handle_new_user grants the Normal plan + 3-day BP trial to
+-- fresh signups (server-managed fields set by the definer trigger) and maps
+-- metadata name -> profiles.name.
+do $$
+declare
+  v_id uuid := 'b7000000-0000-4000-8000-0000000000c3';
+begin
+  delete from auth.users where id = v_id;
+  insert into auth.users (id, email, raw_user_meta_data)
+  values (v_id, 'gate-new@test.dev', '{"name":"Gate New"}'::jsonb);
+  if (select plan from public.profiles where id = v_id) is distinct from 'normal' then
+    raise exception 'schema gate: signup trigger did not grant normal plan';
+  end if;
+  if (select bp_trial_start from public.profiles where id = v_id) is null then
+    raise exception 'schema gate: signup trigger did not start BP trial';
+  end if;
+  if (select plan_since from public.profiles where id = v_id) is null then
+    raise exception 'schema gate: signup trigger did not set plan_since';
+  end if;
+  if (select name from public.profiles where id = v_id) is distinct from 'Gate New' then
+    raise exception 'schema gate: signup trigger did not map metadata name';
+  end if;
+  delete from auth.users where id = v_id;
 end $$;
 
 select 'SCHEMA ASSERTIONS PASSED' as result;

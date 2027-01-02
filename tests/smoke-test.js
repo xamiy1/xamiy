@@ -34,7 +34,7 @@ assert(!bpHtml.includes('supabase.min.js'), 'BP page no longer loads unpinned su
 ok('business-pro page: pinned supabase-js + SRI');
 
 const sw = read('sw.js');
-assert(sw.includes("const VERSION = 'xamiy-v130'"), 'service worker at v130');
+assert(sw.includes("const VERSION = 'xamiy-v131'"), 'service worker at v131');
 assert(sw.includes('./assets/css/landing.css') && sw.includes('./business-pro/'), 'SW precaches landing + BP shell');
 for (const gone of ['assets/js/app.js', 'cloud-sync', 'dashboard-v2', 'inventory-foundation', 'inventory-pos']) {
   assert(!sw.includes(gone), 'SW must not precache removed personal asset: ' + gone);
@@ -71,5 +71,12 @@ d.getElementById('langToggle').click();
 assert(d.documentElement.dir === 'rtl' && d.querySelector('h1').textContent.includes('شركتك'), 'lang toggle switches back to Arabic RTL');
 assert(errors.length === 0, 'landing produced page errors: ' + errors.join(' | '));
 ok('landing boots + AR/EN toggle works both ways');
+
+const bpJsU2 = read('assets/js/business-pro.js');
+assert(bpJsU2.includes('data-f="account"') && bpJsU2.includes('data-f="accountLogin"'), 'BP in-page Supabase account forms present (U2)');
+assert(bpJsU2.includes('signUp(') && bpJsU2.includes('signInWithPassword'), 'BP signUp/signIn wired to Supabase');
+assert(bpJsU2.includes('xamiy-pending-account'), 'BP pending-company hand-off present');
+assert(!bpJsU2.includes("location.href='/#ref'") && !bpJsU2.includes('xamiy-intent-sec'), 'BP menu personal-era items removed');
+ok('BP in-page registration (U2): account forms + pending hand-off');
 
 console.log('SMOKE TEST ALL PASSED');

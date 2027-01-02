@@ -12,12 +12,18 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, name, plan, updated_at)
+  -- Batch U2: fresh accounts start on Normal with the 3-day BP trial.
+  -- plan/plan_since/bp_trial_start are server-managed (guard rejects them from
+  -- clients), but this SECURITY DEFINER function runs as postgres, which the
+  -- guard treats as privileged — so the grant lands here and nowhere else.
+  insert into public.profiles (id, email, name, plan, plan_since, bp_trial_start, updated_at)
   values (
     new.id,
     new.email,
     coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
-    'free',
+    'normal',
+    now(),
+    now(),
     now()
   )
   on conflict (id) do nothing;
