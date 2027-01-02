@@ -575,4 +575,84 @@ begin
   end if;
 end $$;
 
+
+-- 22) Batch T (obs 17): anon role cannot execute service-role-only RPCs nor
+-- read sensitive rows (role coverage beyond the superuser gate path).
+do $$
+declare
+  v_n int;
+begin
+  if has_function_privilege('anon', 'public.otp_source_bump(text,integer)', 'execute') then
+    raise exception 'schema gate: anon can execute otp_source_bump';
+  end if;
+  if has_function_privilege('anon', 'public.email_bump(uuid)', 'execute') then
+    raise exception 'schema gate: anon can execute email_bump';
+  end if;
+  if not has_function_privilege('service_role', 'public.otp_source_bump(text,integer)', 'execute') then
+    raise exception 'schema gate: service_role missing otp_source_bump';
+  end if;
+  if not has_function_privilege('service_role', 'public.email_bump(uuid)', 'execute') then
+    raise exception 'schema gate: service_role missing email_bump';
+  end if;
+  execute 'set local role anon';
+  begin
+    select count(*) into v_n from public.profiles;
+    if v_n <> 0 then
+      raise exception 'schema gate: anon read % profiles rows', v_n;
+    end if;
+  exception when sqlstate '42501' then null; -- permission denied is also a pass
+  end;
+  begin
+    perform public.otp_source_bump('gate-anon-probe', 5);
+    raise exception 'schema gate: anon executed otp_source_bump';
+  exception when sqlstate '42501' then null;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{}', true);
+end $$;
+
+-- 23) Batch T (obs 17): authenticated tenant isolation on user_data (RLS
+-- "own data"): user A sees/updates only their own rows, never B's.
+do $$
+declare
+  v_a uuid := 'b7000000-0000-4000-8000-0000000000a1';
+  v_b uuid := 'b7000000-0000-4000-8000-0000000000b2';
+  v_n int;
+  v_aff int;
+begin
+  grant select, insert, update, delete on public.user_data to authenticated; -- gate-only (live default ACLs cover this)
+  grant select, insert on public.profiles to authenticated;
+  insert into auth.users (id, email) values (v_a, 'gate-iso-a@test.dev'), (v_b, 'gate-iso-b@test.dev')
+    on conflict (id) do nothing;
+  insert into public.profiles (id, email) values (v_a, 'gate-iso-a@test.dev'), (v_b, 'gate-iso-b@test.dev')
+    on conflict (id) do nothing;
+  delete from public.user_data where user_id in (v_a, v_b);
+  insert into public.user_data (user_id, bucket, data)
+    values (v_a, 'main', '{"who":"a"}'::jsonb), (v_b, 'main', '{"who":"b"}'::jsonb);
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_a, 'email', 'gate-iso-a@test.dev', 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into v_n from public.user_data where user_id = v_b;
+  if v_n <> 0 then
+    raise exception 'schema gate: A read % rows of B in user_data', v_n;
+  end if;
+  select count(*) into v_n from public.user_data;
+  if v_n <> 1 then
+    raise exception 'schema gate: A sees % user_data rows, expected own only', v_n;
+  end if;
+  update public.user_data set data = '{"who":"hacked"}'::jsonb where user_id = v_b;
+  get diagnostics v_aff = row_count;
+  if v_aff <> 0 then
+    raise exception 'schema gate: A updated % rows of B in user_data', v_aff;
+  end if;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{}', true);
+  if (select data->>'who' from public.user_data where user_id = v_b) is distinct from 'b' then
+    raise exception 'schema gate: B row changed by A';
+  end if;
+  delete from public.user_data where user_id in (v_a, v_b);
+  delete from public.profiles where id in (v_a, v_b);
+  delete from auth.users where id in (v_a, v_b);
+end $$;
+
 select 'SCHEMA ASSERTIONS PASSED' as result;
