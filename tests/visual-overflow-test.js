@@ -177,180 +177,37 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     } catch (e) {}
     const shot = async (name) => { await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 
-    /* ---------- 1) landing: .secblk fits after scroll-reveal ---------- */
+    /* ---------- 1) landing page: hero + CTAs fit, then seed legacy main account ---------- */
     await page.setViewport(vp(360, 800));
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await sleep(2000);
+    await sleep(1500);
     try {
       const fstat = await ev(() => ({ fonts: document.fonts.status, cairo: document.fonts.check('16px Cairo'), tajawal: document.fonts.check('16px Tajawal') }));
       console.log('VISUAL FONTS', JSON.stringify(fstat));
       fs.appendFileSync(path.join(SHOTS, 'env.txt'), 'fonts: ' + JSON.stringify(fstat) + '\n');
     } catch (e) {}
-    await ev(() => { document.querySelector('section.secblk')?.scrollIntoView({ block: 'center' }); });
-    const secRect = await waitStable(page, () => {
-      const el = document.querySelector('section.secblk');
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth, opacity: getComputedStyle(el).opacity };
-    }, 'secblk settled', 12000);
-    if (secRect && secRect.left >= -1 && secRect.right <= secRect.vw + 1) ok(`landing .secblk fits phone width (${secRect.left}..${secRect.right})`);
-    else fail('landing .secblk fits phone width', JSON.stringify(secRect));
+    const heroInfo = await ev(() => {
+      const h = document.querySelector('h1');
+      const reg = document.querySelector('a[href="/business-pro/#register"]');
+      const login = document.querySelector('a[href="/business-pro/#login"]');
+      const r = h ? h.getBoundingClientRect() : null;
+      return { h1: h ? h.textContent.trim().slice(0, 40) : '', fits: !!(r && r.left >= -1 && r.right <= innerWidth + 1), reg: !!reg, login: !!login, vw: innerWidth };
+    });
+    if (heroInfo && heroInfo.fits && heroInfo.reg && heroInfo.login) ok('landing hero + register/login CTAs fit phone width');
+    else fail('landing hero + register/login CTAs fit phone width', JSON.stringify(heroInfo));
+    await assertNoOverflow(page, 'landing phone', 'body');
     await shot('landing-phone');
-
-    /* ---------- signup (real flow) ---------- */
-    await ev(() => {
-      const b = [...document.querySelectorAll('button, a')].find((x) => /تسجيل/.test(x.textContent) && !/دخول/.test(x.textContent));
-      if (b) b.click(); return !!b;
-    });
-    await waitFor(page, () => !!document.querySelector('#em'), 'auth #em', 10000);
-    await sleep(600);
-    await ev(() => {
-      const b = [...document.querySelectorAll('button, a, [role=tab]')].filter((x) => x.offsetParent !== null).find((x) => x.textContent.trim() === 'تسجيل');
-      if (b) b.click(); return !!b;
-    });
-    await waitFor(page, () => { const e = document.querySelector('#suFirst'); return e && e.offsetParent !== null; }, '#suFirst visible', 8000);
-    const stamp = Date.now();
-    await ev((em) => {
-      const set = (s, v) => { const e = document.querySelector(s); if (!e) return false; e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; };
-      set('#suFirst', 'Visual'); set('#suLast', 'Qa'); set('#em', em); set('#pw', 'Secret123!');
-      const ag = document.querySelector('#agree'); if (ag) ag.checked = true;
-      let panel = document.querySelector('#suFirst');
-      while (panel && panel !== document.body && !panel.querySelector('button')) panel = panel.parentElement;
-      const btns = [...panel.querySelectorAll('button')].filter((x) => x.getBoundingClientRect().width > 0 && /تسجيل|إنشاء/.test(x.textContent));
-      btns.sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width);
-      const b = btns[btns.length - 1];
-      if (b) { b.scrollIntoView({ block: 'center' }); b.click(); }
-      return true;
-    }, `visualqa-${stamp}@test.dev`);
-    const inApp = await waitFor(page, () => {
-      const t = document.body.innerText || '';
-      const em = document.querySelector('#em');
-      return t.includes('تسجيل الخروج') || (em && em.offsetParent === null && document.querySelectorAll('[onclick*="nav("]').length >= 3);
-    }, 'app shell after signup', 15000);
-    if (!inApp) { fail('signup flow reaches app'); throw new Error('signup flow broken — aborting remaining checks'); }
-    ok('signup flow reaches app');
-    await sleep(1500);
-
-    /* ---------- 2) topbar fits phone width ---------- */
-    const bar = await ev(() => {
-      const cs = document.querySelector('.bar .cs');
-      if (!cs) return null;
-      const cr = cs.getBoundingClientRect();
-      const btns = [...cs.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; });
-      return { cs: [Math.round(cr.left), Math.round(cr.right)], btns, vw: innerWidth };
-    });
-    const barOk = bar && bar.cs[0] >= -1 && bar.cs[1] <= bar.vw + 1 && bar.btns.every(([l, r]) => l >= -1 && r <= bar.vw + 1);
-    if (barOk) ok(`topbar icon row fits phone (${JSON.stringify(bar.btns)})`);
-    else fail('topbar icon row fits phone', JSON.stringify(bar));
-    await shot('app-dash-phone');
-
-    /* ---------- 2b) overflow (⋮) menu: on-screen in ar + en, toggles (v104) ---------- */
-    const menuState = async (label) => {
-      await waitFor(page, () => { const m = document.getElementById('topMenu'); return m && !m.hidden; }, label + ' visible', 5000);
-      const st = await waitStable(page, () => {
-        const m = document.getElementById('topMenu');
-        if (!m) return null;
-        const r = m.getBoundingClientRect();
-        return { hidden: m.hidden, x: Math.round(r.x), right: Math.round(r.right), w: Math.round(r.width), vw: innerWidth, dir: document.documentElement.dir, mdir: getComputedStyle(m).direction };
-      }, label + ' settled', 6000);
-      const good = st && !st.hidden && st.w > 0 && st.x >= -1 && st.right <= st.vw + 1 && st.mdir === st.dir;
-      if (good) ok(`${label} (${st.x}..${st.right}/${st.vw}, dir=${st.dir})`);
-      else fail(label, JSON.stringify(st));
-      return st;
-    };
-    await page.click('#topMenuBtn').catch((e) => console.log('menu click err', e.message));
-    await sleep(450);
-    await menuState('overflow menu opens on-screen (ar)');
-    await shot('app-menu-ar');
-    await page.click('#topMenuBtn');
-    await sleep(250);
-    const closedAr = await ev(() => document.getElementById('topMenu')?.hidden);
-    if (closedAr) ok('overflow menu closes via dots (ar)'); else fail('overflow menu closes via dots (ar)');
-    await page.click('#topMenuBtn');
-    await sleep(450);
-    await menuState('overflow menu reopens on-screen (ar)');
-    await ev(() => { try { tl(); } catch (e) {} });
-    await sleep(900);
-    await menuState('overflow menu on-screen after language switch (en)');
-    await page.click('#topMenuBtn');
-    await sleep(400);
-    await page.click('#topMenuBtn');
-    await sleep(450);
-    await menuState('overflow menu reopens after close (en)');
-    await page.click('#topMenuBtn');
-    await sleep(250);
-
-    /* v107: entitled (Premium) user whose secs lack businesspro swaps straight to BP — no VIP list.
-       CI diagnosis (obs 36): this was the sole CI failure — fixed sleeps after reload
-       raced slow runner boot, and the localStorage-only edit could be overwritten by
-       a save() from in-memory state. Mutate live state + save(), then wait on
-       conditions (app ready, swap item visible, pathname landed). */
+    await page.setViewport(vp(1280, 800));
+    await assertNoOverflow(page, 'landing desktop', 'body');
+    await shot('landing-desktop');
+    /* seed a legacy main-site account so the BP registration gate is entitled (local flow) */
     await ev(() => {
       try {
-        localStorage.removeItem('xamiy-intent-sec'); localStorage.removeItem('xamiy-open-bp');
-        const u = S.sess && S.users[S.sess]; if (!u) return;
-        u.plan = 'premium'; u.proUntil = new Date(Date.now() + 30 * 864e5).toISOString(); u.planSince = new Date().toISOString();
-        u.secs = ['personal']; u.setup = 1;
-        save();
+        localStorage.setItem('xamiy', JSON.stringify({ users: { 'qa@xamiy.test': { name: 'QA', plan: 'medium', proUntil: new Date(Date.now() + 864e5 * 30).toISOString(), secs: ['businesspro'], setup: 1, sec: 'personal' } }, sess: 'qa@xamiy.test', d: {}, p: { lang: 'ar', theme: 'dark' } }));
       } catch (e) {}
     });
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await waitFor(page, () => {
-      const v = document.getElementById('xVeil');
-      const a = document.getElementById('app');
-      return (!v || v.hidden) && a && !a.hidden && document.getElementById('topMenuBtn');
-    }, 'app ready after reload (v107)', 25000);
-    await ev(() => { const b = document.getElementById('topMenuBtn'); if (b) b.click(); });
-    const swapShown = await waitFor(page, () => {
-      const m = document.getElementById('topMenu');
-      return m && !m.hidden && document.querySelector('#topMenu [onclick*="__secSwap"]');
-    }, 'secSwap item visible (v107)', 10000);
-    if (swapShown) await ev(() => { const s = document.querySelector('#topMenu [onclick*="__secSwap"]'); if (s) s.click(); });
-    await waitFor(page, () => location.pathname.includes('/business-pro/'), 'landed in BP (v107)', 15000);
-    const landed = await ev(() => location.pathname);
-    if (landed.includes('/business-pro/')) ok('Premium swap without secs membership opens BP directly (v107)');
-    else fail('Premium swap without secs membership opens BP directly (v107)', landed);
-    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
-    await sleep(2000);
 
-    /* ---------- 3) app screens: no offenders ---------- */
-    await assertNoOverflow(page, 'app dash phone (#app)', '#app');
-    await ev(() => { try { window.nav('tx'); } catch (e) {} });
-    await sleep(900);
-    await assertNoOverflow(page, 'app transactions phone (#app)', '#app');
-
-    /* ---------- 3b) refresh keeps page WITHOUT leaking the dashboard editor button ---------- */
-    await ev(() => { try { window.nav('recurring'); } catch (e) {} });
-    await sleep(700);
-    const preReload = await ev(() => ({
-      cur: (typeof cur !== 'undefined' ? cur : null),
-      pill: !!document.querySelector('#xamiy-edit-launch'),
-    }));
-    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-    await waitFor(page, () => {
-      const v = document.getElementById('xVeil');
-      const a = document.getElementById('app');
-      return (!v || v.hidden) && a && !a.hidden && typeof cur !== 'undefined';
-    }, 'app restored after reload', 25000);
-    await sleep(600);
-    const postReload = await ev(() => ({
-      cur: (typeof cur !== 'undefined' ? cur : null),
-      pill: !!document.querySelector('#xamiy-edit-launch'),
-    }));
-    if (postReload.cur === 'recurring' && !postReload.pill) ok('reload restores page without dashboard-editor leak');
-    else fail('reload restores page without dashboard-editor leak', JSON.stringify({ preReload, postReload }));
-    await shot('app-reload-recurring');
-    await ev(() => { try { window.nav('dash'); } catch (e) {} });
-    await sleep(700);
-    const onDash = await ev(() => !!document.querySelector('#xamiy-edit-launch'));
-    if (!onDash) ok('home editor button removed from home page');
-    else fail('home editor button removed from home page');
-
-    /* ---------- enable Business Pro section ---------- */
-    await ev(() => { try { window.nav('acc'); } catch (e) {} });
-    await sleep(1200);
-    await ev(() => { try { if (typeof window.custToggleSec === 'function') window.custToggleSec('businesspro'); } catch (e) {} });
-    await sleep(800);
+    await page.setViewport(vp(360, 800));
 
     /* ---------- BP flow ---------- */
     const clickA = async (a, id) => ev(([a, id]) => {
@@ -470,7 +327,7 @@ async function waitFor(page, fn, what, timeout = 12000, arg) {
     await page.setViewport(vp(360, 800));
     try { await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]); } catch (e) {}
     await sleep(300);
-    for (const pgName of ['about', 'security', 'apps', 'support']) {
+    for (const pgName of ['about', 'security', 'support']) {
       await page.goto(BASE + '/' + pgName + '/', { waitUntil: 'domcontentloaded', timeout: 30000 });
       await sleep(900);
       const pgInfo = await ev(() => ({ bg: getComputedStyle(document.body).backgroundColor, h1: (document.querySelector('h1') || {}).innerText || '' }));

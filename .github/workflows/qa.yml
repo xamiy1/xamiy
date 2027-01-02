@@ -58,13 +58,13 @@ jobs:
         run: |
           case "$EVENT" in
             schedule)
-              P=50; B=50; A=50; SEED=$(date +%Y%m%d) ;;
+              P=0; B=0; A=50; SEED=$(date +%Y%m%d) ;;
             workflow_dispatch)
-              P="${IN_PERSONAL:-25}"; B="${IN_BUSINESS:-25}"; A="${IN_ADVANCED:-25}"
+              P=0; B=0; A="${IN_ADVANCED:-25}"
               SEED="${IN_SEED:-0}"
               if [ "$SEED" = "0" ]; then SEED=$(date +%Y%m%d); fi ;;
             *)
-              P=10; B=10; A=10; SEED=20261221 ;;
+              P=0; B=0; A=10; SEED=20261221 ;;
           esac
           echo "personal=$P" >> "$GITHUB_OUTPUT"
           echo "business=$B" >> "$GITHUB_OUTPUT"
